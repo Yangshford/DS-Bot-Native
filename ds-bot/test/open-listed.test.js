@@ -266,3 +266,16 @@ test('clearing the old main view while waiting for a fresh part keeps the wait a
   assert.deepEqual(opened, ['part-2'])
   assert.deepEqual(finished, ['part-2'])
 })
+
+test('a host panel cancels pending navigation even while the current session remains retained', () => {
+  const list = store()
+  list.setMain('bot')
+  const { show, opened, finished, failed, lastTimer } = rig(list)
+  show('late-part')
+  show.cancel()
+  lastTimer().fn()
+  list.set('late-part')
+  assert.deepEqual(opened, [])
+  assert.deepEqual(finished, ['late-part'])
+  assert.deepEqual(failed, [])
+})

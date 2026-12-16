@@ -24,6 +24,9 @@ function startRuntime({ state, config = {}, services = {} } = {}) {
     return register(options)
   }
   const rt = createRuntime(ctx, {
+    // Profile enforcement in these fixtures belongs to the standalone app.
+    // Embedded-host scenarios override this flag explicitly.
+    ownWindow: true,
     home,
     pluginFetch: config.pluginFetch ?? (async () => { throw new Error('offline in test') }),
     ...config,

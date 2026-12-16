@@ -299,6 +299,10 @@ export function install(rt) {
   // an uninjected service property directly on `ctx`.
   const pluginManager = () => (typeof ctx.get === 'function' ? ctx.get('pluginManager') : null) ?? null
   const isReadOnly = () => rt.readOnly?.() !== undefined
+  // Only the standalone application owns the whole profile. In a shared DSH
+  // profile, startup, surface switches and manager events must never change
+  // another bundle's global selection, even if an older release recorded consent.
+  const ownsProfile = rt.config.ownWindow === true || process.env.DS_BOT_APP === '1'
 
   const coreToolsSnapshot = () => {
     const pluginOwned = new Set()
@@ -1601,7 +1605,7 @@ function oversizedConsentMessage(hashError) {
       }
       if (!bundle.enabled) {
         if (slotsSuspended()) return
-        if (!enforcementDisabled.has(actualPkg) || typeof pluginManager()?.setBundleEnabled !== 'function') {
+        if (!ownsProfile || !enforcementDisabled.has(actualPkg) || typeof pluginManager()?.setBundleEnabled !== 'function') {
           await activateFallback({
             status: 'unavailable',
             desiredId: targetId,
@@ -1884,7 +1888,7 @@ function oversizedConsentMessage(hashError) {
     return fingerprint(items)
   }
 
-  // Persistently enforce the gates on the DSH profile itself: a bundle whose bytes are
+  // In the standalone app, persistently enforce the gates on its own profile: a bundle whose bytes are
   // killed or whose consent no longer covers them is DISABLED in the profile, so the
   // next startup does not execute it before this host's gates even evaluate. This is
   // the honest boundary documented in SECURITY_MODEL.md: within the CURRENT process,
@@ -1969,7 +1973,7 @@ function oversizedConsentMessage(hashError) {
             : oversizedUnconsented
               ? oversizedConsentMessage(oversizedError)
               : 'This plugin changed since it was approved (capabilities, execution tier, executable entry, content, or placement). It needs explicit approval before it can run again.'
-        if (bundle.enabled) {
+        if (ownsProfile && bundle.enabled) {
           enforcementDisabled.delete(bundle.name)
           try {
             const res = await pm.setBundleEnabled(bundle.name, false)
@@ -2017,13 +2021,15 @@ function oversizedConsentMessage(hashError) {
       }
       const bareKey = `dsh:${bundle.name}`
       const bareState = states.find(s => s.key === bareKey)
-      if (bundle.enabled && bareState?.fingerprint && bareState.state === 'baseline' && !states.some(s => s.state === 'granted' || s.state === 'required')) {
+      // Keep the verdict for Bot tools (including revoked bundles), but an
+      // unrelated DSH install does not grant permission to run it in DS Bot.
+      if (ownsProfile && bundle.enabled && bareState?.fingerprint && bareState.state === 'baseline' && !states.some(s => s.state === 'granted' || s.state === 'required')) {
         recordConsentBaseline(bareKey, bareState.fingerprint, 'baseline')
       }
       // Auto-re-enable only what enforcement itself disabled this session, once its
       // bytes are covered by a valid approval again — and never for a slot-bound bundle
       // the user has since switched away from.
-      if (consented && enforcementDisabled.has(bundle.name) && bundle.enabled === false) {
+      if (ownsProfile && consented && enforcementDisabled.has(bundle.name) && bundle.enabled === false) {
         const slotBoundKeys = evaluated
           .filter(({ key, inputs }) => Boolean(inputs?.slot || findKnownEntry(key, catalogEntries)?.slot || nativePlugins.get(key)?.slot || slotOfTarget(key)))
           .map(({ key }) => key)
@@ -2107,7 +2113,7 @@ function oversizedConsentMessage(hashError) {
   }
 
   async function disableDshSlotBundle(pkgName, { entry = null, excludeSlot = null, saveStore = false, warnOnStartup = false } = {}) {
-    if (!pkgName || stopped || isReadOnly()) return false
+    if (!ownsProfile || !pkgName || stopped || isReadOnly()) return false
     const pm = pluginManager()
     if (!pm || typeof pm.setBundleEnabled !== 'function') return false
     const catalogEntries = peekCatalog().entries
@@ -2209,7 +2215,7 @@ function oversizedConsentMessage(hashError) {
   // Disable any slot-bound DSH bundle that is still enabled in DSH even though another
   // plugin now owns its slot (e.g. left behind across a restart or after catalog removal).
   async function disableInactiveSlotBundles(onlySlot = null) {
-    if (stopped || isReadOnly() || slotsSuspended()) return
+    if (!ownsProfile || stopped || isReadOnly() || slotsSuspended()) return
     const pm = pluginManager()
     if (!pm || typeof pm.setBundleEnabled !== 'function') return
     const store = pluginStore()

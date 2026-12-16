@@ -1070,7 +1070,7 @@ export function apply(ctx) {
   ]
   // Keep the additive rows and dialogs available from ordinary chats. Only our own
   // selectors and variables survive here. Session overrides have a shorter lifetime.
-  ctx.effect(() => installNativeSidebar(ctx, { roster, actions, ui, status: sessionStatus.source }), 'ds-bot: native sidebar')
+  ctx.effect(() => installNativeSidebar(ctx, { roster, actions, ui, surface, status: sessionStatus.source }), 'ds-bot: native sidebar')
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), 'ds-bot: ' + tag)
   }
@@ -1253,14 +1253,27 @@ export function apply(ctx) {
   ctx.effect(() => {
     let previous
     let following
+    let previousPanel
+    const panels = ctx.layout.panelInfo
     const sync = () => {
+      // DSH retains the last chat under panels like Market and Schedules.
+      // Do not reopen it on a roster update or a late part arriving in the list.
+      const panel = panels?.getSnapshot()?.activePanelId
       const main = mainView()
-      const target = teamTarget(roster.getSnapshot(), main)
-      const changed = main !== previous
+      const target = panel ? undefined : teamTarget(roster.getSnapshot(), main)
+      const enteredPanel = panel && panel !== previousPanel
+      const changed = main !== previous || enteredPanel
       previous = main
+      previousPanel = panel
+      if (enteredPanel) {
+        show.cancel()
+        cancelMessageJump?.()
+        cancelMessageJump = null
+        clearEarlierJump()
+      }
       const mode = target ? 'bot' : 'agent'
       if (surface.getSnapshot().mode !== mode) surface.set({ mode, plain: !target })
-      if (changed && main !== undefined) {
+      if (enteredPanel || (changed && main !== undefined)) {
         if (!target) nav.bumpNavSeq()
         ui.set(state => ({ ...state, newChat: null, inbox: false, menu: null, palette: null,
           groupActivity: null, groupSearch: null, exchange: null, voice: null, memory: null,
@@ -1272,8 +1285,9 @@ export function apply(ctx) {
     }
     const offList = ctx.sessions.list.subscribe(sync)
     const offRoster = roster.subscribe(sync)
+    const offPanel = panels?.subscribe?.(sync)
     sync()
-    return () => { offList(); offRoster() }
+    return () => { offPanel?.(); offList(); offRoster(); show.cancel() }
   }, 'ds-bot: agent surface')
 
   ctx.effect(() => watchBotCompletions({

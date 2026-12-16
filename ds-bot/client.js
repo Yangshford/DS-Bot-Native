@@ -83308,9 +83308,9 @@ function editChat(actions, item) {
   actions.openSession(item.id);
   actions.showDetails(currentPart(item), "settings");
 }
-function row(item, group, { roster, list, status, actions, previews }) {
+function row(item, group, { roster, list, status, actions, previews, inChat }) {
   const id = currentPart(item);
-  const active = (list.byId[id]?.retainedBy?.mainView ?? 0) > 0;
+  const active = inChat && (list.byId[id]?.retainedBy?.mainView ?? 0) > 0;
   const state = status.get(id);
   const unread = !active && state?.completionUnread;
   const pending = state?.pendingInteraction !== void 0;
@@ -83347,6 +83347,7 @@ function NativeTeam({ env }) {
   const { actions, prefs } = env;
   const roster = useSource(env.roster);
   const list = useSource(env.sessions);
+  const inChat = useSource(env.surface).mode === "bot";
   const status = useSource(env.status);
   const options = useSource(prefs);
   const bootFailed = (0, import_react68.useSyncExternalStore)(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed);
@@ -83372,7 +83373,7 @@ function NativeTeam({ env }) {
           actions.openNewChat(group ? "group" : "create");
         }, !roster.ready || roster.readOnly)
       ),
-      expanded ? entries3.map((item) => row(item, group, { roster, list, status, actions, previews: options.previews })) : null
+      expanded ? entries3.map((item) => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null
     );
   };
   return (0, import_react68.createElement)(
@@ -121630,7 +121631,7 @@ function listedOpener({ list, open, refresh, current: current2, begin, done, fai
   let drop = () => {
   };
   let waitingTarget = null;
-  return (target) => {
+  const show2 = (target) => {
     if (waitingTarget === target) return;
     drop();
     drop = () => {
@@ -121705,6 +121706,8 @@ function listedOpener({ list, open, refresh, current: current2, begin, done, fai
     }, waitMs);
     refresh?.();
   };
+  show2.cancel = () => drop();
+  return show2;
 }
 
 // src/client/agent-new.js
@@ -123140,7 +123143,7 @@ ${rules.join("\n")}` : rules.join("\n");
     [BROWSER_CSS, "browser"],
     [SIDE_APP_CSS, "side-apps"]
   ];
-  ctx.effect(() => installNativeSidebar(ctx, { roster, actions, ui, status: sessionStatus.source }), "ds-bot: native sidebar");
+  ctx.effect(() => installNativeSidebar(ctx, { roster, actions, ui, surface, status: sessionStatus.source }), "ds-bot: native sidebar");
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), "ds-bot: " + tag);
   }
@@ -123326,14 +123329,25 @@ ${rules.join("\n")}` : rules.join("\n");
   ctx.effect(() => {
     let previous;
     let following;
+    let previousPanel;
+    const panels = ctx.layout.panelInfo;
     const sync2 = () => {
+      const panel = panels?.getSnapshot()?.activePanelId;
       const main = mainView();
-      const target = teamTarget(roster.getSnapshot(), main);
-      const changed = main !== previous;
+      const target = panel ? void 0 : teamTarget(roster.getSnapshot(), main);
+      const enteredPanel = panel && panel !== previousPanel;
+      const changed = main !== previous || enteredPanel;
       previous = main;
+      previousPanel = panel;
+      if (enteredPanel) {
+        show2.cancel();
+        cancelMessageJump?.();
+        cancelMessageJump = null;
+        clearEarlierJump();
+      }
       const mode = target ? "bot" : "agent";
       if (surface.getSnapshot().mode !== mode) surface.set({ mode, plain: !target });
-      if (changed && main !== void 0) {
+      if (enteredPanel || changed && main !== void 0) {
         if (!target) nav.bumpNavSeq();
         ui.set((state) => ({
           ...state,
@@ -123357,10 +123371,13 @@ ${rules.join("\n")}` : rules.join("\n");
     };
     const offList = ctx.sessions.list.subscribe(sync2);
     const offRoster = roster.subscribe(sync2);
+    const offPanel = panels?.subscribe?.(sync2);
     sync2();
     return () => {
+      offPanel?.();
       offList();
       offRoster();
+      show2.cancel();
     };
   }, "ds-bot: agent surface");
   ctx.effect(() => watchBotCompletions({

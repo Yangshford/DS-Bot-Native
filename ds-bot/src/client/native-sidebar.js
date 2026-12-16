@@ -90,9 +90,9 @@ function editChat(actions, item) {
   actions.showDetails(currentPart(item), 'settings')
 }
 
-function row(item, group, { roster, list, status, actions, previews }) {
+function row(item, group, { roster, list, status, actions, previews, inChat }) {
   const id = currentPart(item)
-  const active = (list.byId[id]?.retainedBy?.mainView ?? 0) > 0
+  const active = inChat && (list.byId[id]?.retainedBy?.mainView ?? 0) > 0
   const state = status.get(id)
   const unread = !active && state?.completionUnread
   const pending = state?.pendingInteraction !== undefined
@@ -119,6 +119,7 @@ function NativeTeam({ env }) {
   const { actions, prefs } = env
   const roster = useSource(env.roster)
   const list = useSource(env.sessions)
+  const inChat = useSource(env.surface).mode === 'bot'
   const status = useSource(env.status)
   const options = useSource(prefs)
   const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
@@ -134,7 +135,7 @@ function NativeTeam({ env }) {
           prefs.change(key, true)
           actions.openNewChat(group ? 'group' : 'create')
         }, !roster.ready || roster.readOnly)),
-      expanded ? entries.map(item => row(item, group, { roster, list, status, actions, previews: options.previews })) : null)
+      expanded ? entries.map(item => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null)
   }
   return h('div', { className: 'bt-native-team' },
     duplicates(roster),

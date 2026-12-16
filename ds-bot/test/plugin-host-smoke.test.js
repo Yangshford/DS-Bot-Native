@@ -535,8 +535,11 @@ async function createStrictClientHost(t, {
   }
 
   class MockLayoutService extends Service {
-    constructor(ctx) { super(ctx, 'layout') }
-    selectPanel() {}
+    constructor(ctx) {
+      super(ctx, 'layout')
+      this.panelInfo = observable({ activePanelId: null })
+    }
+    selectPanel(activePanelId) { this.panelInfo.set({ activePanelId }) }
     toggleSidebar() {}
   }
 
@@ -1354,6 +1357,17 @@ test('a native session, a Bot and a room share one stable sidebar without auto-n
     act(() => container.querySelector('[data-active] .bt-native-icon').click())
     const { hooks } = host.slots.entries('shell.overlay').find(e => e.options.id === 'bot').options.inject()
     assert.equal(hooks.ui.getSnapshot().tab, 'settings')
+    const layout = host.root.get('layout')
+    for (const panel of ['dsh-market', 'schedules']) {
+      await act(async () => { layout.selectPanel(panel); select('room-1'); await delay(20) })
+      assert.equal(layout.panelInfo.getSnapshot().activePanelId, panel)
+      assert.equal(hooks.ui.getSnapshot().details, null)
+      assert.equal(container.querySelector('.bt-native-row[data-active]'), null)
+      assert.equal(host.slots.entries('conversation.session.header').length, 0)
+    }
+    await act(async () => { container.querySelector('[data-room-id]').click(); await delay(20) })
+    assert.equal(layout.panelInfo.getSnapshot().activePanelId, null)
+    assert.ok(container.querySelector('.bt-native-row[data-active]'))
     for (const id of ['normal', 'blank']) {
       await act(async () => { select(id); await delay(20) })
       assert.equal(hooks.ui.getSnapshot().details, null)
