@@ -279,7 +279,7 @@ export function install(rt) {
 
   // Only read pluginManager via ctx.get(...): real Cordis throws when accessing an
   // uninjected service property directly on ctx.
-  const pluginManagerOf = () => ctx.get?.('pluginManager')
+  const pluginManagerOf = () => rt.ownsDshProfile === false ? undefined : ctx.get?.('pluginManager')
   const diagnosticOf = (entry) => {
     const raw = entry?.diagnostic ?? entry?.error?.diagnostic ?? (typeof entry?.error === 'string' ? entry.error : undefined)
     return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : undefined

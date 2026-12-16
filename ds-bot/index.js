@@ -105,14 +105,18 @@ const MODULES = [diagnostics, branding, store, sessionRecovery, sessionLifecycle
 
 export function apply(ctx, config = {}) {
   ctx.effect(() => installSocketTosGuard(), 'ds-bot: socket type of service')
-  return createRuntime(ctx, config)
+  // A window flag does not grant ownership of the user's DSH profile. Only
+  // DS Bot's own application and its dedicated profile can manage bundles.
+  const ownsDshProfile = process.env.DS_BOT_APP === '1' && ctx.get?.('profileContext')?.name === 'ds-bot'
+  return createRuntime(ctx, config, undefined, { ownsDshProfile })
 }
 
-export function createRuntime(ctx, config = {}, codeMode) {
+export function createRuntime(ctx, config = {}, codeMode, { ownsDshProfile = false } = {}) {
   const dshHome = folders.dshHomeOf(process.env.DSH_HOME)
   const home = config.home ?? join(dshHome, 'bot')
   const rt = {
     ctx,
+    ownsDshProfile,
     config,
     dshHome,
     home,

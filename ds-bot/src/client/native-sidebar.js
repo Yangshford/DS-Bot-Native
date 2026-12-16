@@ -165,7 +165,7 @@ function NativeSettings({ env, close }) {
     onClick: () => { close?.(); actions.openSettings(key) },
   }, label, h(ChevronRightIcon))
   return h('div', { className: 'bt-native-settings' },
-    h('h2', null, 'DS Bot'),
+    h('h2', null, 'DS Bot', h('small', { className: 'bt-native-build' }, '0.4.12-native.3')),
     h('h3', null, t('Sidebar')),
     h('div', { className: 'bt-native-prefs' },
       setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews'))),
@@ -241,6 +241,7 @@ const NATIVE_CSS = `
 .bt-native-text small,.bt-native-note{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
 .bt-native-dot{width:6px;height:6px;border-radius:50%;background:var(--bt-accent);flex:none}
 .bt-native-settings{color:var(--dsw-alias-label-primary);font-size:14px}
+.bt-native-build{margin-inline-start:10px;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
 .bt-native-settings h2{font-size:20px;margin:0 0 20px}
 .bt-native-settings h3{font-size:14px;margin:20px 0 10px;font-weight:500}
 .bt-native-prefs{border:1px solid var(--dsw-alias-border-l3);border-radius:12px;overflow:hidden}

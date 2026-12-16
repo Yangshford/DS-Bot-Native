@@ -1356,7 +1356,7 @@ test('disabled DSH schedule plugin reports canEnable and schedule-enable re-enab
   ctx.inject = (deps, cb) => { if (Array.isArray(deps) && deps.includes('schedule')) attachFn = cb }
   const register = ctx.connection.fetch.register
   ctx.connection.fetch.register = (route) => { ctx.route = route; return register(route) }
-  createRuntime(ctx, { home })
+  createRuntime(ctx, { home }, undefined, { ownsDshProfile: true })
   const call = async (endpoint, payload = {}) => (await ctx.route.fetch(new Request('http://localhost/api/bot', { method: 'POST', body: JSON.stringify({ endpoint, payload }) }))).json()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
 
@@ -1401,7 +1401,7 @@ test('schedules reports startup error diagnostic, redacts error/canEnable for re
   const ctx = fakeContext({ services: { pluginManager } })
   const register = ctx.connection.fetch.register
   ctx.connection.fetch.register = (route) => { ctx.route = route; return register(route) }
-  const rt = createRuntime(ctx, { home })
+  const rt = createRuntime(ctx, { home }, undefined, { ownsDshProfile: true })
   const call = async (endpoint, payload = {}) => (await ctx.route.fetch(new Request('http://localhost/api/bot', { method: 'POST', body: JSON.stringify({ endpoint, payload }) }))).json()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
 
@@ -1475,7 +1475,7 @@ test('schedules safely handles real Cordis throwing proxy when pluginManager is 
   ctxPending.inject = () => {}
   const regPending = ctxPending.connection.fetch.register
   ctxPending.connection.fetch.register = (route) => { ctxPending.route = route; return regPending(route) }
-  createRuntime(ctxPending, { home: homePending, scheduleAttachWaitMs: 60_000 })
+  createRuntime(ctxPending, { home: homePending, scheduleAttachWaitMs: 60_000 }, undefined, { ownsDshProfile: true })
   const callPending = async (endpoint, payload = {}) => (await ctxPending.route.fetch(new Request('http://localhost/api/bot', { method: 'POST', body: JSON.stringify({ endpoint, payload }) }))).json()
   t.after(async () => { await ctxPending.dispose(); rmSync(homePending, { recursive: true, force: true, maxRetries: 5 }) })
   assert.deepEqual((await callPending('schedules')).value, { available: false, tasks: [], pending: true })
@@ -1485,7 +1485,7 @@ test('schedules safely handles real Cordis throwing proxy when pluginManager is 
   ctxExpired.inject = () => {}
   const regExpired = ctxExpired.connection.fetch.register
   ctxExpired.connection.fetch.register = (route) => { ctxExpired.route = route; return regExpired(route) }
-  createRuntime(ctxExpired, { home: homeExpired, scheduleAttachWaitMs: 0 })
+  createRuntime(ctxExpired, { home: homeExpired, scheduleAttachWaitMs: 0 }, undefined, { ownsDshProfile: true })
   const callExpired = async (endpoint, payload = {}) => (await ctxExpired.route.fetch(new Request('http://localhost/api/bot', { method: 'POST', body: JSON.stringify({ endpoint, payload }) }))).json()
   t.after(async () => { await ctxExpired.dispose(); rmSync(homeExpired, { recursive: true, force: true, maxRetries: 5 }) })
   assert.deepEqual((await callExpired('schedules')).value, { available: false, tasks: [], reason: 'error' })
@@ -1511,7 +1511,7 @@ test('bundle fallback with setBundleEnabled flipping enabled=true preserves rest
   ctx.inject = (deps, cb) => { if (Array.isArray(deps) && deps.includes('schedule')) attachFn = cb }
   const register = ctx.connection.fetch.register
   ctx.connection.fetch.register = (route) => { ctx.route = route; return register(route) }
-  createRuntime(ctx, { home })
+  createRuntime(ctx, { home }, undefined, { ownsDshProfile: true })
   const call = async (endpoint, payload = {}) => (await ctx.route.fetch(new Request('http://localhost/api/bot', { method: 'POST', body: JSON.stringify({ endpoint, payload }) }))).json()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
 

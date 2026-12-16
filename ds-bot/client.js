@@ -83429,7 +83429,7 @@ function NativeSettings({ env, close }) {
   return (0, import_react68.createElement)(
     "div",
     { className: "bt-native-settings" },
-    (0, import_react68.createElement)("h2", null, "DS Bot"),
+    (0, import_react68.createElement)("h2", null, "DS Bot", (0, import_react68.createElement)("small", { className: "bt-native-build" }, "0.4.12-native.3")),
     (0, import_react68.createElement)("h3", null, t("Sidebar")),
     (0, import_react68.createElement)(
       "div",
@@ -83521,6 +83521,7 @@ var NATIVE_CSS = `
 .bt-native-text small,.bt-native-note{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
 .bt-native-dot{width:6px;height:6px;border-radius:50%;background:var(--bt-accent);flex:none}
 .bt-native-settings{color:var(--dsw-alias-label-primary);font-size:14px}
+.bt-native-build{margin-inline-start:10px;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
 .bt-native-settings h2{font-size:20px;margin:0 0 20px}
 .bt-native-settings h3{font-size:14px;margin:20px 0 10px;font-weight:500}
 .bt-native-prefs{border:1px solid var(--dsw-alias-border-l3);border-radius:12px;overflow:hidden}

@@ -353,9 +353,9 @@ function rollbackRepairArgs(snapshot, chosen) {
 
 export function install(rt) {
   const { ctx, config } = rt
-  const enabled = config.updateCheck !== false
+  const enabled = rt.ownsDshProfile !== false && config.updateCheck !== false
   const channel = normalizeUpdateChannel(config.updateChannel) ?? defaultUpdateChannel(PKG.version)
-  const manager = () => ctx.get?.('pluginManager')
+  const manager = () => rt.ownsDshProfile === false ? undefined : ctx.get?.('pluginManager')
   const lifetime = new AbortController()
 
   const status = {

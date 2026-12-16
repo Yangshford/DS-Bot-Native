@@ -271,6 +271,9 @@ export function installPluginManagerBridge(rt, api) {
       return failResult('operation-error', 'Background tasks cannot manage plugins. Report back to your own chat so it can ask the user.')
     }
 
+    if (!rt.ownsDshProfile) {
+      return failResult('management-required', 'Manage host plugins directly in DSH. DS Bot cannot change the shared profile.')
+    }
     const pluginManager = ctx.get?.('pluginManager')
 
     // Read-only listing actions bypass DSH's danger-full-access escalation prompt

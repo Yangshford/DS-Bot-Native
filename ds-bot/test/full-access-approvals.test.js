@@ -84,11 +84,11 @@ async function createRealPtcRuntime(t) {
   return host.get('ptcRuntime')
 }
 
-function makeRuntime(t, { team, services = {}, config = {} }) {
+function makeRuntime(t, { team, services = {}, config = {}, ownsDshProfile = false }) {
   const home = mkdtempSync(join(tmpdir(), 'dsb-full-access-'))
   writeFileSync(join(home, 'state.json'), JSON.stringify(team))
   const ctx = fakeContext({ services })
-  const rt = createRuntime(ctx, { home, ...config })
+  const rt = createRuntime(ctx, { home, ...config }, undefined, { ownsDshProfile })
   t.after(async () => {
     await ctx.dispose()
     rmSync(home, { recursive: true, force: true, maxRetries: 5 })
@@ -954,6 +954,7 @@ test('plugin_manager mutations require explicit local approval card under real D
   }
   const { ctx, rt } = makeRuntime(t, {
     team,
+    ownsDshProfile: true,
     services: {
       pluginManager: pm,
       approval: stack.approval,

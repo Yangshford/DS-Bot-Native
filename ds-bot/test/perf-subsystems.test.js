@@ -1664,7 +1664,7 @@ test('plugins setSlot disables a browser DSH bundle we enabled when switching aw
     },
   }
   ctx = fakeContext({ services: { pluginManager: fakePm } })
-  const rt = createRuntime(ctx, { home, pluginFetch: async () => { throw new Error('offline') } })
+  const rt = createRuntime(ctx, { home, pluginFetch: async () => { throw new Error('offline') } }, undefined, { ownsDshProfile: true })
   await rt.load()
 
   await rt.plugins.setSlot('browser', 'dsh:dsh-ego-browser')

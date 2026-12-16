@@ -13,7 +13,7 @@ import { normalizeExecution, validateExecutionCapabilities, tryNormalizeExecutio
 import { BROWSER_ALLOWED } from '../src/shared/browser-endpoints.js'
 import { fakeContext } from './fake-ctx.js'
 
-function startRuntime({ state, config = {}, services = {} } = {}) {
+function startRuntime({ state, config = {}, services = {}, ownsDshProfile = true } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'ds-bot-plugin-sec-'))
   if (state) writeFileSync(join(home, 'state.json'), JSON.stringify(state))
   const ctx = fakeContext({ services })
@@ -24,13 +24,10 @@ function startRuntime({ state, config = {}, services = {} } = {}) {
     return register(options)
   }
   const rt = createRuntime(ctx, {
-    // Profile enforcement in these fixtures belongs to the standalone app.
-    // Embedded-host scenarios override this flag explicitly.
-    ownWindow: true,
     home,
     pluginFetch: config.pluginFetch ?? (async () => { throw new Error('offline in test') }),
     ...config,
-  })
+  }, undefined, { ownsDshProfile })
   const call = async (endpoint, payload) => {
     const response = await route.fetch(new Request('http://localhost/api/bot', {
       method: 'POST',

@@ -295,14 +295,13 @@ export function install(rt) {
   let lastSyncSignature = null
   let reconcileQueue = Promise.resolve()
 
-  // Only read `pluginManager` through `ctx.get(...)`: real Cordis throws when accessing
-  // an uninjected service property directly on `ctx`.
-  const pluginManager = () => (typeof ctx.get === 'function' ? ctx.get('pluginManager') : null) ?? null
+  // A shared-profile runtime has no handle to the host plugin manager.
+  // Old consent records, catalog entries and plugin-manager events cannot
+  // opt external bundles into DS Bot management. Native Bot extensions
+  // still register explicitly via dsBotPlugins and keep their own gates.
+  const ownsProfile = rt.ownsDshProfile === true
+  const pluginManager = () => ownsProfile ? (ctx.get?.('pluginManager') ?? null) : null
   const isReadOnly = () => rt.readOnly?.() !== undefined
-  // Only the standalone application owns the whole profile. In a shared DSH
-  // profile, startup, surface switches and manager events must never change
-  // another bundle's global selection, even if an older release recorded consent.
-  const ownsProfile = rt.config.ownWindow === true || process.env.DS_BOT_APP === '1'
 
   const coreToolsSnapshot = () => {
     const pluginOwned = new Set()
@@ -917,6 +916,7 @@ export function install(rt) {
       }
     }
     if (activationKind === 'dsh') {
+      if (!ownsProfile) return { kind: 'invalid', error: 'Manage DSH plugins in the DSH Plugins page.' }
       // A DSH bundle always executes host-trusted package code; a manifest claiming a
       // confined tier while riding this activation kind is invalid, not trusted.
       const tier = normalizeExecutionWithImplied(entry, ['entry', 'process', 'worker'])
@@ -1896,7 +1896,7 @@ function oversizedConsentMessage(hashError) {
   // were enabled then; enforcement guarantees no FURTHER activation and no execution
   // after the next restart when the disable succeeds.
   async function enforceBundleGateAlignment() {
-    if (stopped || isReadOnly()) return
+    if (!ownsProfile || stopped || isReadOnly()) return
     const pm = pluginManager()
     if (!pm || typeof pm.setBundleEnabled !== 'function') return
     await killListStore.load()
@@ -2383,7 +2383,7 @@ function oversizedConsentMessage(hashError) {
     }
 
     // 3. Mask knownPrefixes of removed or disabled DSH bundles waiting for restart.
-    for (const [pkg, list] of Object.entries(store.knownPrefixes)) {
+    for (const [pkg, list] of Object.entries(ownsProfile ? store.knownPrefixes : {})) {
       if (!activeSlotPackages.has(pkg)) {
         for (const p of cleanPrefixes(list)) {
           if (!activeDshPrefixes.has(p)) prefixes.add(p)
@@ -2619,6 +2619,7 @@ function oversizedConsentMessage(hashError) {
     ]
     for (const entry of combinedEntries) {
       if (!entry?.id || seenIds.has(entry.id)) continue
+      if (!ownsProfile && entry.kind === 'dsh') continue
       seenIds.add(entry.id)
       const slot = entry.slot ?? null
       const mountKey = slot ? `slot:${slot}` : `plugin:${entry.id}`
@@ -2951,9 +2952,12 @@ function oversizedConsentMessage(hashError) {
       const previousTarget = desiredSlotTarget(cleanSlot)
       const previousMount = activeMounts.get(`slot:${cleanSlot}`)
       const catalogEntry = findKnownEntry(id)
-      if (catalogEntry && !findCustomEntry(id)) savePluginSnapshot(store, catalogEntry)
       const nativeDescriptor = nativePlugins.get(id)
         ?? (id.startsWith('provider:') ? nativePlugins.get(id.slice('provider:'.length)) : null)
+      if (!ownsProfile && !nativeDescriptor && (id.startsWith('dsh:') || catalogEntry?.kind === 'dsh')) {
+        throw Object.assign(new Error('Manage DSH plugins in the DSH Plugins page.'), { code: 'bot/refused' })
+      }
+      if (catalogEntry && !findCustomEntry(id)) savePluginSnapshot(store, catalogEntry)
       let nextDshPkg = null
       let pmResult = null
       if ((id.startsWith('dsh:') || catalogEntry?.kind === 'dsh' || nativeDescriptor?.packageName) && pluginManager()) {
@@ -4047,7 +4051,7 @@ function oversizedConsentMessage(hashError) {
     await unmountAll()
   }, 'ds-bot: plugins')
 
-  if (typeof ctx.on === 'function') {
+  if (ownsProfile && typeof ctx.on === 'function') {
     ctx.on('plugin-manager/changed', schedulePmChangedReconcile)
   }
 

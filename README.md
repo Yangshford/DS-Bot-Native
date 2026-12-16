@@ -2,21 +2,18 @@
 
 这是供个人跨设备使用的 DSH 插件定制版，基于 [Fei-Craft/DS-Bot 835ccab](https://github.com/Fei-Craft/DS-Bot/tree/835ccabe83450d7b54b780d928442abbf46f1a7e)。沿用 Apache-2.0 许可，保留 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。仓库从上游源码快照开始，未启用上游的发布工作流。可查看 [原项目说明](README.upstream.md)。
 
-[下载修复版](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.4.12-native.2)
+## Linux x64 安装与升级
 
-## Linux x64 安装与恢复
+下载本页附件 `DS-Bot-Native-0.4.12-native.3-linux-x64.tar.gz`，解压到一个新目录。请勿使用旧版 main、Source code 或默认的 Latest 下载。
 
-1. 在 DSH 原生「插件」页面停用旧版 ds-bot。完全退出桌面应用后再替换插件，保留会话和 Bot 数据。
-2. 解压附件 DS-Bot-Native-0.4.12-native.2-linux-x64.tar.gz，内含运行依赖。用本地目录安装的用户可将旧插件程序目录改名备份，把新的 ds-bot 文件夹放回原路径。也可在「插件 → 添加插件 → 本地目录」中选择解压所得的 ds-bot 文件夹。同名插件只保留一个生效。
-3. 重新启动 DSH。在 DSH 原生「插件」里重新开启需要的插件（例如插件市场），再启用本版 DS Bot。若只有市场侧栏入口缺失，请检查市场自身的侧栏显示设置。
+1. 在实际运行 DSH 的电脑上操作。若依赖 Agents Anywhere 远程连接，请先确保有本机操作途径，以免远程桥接中断。
+2. 在 DSH 的「插件」中停用旧版 ds-bot，保留原有 Bot 数据。完全退出并重启宿主，确保旧版进程已退出。用 DSH 重新启用之前被关闭的插件，包括远程桥接和插件市场。
+3. 用 DSH 的本地插件安装功能选择新解压的 `ds-bot` 目录，替换旧版。不要同时运行两份。重启后在「设置 → DS Bot」确认版本为 `0.4.12-native.3`。
+4. 打开 Bot 会话，再直接点击「插件市场」和普通会话。重启检查开关是否保留。
 
-## 修复范围
+共享 DSH 环境中，DS Bot 不再枚举和扫描宿主插件，也不接管其安装、启停或更新。请在 DSH 中管理其他插件。DS Bot 仍检查主动接入 Bot 的扩展及自身 MCP 服务。独立应用在专用配置中保留原有管理功能。此定制版关闭内置自动更新，避免被上游版本覆盖。
 
-- 共享 DSH 环境下，DS Bot 启动、切换会话和插件状态变化不再自动改写其他插件的全局开关。继续执行 Bot 自身的扩展安全检查。
-- 打开插件市场或自动化任务时，退出 Bot 页面选中状态并取消未完成的会话跳转。
-- 旧版已关闭的插件需要在 DSH 手动开启一次，以保留用户主动停用的选择。
-
-已在 Linux x64 隔离环境用 DSH Web 0.3.0-rc.2 和 dshmarket 1.88.2 验证，未在 Agents Anywhere 的 Electron 应用内实测。
+已在 Linux x64 的隔离 DSH Web 环境中使用插件市场 1.88.2 验证。尚未在你的 Agents Anywhere 桌面端实机验证。
 
 ## 其他系统和源码安装
 

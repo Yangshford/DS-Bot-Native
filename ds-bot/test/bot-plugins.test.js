@@ -22,7 +22,7 @@ import { createScope } from '@deepseek-ai/dsh-scope'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 
-function startRuntime({ state, config = {}, services = {} } = {}) {
+function startRuntime({ state, config = {}, services = {}, ownsDshProfile = true } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'ds-bot-plugins-'))
   if (state) writeFileSync(join(home, 'state.json'), JSON.stringify(state))
   const ctx = fakeContext({ services })
@@ -33,14 +33,11 @@ function startRuntime({ state, config = {}, services = {} } = {}) {
     return register(options)
   }
   const rt = createRuntime(ctx, {
-    // Profile enforcement in these fixtures belongs to the standalone app.
-    // Embedded-host scenarios override this flag explicitly.
-    ownWindow: true,
     home,
     // Avoid live network fetches during unit tests unless explicitly injected.
     pluginFetch: config.pluginFetch ?? (async () => { throw new Error('offline in test') }),
     ...config,
-  })
+  }, undefined, { ownsDshProfile })
   const call = async (endpoint, payload) => {
     const response = await route.fetch(new Request('http://localhost/api/bot', {
       method: 'POST',
@@ -745,7 +742,7 @@ test('real DSH ToolsService + SystemPromptService + Cordis provide contract', as
     home,
     browser: true,
     pluginFetch: fakeCatalogFetch(),
-  })
+  }, undefined, { ownsDshProfile: true })
   await rt.load()
   await rt.plugins.buildPluginsView({ refreshCatalog: true })
   await rt.reconcilePlugins()
@@ -1028,7 +1025,7 @@ test('inactive external DSH browser plugin does not block active built-in browse
     home,
     browser: true,
     pluginFetch: fakeCatalogFetch(),
-  })
+  }, undefined, { ownsDshProfile: true })
   // Register a lightweight built-in browser slot plugin owning `browser_open`.
   rt.plugins.registerBuiltin({
     id: 'builtin:test-refs',
@@ -2245,53 +2242,65 @@ test('bundle-backed native slot provider disables its DSH bundle on switch-away 
   assert.equal(restarted.rt.plugins.getActiveMount('slot:browser')?.kind, 'provider')
 })
 
-test('embedded DSH keeps foreign bundles enabled across startup, team switches and manager events', async (t) => {
-  const bundles = [
-    { name: 'dshmarket', availability: 'installation', version: '1.88.2' },
-    { name: '@agents-anywhere/dsh-bridge-next', availability: 'installation', version: '2.2.0' },
-    { name: 'my-workspace', availability: 'profile', version: '1.0.0' },
-    { name: 'dsh-ego-browser', availability: 'profile', version: '1.0.0' },
-  ].map(row => ({ ...row, installed: true, enabled: true }))
-  const writes = []
+test('shared DSH never inventories, fingerprints or toggles other plugins, including after changes', async (t) => {
+  const names = ['dshmarket', '@openviking/dsh-memory-plugin', '@agents-anywhere/dsh-bridge-next',
+    'co-team', 'dsh-free-search', '@yangyuchen/dsh-ispace-doc', 'dsh-ego-browser']
+  const bundles = names.map(name => ({
+    name, availability: name.startsWith('@agents-anywhere/') ? 'installation' : 'profile',
+    installed: true, enabled: true, version: '1.0.0',
+  }))
+  const calls = []
   const pluginManager = {
-    async listBundles() { return bundles.map(row => ({ ...row })) },
-    async setBundleEnabled(name, enabled) {
-      writes.push([name, enabled])
-      bundles.find(row => row.name === name).enabled = enabled
-      return { application: 'applied' }
-    },
+    async listBundles() { calls.push('list'); return bundles.map(row => ({ ...row })) },
+    async setBundleEnabled(name, enabled) { calls.push([name, enabled]); return { application: 'applied' } },
+    async setPluginEnabled(id, enabled) { calls.push([id, enabled]); return { application: 'applied' } },
+    async installBundle() { calls.push('install') },
+    async removeBundle() { calls.push('remove') },
   }
+  const consent = Object.fromEntries(names.map(name => ['dsh:' + name, { fingerprint: 'a'.repeat(64) }]))
   const { ctx, rt, call, stop, home } = startRuntime({
-    config: { ownWindow: false }, services: { pluginManager },
-    state: { version: 1, plugins: { slots: { browser: 'builtin:readonly' }, consent: { 'dsh:dshmarket': { fingerprint: 'a'.repeat(64) } } } },
+    ownsDshProfile: false,
+    config: { ownWindow: true },
+    services: {
+      pluginManager,
+      profileContext: { name: 'desktop', dir: '/test/desktop', installAnchor: '/test/dsh' },
+      loader: { async import() { return { resolveBundleDir(_app, name) { calls.push(['resolve', name]); return null } } } },
+    },
+    state: { version: 1, plugins: { slots: { browser: 'dsh:dsh-ego-browser' }, consent } },
   })
   t.after(stop)
-  // An unresolvable linked directory and an old consent record must not make
-  // DS Bot the owner of other plugins in a shared DSH profile.
-  bundles[1].source = 'link:' + join(home, 'missing-bridge')
+  const log = join(home, '.web.log')
+  writeFileSync(log, 'first boot')
+  bundles[5].source = 'link:' + home
   await rt.load()
   await rt.plugins.reconcileAll()
-  assert.deepEqual(writes, [], 'startup must not edit the profile')
   assert.equal((await call('plugins-surface', { mode: 'agent' })).ok, true)
-  bundles[0].version = '1.88.3'
-  bundles[2].version = '2.0.0'
+  bundles[1].version = '1.0.6'
+  bundles[2].version = '2.2.0'
+  bundles[3].version = '1.3.0'
+  bundles[4].version = '1.3.0'
+  writeFileSync(log, 'second boot', { flag: 'a' })
   assert.equal((await call('plugins-surface', { mode: 'bot' })).ok, true)
   const view = await call('plugins-list', {})
   assert.equal(view.ok, true)
-  const item = name => view.value.plugins.find(plugin => plugin.id === 'dsh:' + name)
-  assert.equal(item('dshmarket').status, 'consent-required', 'Bot approval is still enforced locally')
-  assert.equal(item('@agents-anywhere/dsh-bridge-next').status, 'unverifiable')
-  assert.deepEqual(writes, [], 'returning to the Bot must not turn off updated plugins')
-  bundles[0].enabled = false
-  ctx.emit('plugin-manager/changed')
-  await delay(340)
-  await rt.plugins.reconcileAll()
-  assert.equal(bundles[0].enabled, false)
-  bundles[0].enabled = true
-  ctx.emit('plugin-manager/changed')
-  await delay(340)
-  await rt.plugins.reconcileAll()
-  assert.equal(bundles[0].enabled, true)
-  assert.deepEqual(writes, [], 'the user owns both directions of the toggle')
-  assert.equal(rt.state.plugins.consent['dsh:my-workspace'], undefined)
+  assert.equal(view.value.managerAvailable, false)
+  assert.ok(view.value.plugins.every(item => !names.includes(item.packageName)))
+  assert.ok(view.value.plugins.some(item => item.id === 'builtin:readonly'))
+  for (const enabled of [false, true]) {
+    bundles[0].enabled = enabled
+    ctx.emit('plugin-manager/changed')
+    await delay(320)
+    await rt.plugins.reconcileAll()
+    assert.equal(bundles[0].enabled, enabled)
+  }
+  for (const [action, body] of [
+    ['plugins-toggle', { id: 'dsh:dshmarket', enabled: false }],
+    ['plugins-slot-set', { id: 'dsh:dsh-ego-browser', slot: 'browser' }],
+    ['engine-plugins-toggle-bundle', { name: 'co-team', enabled: false }],
+    ['engine-plugins-toggle-plugin', { id: 'dsh-market', enabled: false }],
+    ['engine-plugins-install', { spec: 'dshmarket' }],
+    ['engine-plugins-remove', { name: 'dshmarket' }],
+  ]) assert.equal((await call(action, body)).ok, false, action)
+  assert.deepEqual(calls, [], 'no host-manager call or external package resolution is allowed')
+  assert.deepEqual(rt.state.plugins.consent, consent)
 })

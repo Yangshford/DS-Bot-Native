@@ -119,6 +119,7 @@ function makeFakePluginManager(initialBundles = [], overrides = {}) {
 }
 
 function startEnv({
+  ownsDshProfile = true,
   state,
   bundles = [],
   catalog = [],
@@ -169,7 +170,7 @@ function startEnv({
   const rt = createRuntime(ctx, {
     home,
     pluginFetch: fakeCatalogFetch(catalog, killList),
-  })
+  }, undefined, { ownsDshProfile })
   if (readOnly) rt.readOnly = () => readOnly
 
   const recordedEvidence = []
@@ -709,4 +710,18 @@ test('set_bundle/remove_bundle propagate overridden, skip no-op prompts, and set
   const unkRes = await env.invokePluginManager({ action: 'set_plugin', target: 'entry-unknown', enabled: true })
   assert.equal(unkRes.parsed.application, 'failed')
   assert.match(unkRes.parsed.error.diagnostic, /owning bundle/)
+})
+
+test('embedded Bot plugin_manager refuses host changes without intercepting native DSH sessions', async (t) => {
+  const env = startEnv({ ownsDshProfile: false, bundles: [{ name: 'dshmarket', enabled: true }] })
+  t.after(env.stop)
+  await env.rt.load()
+  const args = { action: 'set_bundle', target: 'dshmarket', enabled: false }
+  const blocked = await env.invokePluginManager(args)
+  assert.equal(blocked.parsed.error.code, 'management-required')
+  assert.equal(env.getNextCalls(), 0)
+  assert.deepEqual(env.pm.calls, [])
+  const native = await env.invokePluginManager(args, { sessionId: 'ordinary' })
+  assert.equal(native.parsed.passthrough, true)
+  assert.equal(env.getNextCalls(), 1)
 })

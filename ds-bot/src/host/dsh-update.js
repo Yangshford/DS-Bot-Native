@@ -76,7 +76,7 @@ export function stopInstallChild(child, options) {
 
 export function install(rt) {
   const { ctx, config } = rt
-  const enabled = config.updateCheck !== false
+  const enabled = rt.ownsDshProfile !== false && config.updateCheck !== false
   // Logging can fail after the Cordis context disposes (e.g. a killed install closing
   // during plugin teardown); keep warning calls best-effort so status updates never abort.
   const note = (...args) => { try { rt.warn?.(...args) } catch {} }

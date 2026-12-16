@@ -789,6 +789,9 @@ export function install(rt) {
   }
 
   rt.engineEndpoint = async (name, body = {}, signal, meta = {}) => {
+    if (rt.ownsDshProfile === false && name.startsWith('plugins-')) {
+      throw refused('Manage host plugins directly in DSH. DS Bot cannot change the shared profile.')
+    }
     switch (name) {
       case 'settings-list': {
         const settings = settingsService()
