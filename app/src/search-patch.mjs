@@ -33,7 +33,7 @@ export function searchSelectorPatch(profile) {
   // DSH 0.2.2-rc.5 omits `searchProvider` on `@deepseek-ai/dsh-base` so `dsh-web` selects by
   // model route, and defaults `fetchProvider` to `http`; restoring either clears the stale
   // `auto` selection via whole-config replacement while keeping the other provider intact.
-  const base = layers.filter(({ packageName }) => packageName !== 'ds-bot')
+  const base = layers.filter(({ packageName }) => packageName !== 'ds-bot' && packageName !== '@yangyuchen/ds-bot-native')
   const original = composeEntries(base.map(layer => layer.patches)).find(entry => entry.id === 'web')
   if (original === undefined) return undefined
   const fixSearch = searchStale && original.config?.searchProvider !== 'auto'

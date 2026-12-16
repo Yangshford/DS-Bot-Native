@@ -84,8 +84,8 @@ const appResolved = new Map([
   ['@xyflow/react', toVitePath(fileURLToPath(import.meta.resolve('@xyflow/react')))],
   ['mafs', toVitePath(fileURLToPath(import.meta.resolve('mafs')))],
   ['maplibre-gl', toVitePath(fileURLToPath(import.meta.resolve('maplibre-gl')))],
-  ['ds-bot/deep-view/fence-languages', toVitePath(resolve(here, '../ds-bot/src/deep-view/fence-languages.js'))],
-  ['ds-bot/deep-view/react', toVitePath(resolve(here, '../ds-bot/src/deep-view/react.js'))],
+  ['@yangyuchen/ds-bot-native/deep-view/fence-languages', toVitePath(resolve(here, '../ds-bot/src/deep-view/fence-languages.js'))],
+  ['@yangyuchen/ds-bot-native/deep-view/react', toVitePath(resolve(here, '../ds-bot/src/deep-view/react.js'))],
 ])
 const DSH_PRIMITIVES_SHIMMED_IMPORTS = new Set([
   'clsx',

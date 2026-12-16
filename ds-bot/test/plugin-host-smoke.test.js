@@ -120,7 +120,7 @@ function loadBuiltClientBundle(domWindow) {
   const run = new Function('window', CLIENT_BUNDLE)
   run(domWindow)
   assert.equal(registrations.length, 1, 'client.js must register exactly one module')
-  assert.equal(registrations[0].id, 'ds-bot')
+  assert.equal(registrations[0].id, '@yangyuchen/ds-bot-native')
   const primitives = makePrimitives()
   return registrations[0].factory((specifier) => {
     if (specifier === 'react') return React

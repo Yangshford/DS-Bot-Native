@@ -3,7 +3,7 @@
 import { createElement as h, useEffect, useMemo } from 'react'
 import { call } from '../../../../ds-bot/src/client/api.js'
 import { language, t } from '../../../../ds-bot/src/client/i18n.js'
-import * as dv from 'ds-bot/deep-view/react'
+import * as dv from '@yangyuchen/ds-bot-native/deep-view/react'
 import { resolveMarkdownImagePath } from '../markdown-image.js'
 import { useDeepViewInput, useDeepViewInputActions } from './deep-view-host-bridge.js'
 

@@ -2,18 +2,18 @@
 # package's dsh.client manifest and ./client export.
 - insert:
     - id: bot
-      name: ds-bot
+      name: '@yangyuchen/ds-bot-native'
       config:
         codeMode:
           enabled: false
     # Web search with the current conversation route's own key, else a keyless
     # results-page fallback (see README "Web search").
     - id: web-search-auto
-      name: ds-bot/web-search
+      name: '@yangyuchen/ds-bot-native/web-search'
     # Web fetch with browser-compatible headers, safe cross-origin redirects,
     # and an isolated browser fallback for WAF-protected or JS-rendered pages.
     - id: web-fetch-auto
-      name: ds-bot/web-fetch
+      name: '@yangyuchen/ds-bot-native/web-fetch'
 
 # A config override replaces the whole entry config, so searchProvider and
 # fetchProvider are both stated. A profile patch that names another

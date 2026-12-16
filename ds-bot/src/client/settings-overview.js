@@ -150,7 +150,7 @@ const uniq = list => [...new Set(list.filter(Boolean))]
 
 function Tiles({ roster, actions, icons, view, hasProviders, narrow, onNavigate }) {
   const navigate = onNavigate ?? actions.openSettings
-  const week = useWeek(actions, !narrow)
+  const week = useWeek(actions, !narrow && !actions.nativeSidebar)
   const schedules = useSchedules(actions)
   const prefs = roster.prefs ?? {}
   const models = roster.models ?? []
@@ -194,7 +194,7 @@ function Tiles({ roster, actions, icons, view, hasProviders, narrow, onNavigate 
         ? h(Chip, { tone: roster.plugins?.pendingRestart ? 'warn' : null }, t('Plugins'))
         : null,
       secrets.length > 0 ? h(Chip, null, t('Secrets {count}', { count: secrets.length })) : null),
-    h(Tile, {
+    actions.nativeSidebar ? h(Tile, { icon: icons.usage, title: t('Usage'), value: t('Open'), onOpen: () => navigate('usage') }) : h(Tile, {
       icon: icons.usage, title: t('Last 7 days'), onOpen: () => navigate('usage'),
       value: week ? compact(week.total) : '–', unit: t('tokens'),
       extra: week ? h('span', { className: 'bt-ov-bars', 'aria-hidden': true }, week.days.map((day, at) => h('span', {
@@ -209,7 +209,7 @@ function Tiles({ roster, actions, icons, view, hasProviders, narrow, onNavigate 
       extra: h('span', { className: 'bt-ov-swatch', 'aria-hidden': true },
         h('span', { style: { background: theme.light.bg } }, h('i', { style: { background: theme.light.accent } })),
         h('span', { style: { background: theme.dark.bg } }, h('i', { style: { background: theme.dark.accent } }))),
-    }, h('span', { className: 'bt-ov-meta' }, [layoutOf(prefs) === 'flat' ? t('Flat') : t('Bubble'), effectsOf(prefs) === 'full' ? null : effectsOf(prefs) === 'reduced' ? t('Reduced') : t('None')].filter(Boolean).join(' · '))))
+    }, h('span', { className: 'bt-ov-meta' }, [layoutOf(prefs) === 'flat' ? t('Flat') : t('Bubble'), actions.lowPower?.() ? t('None') : effectsOf(prefs) === 'full' ? null : effectsOf(prefs) === 'reduced' ? t('Reduced') : t('None')].filter(Boolean).join(' · '))))
 }
 
 // Phone width: the page list, as rows under the team.

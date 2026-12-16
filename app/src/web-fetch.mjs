@@ -8,7 +8,7 @@
 // or solves CAPTCHAs).
 import { lookup as dnsLookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { classifyContentType, createOriginPolicy, normalizeHost, validateFetchUrl } from 'ds-bot/web-fetch'
+import { classifyContentType, createOriginPolicy, normalizeHost, validateFetchUrl } from '@yangyuchen/ds-bot-native/web-fetch'
 
 const DEFAULT_MAX_CONCURRENT = 3
 const MIN_TIMEOUT_MS = 1_000

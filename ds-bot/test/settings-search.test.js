@@ -262,6 +262,13 @@ test('searchHits finds real granular settings across pages in both Chinese and E
   assert.equal(searchHits('openai compatibility', { roster, dsh: dshDesktop })[0]?.id, 'api-openai-compat')
   assert.equal(searchHits('toggle sidebar', { roster, dsh: dshDesktop })[0]?.id, 'shortcut:sidebar')
 
+  const embedded = { ownWindow: false, nativeSidebar: true, lowPower: true }
+  for (const id of ['font-size', 'window-background', 'ui-font', 'custom-css', 'interface-motion', 'bot-animation']) {
+    const hits = searchHits(id.replaceAll('-', ' '), { roster, dsh: embedded })
+    assert.equal(hits.some(hit => hit.id === id), false, id)
+  }
+  assert.equal(searchHits('interface motion', { roster, dsh: { ...embedded, lowPower: false } }).some(hit => hit.id === 'interface-motion'), true)
+
   // Desktop-only items stay hidden when ownWindow is false, unless hosted by a matching DSH item.
   const webDsh = { ...dshDesktop, ownWindow: false, items: [{ id: 'language' }] }
   assert.equal(searchHits('color mode', { roster, dsh: webDsh }).some(h => h.id === 'color-mode'), false)

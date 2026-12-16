@@ -1,6 +1,6 @@
 // Generated from src/client by `npm run build` (scripts/build-client.mjs). Do not edit by hand.
 window.__ModuleLoader__.load({
-  id: 'ds-bot',
+  id: '@yangyuchen/ds-bot-native',
   factory: (require) => {
 const module = { exports: {} }
 var __create = Object.create;
@@ -49,6 +49,8 @@ var ZH, HOST_ERRORS, HOST_ZH;
 var init_zh = __esm({
   "src/client/locales/zh.js"() {
     ZH = {
+      "Reduce animations and blur on this device": "在此设备上减少动画和背景模糊",
+      "Performance": "性能",
       "Expand Bots": "展开 Bot 列表",
       "Expand group chats": "展开群聊列表",
       "Show message previews": "显示消息预览",
@@ -39559,7 +39561,7 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     closeReleaseNotes: () => {
       ui.set((state) => state.releaseNotes ? { ...state, releaseNotes: null } : state);
     },
-    claimReleaseNotes: (version2) => after(call2("release-notes-claim", { version: version2 })),
+    claimReleaseNotes: (version3) => after(call2("release-notes-claim", { version: version3 })),
     openMemory: (id) => {
       ui.set((state) => ({ ...state, memory: id, menu: null, palette: null }));
     },
@@ -40000,7 +40002,7 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     pluginsInstall: (body) => after(call2("plugins-install", body)),
     pluginsToggle: (id, enabled) => after(call2("plugins-toggle", { id, enabled })),
     pluginsRemove: (id) => after(call2("plugins-remove", { id })),
-    pluginsUpdate: (id, version2) => after(call2("plugins-update", { id, ...version2 ? { version: version2 } : {} })),
+    pluginsUpdate: (id, version3) => after(call2("plugins-update", { id, ...version3 ? { version: version3 } : {} })),
     pluginsConsent: (id) => after(call2("plugins-consent", { id })),
     pluginsSlotSet: (slot, id) => after(call2("plugins-slot-set", { slot, id })),
     pluginsBotToggle: (id, botId, enabled) => after(call2("plugins-bot-toggle", { id, botId, enabled })),
@@ -67091,9 +67093,9 @@ function useLocalAgents(wanted) {
   ];
   return { agents, known: view !== null, scanning, refresh: () => load("local-agent-refresh") };
 }
-var shortVersion = (version2) => {
-  if (!version2) return "";
-  const clean = String(version2).replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").trim();
+var shortVersion = (version3) => {
+  if (!version3) return "";
+  const clean = String(version3).replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").trim();
   if (/^(?:error|warn(?:ing)?):/iu.test(clean) || !/\d/.test(clean)) return "";
   return clean.replace(/\s*\([^)]*\)\s*$/u, "").replace(/^[a-z][\w-]*\s+(?=v?\d)/iu, "").trim();
 };
@@ -67491,7 +67493,7 @@ function modelOf(bot, roster) {
   return { ref, name: served === void 0 ? rest.join("/") : nameOf(served), provider: served?.providerName ?? provider, served: served !== void 0 };
 }
 var effortCache = /* @__PURE__ */ new Map();
-function useEfforts(served, ref, actions, version2 = 0) {
+function useEfforts(served, ref, actions, version3 = 0) {
   const [fetched, setFetched] = (0, import_react43.useState)(void 0);
   (0, import_react43.useEffect)(() => {
     if (ref === void 0 || served?.reasoning !== void 0 || actions?.efforts === void 0) {
@@ -67510,7 +67512,7 @@ function useEfforts(served, ref, actions, version2 = 0) {
     return () => {
       live2 = false;
     };
-  }, [ref, served?.reasoning !== void 0, actions, version2]);
+  }, [ref, served?.reasoning !== void 0, actions, version3]);
   return served?.reasoning ?? fetched;
 }
 var EFFORT_RANK = new Map(["off", "none", "minimal", "low", "medium", "high", "xhigh", "max"].map((id, rank) => [id, rank]));
@@ -73228,16 +73230,16 @@ function AppearancePage({ roster, actions, run: run2, Section: Section2, Row: Ro
       " ",
       (0, import_react51.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", onClick: leaveSafeAppearance }, t("Turn them back on"))
     ) : null,
-    (0, import_react51.createElement)(LookPreview, { key: "preview", roster, prefs, background: safe2 ? void 0 : appearance.background }),
+    !actions.lowPower?.() && (0, import_react51.createElement)(LookPreview, { key: "preview", roster, prefs, background: safe2 ? void 0 : appearance.background }),
     (0, import_react51.createElement)(ThemeSection, { key: "theme", prefs, actions, run: run2, Section: Section2, Row: Row4, Choice: Choice3, ownWindow, dshRows, readOnly }),
     (0, import_react51.createElement)(ColorsSection, { key: "colors", prefs, actions, run: run2, Section: Section2, Row: Row4, Choice: Choice3, readOnly, openMore: openMoreColors }),
-    (0, import_react51.createElement)(TextSection, { key: "text", prefs, actions, run: run2, Section: Section2, Row: Row4, ownWindow, dshRows, readOnly }),
-    (0, import_react51.createElement)(
+    !actions.nativeSidebar && (0, import_react51.createElement)(TextSection, { key: "text", prefs, actions, run: run2, Section: Section2, Row: Row4, ownWindow, dshRows, readOnly }),
+    !actions.nativeSidebar && (0, import_react51.createElement)(
       Section2,
       { key: "density" },
       (0, import_react51.createElement)(Row4, { label: t("Density"), settingId: "density" }, (0, import_react51.createElement)(Choice3, { label: t("Density"), value: appearance.density ?? "standard", disabled: readOnly, options: DENSITIES.map((id) => [id, DENSITY_LABELS[id]]), pick: (density) => set({ density }) }))
     ),
-    (0, import_react51.createElement)(
+    !actions.nativeSidebar && (0, import_react51.createElement)(
       Section2,
       { key: "background", title: t("Window background"), settingId: "window-background" },
       (0, import_react51.createElement)(BackgroundEditor, { value: appearance.background, disabled: readOnly, save: (background) => set({ background }), actions, run: run2, Row: Row4, Choice: Choice3 }),
@@ -73260,7 +73262,7 @@ function AppearancePage({ roster, actions, run: run2, Section: Section2, Row: Ro
       (0, import_react51.createElement)(Row4, { label: t("Bubble width"), settingId: "bubble-width" }, (0, import_react51.createElement)(Slider2, { label: t("Bubble width"), value: widthOf(prefs), ...MESSAGE_WIDTH, disabled: readOnly, format: (width) => `${width}%`, save: (width) => run2(actions.setPrefs({ width })) })),
       (0, import_react51.createElement)(Row4, { label: t("Show thinking"), settingId: "show-thinking" }, (0, import_react51.createElement)(Switch2, { label: t("Show thinking"), on: thinkingShown(prefs), disabled: readOnly, onChange: (thinking) => run2(actions.setPrefs({ thinking })) }))
     ),
-    (0, import_react51.createElement)(
+    !actions.lowPower?.() && (0, import_react51.createElement)(
       Section2,
       { key: "motion", title: t("Motion"), tour: "motion", settingId: "motion-section" },
       (0, import_react51.createElement)(Row4, { label: t("Interface motion"), settingId: "interface-motion" }, (0, import_react51.createElement)(Choice3, { label: t("Interface motion"), value: effectsOf(prefs), disabled: readOnly, options: EFFECTS, pick: (id) => run2(actions.setPrefs({ effects: id })) })),
@@ -73269,7 +73271,7 @@ function AppearancePage({ roster, actions, run: run2, Section: Section2, Row: Ro
     (0, import_react51.createElement)(
       Section2,
       { key: "advanced", title: t("Advanced") },
-      (0, import_react51.createElement)(StylesheetField, { value: appearance.css, disabled: readOnly, save: (css) => set({ css }) }),
+      !actions.nativeSidebar && (0, import_react51.createElement)(StylesheetField, { value: appearance.css, disabled: readOnly, save: (css) => set({ css }) }),
       (0, import_react51.createElement)(Row4, { label: t("Restore default appearance"), hint: t("Your own themes stay."), settingId: "restore-appearance" }, (0, import_react51.createElement)(RestoreButton, { disabled: readOnly, restore: () => {
         triggerColorMorph();
         return run2(actions.setPrefs(DEFAULT_APPEARANCE_CHANGE));
@@ -77376,19 +77378,19 @@ async function* fileChunks(call2, target, options = {}) {
     else signal.addEventListener("abort", onCallerAbort, { once: true });
   }
   const effectiveSignal = internalAbort.signal;
-  const fetchChunk = async (offset, version2, chunkSignal = effectiveSignal) => {
+  const fetchChunk = async (offset, version3, chunkSignal = effectiveSignal) => {
     chunkSignal.throwIfAborted?.();
     if (callBinary) {
       const { value, binary: binary2 } = await callBinary(
         "file-download",
-        { ...target, offset, binary: true, ...version2 === void 0 ? {} : { version: version2 } },
+        { ...target, offset, binary: true, ...version3 === void 0 ? {} : { version: version3 } },
         void 0,
         { signal: chunkSignal }
       );
       const bytes = binary2 instanceof Uint8Array ? binary2 : decodeBase64Bytes(value.bytes ?? "");
       return { part: value, bytes };
     }
-    const part = await call2("file-download", { ...target, offset, ...version2 === void 0 ? {} : { version: version2 } });
+    const part = await call2("file-download", { ...target, offset, ...version3 === void 0 ? {} : { version: version3 } });
     return { part, bytes: decodeBase64Bytes(part.bytes ?? "") };
   };
   try {
@@ -77402,7 +77404,7 @@ async function* fileChunks(call2, target, options = {}) {
       throw new Error("This file is no longer available");
     }
     const totalSize = first.part.size;
-    const version2 = first.part.version;
+    const version3 = first.part.version;
     const chunkStep = first.bytes.length;
     onProgress?.(first.part.nextOffset, totalSize ?? first.part.nextOffset);
     yield { ...first.part, data: first.bytes };
@@ -77421,7 +77423,7 @@ async function* fileChunks(call2, target, options = {}) {
           const onParentAbort = () => itemAbort.abort(effectiveSignal.reason);
           if (effectiveSignal.aborted) itemAbort.abort(effectiveSignal.reason);
           else effectiveSignal.addEventListener("abort", onParentAbort, { once: true });
-          const promise = fetchChunk(reqOffset, version2, itemAbort.signal).finally(() => {
+          const promise = fetchChunk(reqOffset, version3, itemAbort.signal).finally(() => {
             effectiveSignal.removeEventListener("abort", onParentAbort);
           });
           promise.catch(() => {
@@ -77434,7 +77436,7 @@ async function* fileChunks(call2, target, options = {}) {
         while (queue2.length > 0) {
           const head = queue2.shift();
           const { part, bytes } = await head.promise;
-          if (part.nextOffset !== expectedOffset + bytes.length || part.done !== true && bytes.length === 0 || version2 !== void 0 && version2 !== part.version) {
+          if (part.nextOffset !== expectedOffset + bytes.length || part.done !== true && bytes.length === 0 || version3 !== void 0 && version3 !== part.version) {
             throw new Error("This file is no longer available");
           }
           expectedOffset = part.nextOffset;
@@ -77460,8 +77462,8 @@ async function* fileChunks(call2, target, options = {}) {
       }
     }
     for (; ; ) {
-      const { part, bytes } = await fetchChunk(expectedOffset, version2);
-      if (part.nextOffset !== expectedOffset + bytes.length || part.done !== true && bytes.length === 0 || version2 !== void 0 && version2 !== part.version) {
+      const { part, bytes } = await fetchChunk(expectedOffset, version3);
+      if (part.nextOffset !== expectedOffset + bytes.length || part.done !== true && bytes.length === 0 || version3 !== void 0 && version3 !== part.version) {
         throw new Error("This file is no longer available");
       }
       expectedOffset = part.nextOffset;
@@ -83231,6 +83233,9 @@ function createSessionStatusSource(ctx) {
   };
 }
 
+// package.json
+var version2 = "0.4.12";
+
 // src/client/native-sidebar.js
 var import_react68 = require("react");
 var import_react_dom16 = require("react-dom");
@@ -83282,8 +83287,8 @@ function duplicates(roster) {
   const selectors = entries3.map(currentPart).filter((id) => /^[a-zA-Z0-9_:-]+$/.test(id)).map((id) => '[data-slot="sidebar.workspaces"] [data-row-key="session:' + id + '"]');
   return selectors.length ? (0, import_react68.createElement)("style", null, selectors.join(",") + "{display:none}") : null;
 }
-function preferences() {
-  const defaults = { bots: true, groups: true, previews: true };
+function nativePreferences() {
+  const defaults = { bots: true, groups: true, previews: true, lowPower: true };
   const state = createSource(defaults);
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
@@ -83429,7 +83434,7 @@ function NativeSettings({ env, close }) {
   return (0, import_react68.createElement)(
     "div",
     { className: "bt-native-settings" },
-    (0, import_react68.createElement)("h2", null, "DS Bot", (0, import_react68.createElement)("small", { className: "bt-native-build" }, "0.4.12-native.3")),
+    (0, import_react68.createElement)("h2", null, "DS Bot", (0, import_react68.createElement)("small", { className: "bt-native-build" }, version2)),
     (0, import_react68.createElement)("h3", null, t("Sidebar")),
     (0, import_react68.createElement)(
       "div",
@@ -83438,6 +83443,8 @@ function NativeSettings({ env, close }) {
       setting("groups", t("Expand group chats")),
       setting("previews", t("Show message previews"))
     ),
+    (0, import_react68.createElement)("h3", null, t("Performance")),
+    (0, import_react68.createElement)("div", { className: "bt-native-prefs" }, setting("lowPower", t("Reduce animations and blur on this device"))),
     (0, import_react68.createElement)("h3", null, t("DS Bot settings")),
     (0, import_react68.createElement)(
       "div",
@@ -83478,7 +83485,7 @@ function SidebarLayer({ env, protect, wide, children }) {
   );
 }
 function installNativeSidebar(ctx, sources) {
-  const env = { ...sources, sessions: ctx.sessions.list, prefs: preferences() };
+  const env = { ...sources, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() };
   const protect = protectNewSession(ctx, env);
   const layer = ({ wide, children }) => (0, import_react68.createElement)(SidebarLayer, { env, protect, wide }, children);
   const section = ({ close }) => (0, import_react68.createElement)(NativeSettings, { env, close });
@@ -83498,6 +83505,14 @@ function installNativeSidebar(ctx, sources) {
   };
 }
 var NATIVE_CSS = `
+body[data-bt-effects=off] .bt-ui-dialog-mask:has(>.bt-settings),
+body[data-bt-effects=off] .bt-settings,
+body[data-bt-effects=off] .bt-settings :is(.bt-settings-page,.bt-settings-main,.bt-settings-head,.bt-settings-rail,.bt-ov-tile,.bt-ov-face,.bt-thumb,.bt-settings-item),
+body[data-bt-effects=off] .bt-settings :is(.bt-settings-page,.bt-ov-section,.bt-ov-tiles)>* {
+  animation:none;transition:none;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
+
 :has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
 [data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
 .bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
@@ -93714,23 +93729,23 @@ function PreferenceRow({ title, description, value, options, disabled, save, sav
     }))
   );
 }
-function usePreferenceSchema(preferences2, namespace) {
-  const describe = preferences2.describe;
+function usePreferenceSchema(preferences, namespace) {
+  const describe = preferences.describe;
   const snapshot = (0, import_react97.useSyncExternalStore)((listener) => describe.subscribe(listener), () => describe.getSnapshot());
   const entry = snapshot.view?.namespaces.find((entry2) => entry2.ns === namespace);
   const wire = entry?.schema;
-  return (0, import_react97.useMemo)(() => wire === void 0 ? void 0 : preferences2.schema.rehydrate(wire), [preferences2.schema, wire]);
+  return (0, import_react97.useMemo)(() => wire === void 0 ? void 0 : preferences.schema.rehydrate(wire), [preferences.schema, wire]);
 }
-function FormPreferences({ id, preferences: preferences2 }) {
+function FormPreferences({ id, preferences }) {
   const namespace = id === "composer-enter" ? "ui-conversation" : "ui-chat";
-  const form = preferences2.forms[namespace];
+  const form = preferences.forms[namespace];
   const snapshot = (0, import_react97.useSyncExternalStore)((listener) => form.subscribe(listener), () => form.getSnapshot());
-  const schema = usePreferenceSchema(preferences2, namespace);
-  const supports = (field) => schema !== void 0 && preferences2.schema.nodeAtPath(schema, [field]) !== void 0;
-  const browserAvailable = (0, import_react97.useSyncExternalStore)(preferences2.browser.subscribe, preferences2.browser.getSnapshot);
+  const schema = usePreferenceSchema(preferences, namespace);
+  const supports = (field) => schema !== void 0 && preferences.schema.nodeAtPath(schema, [field]) !== void 0;
+  const browserAvailable = (0, import_react97.useSyncExternalStore)(preferences.browser.subscribe, preferences.browser.getSnapshot);
   const disabled = snapshot.status !== "ready" || !snapshot.writable;
   if (snapshot.status === "unavailable") return null;
-  const tr3 = preferences2.locale.bind(namespace === "ui-chat" ? "chat" : "conversation");
+  const tr3 = preferences.locale.bind(namespace === "ui-chat" ? "chat" : "conversation");
   if (id === "composer-enter") return !supports("busyEnter") ? null : (0, import_react97.createElement)(PreferenceRow, {
     title: tr3("settings.enter.title"),
     description: tr3("settings.enter.description"),
@@ -93740,7 +93755,7 @@ function FormPreferences({ id, preferences: preferences2 }) {
     save: (value2) => savePreference(form, "busyEnter", value2)
   });
   if (id === "link-opening" && !browserAvailable) return null;
-  const value = chatPreference(snapshot.value, preferences2.desktop);
+  const value = chatPreference(snapshot.value, preferences.desktop);
   const fields = id === "transcript-view" ? ["transcriptView", "collapseTiming", ...value.transcriptView === "verbose" ? [] : ["foldedReplies"]] : [id === "performance-usage" ? "performanceUsage" : "linkOpening"];
   return fields.filter(supports).map((field) => (0, import_react97.createElement)(PreferenceRow, {
     key: field,
@@ -93752,8 +93767,8 @@ function FormPreferences({ id, preferences: preferences2 }) {
     save: (choice) => savePreference(form, field, choice)
   }));
 }
-function LanguagePreference({ preferences: preferences2 }) {
-  const locale = preferences2.locale;
+function LanguagePreference({ preferences }) {
+  const locale = preferences.locale;
   const snapshot = (0, import_react97.useSyncExternalStore)((listener) => locale.subscribe(listener), () => locale.getSnapshot());
   return (0, import_react97.createElement)(PreferenceRow, {
     title: locale.bind("settings.locale")("language.title"),
@@ -93772,23 +93787,23 @@ function permissionOptions(catalog, translate) {
     return value === "danger-full-access" ? { id: value, label, danger: true } : { id: value, label };
   });
 }
-function PermissionPreference({ preferences: preferences2 }) {
-  const form = preferences2.forms.permission;
+function PermissionPreference({ preferences }) {
+  const form = preferences.forms.permission;
   const snapshot = (0, import_react97.useSyncExternalStore)((listener) => form.subscribe(listener), () => form.getSnapshot());
-  const schema = usePreferenceSchema(preferences2, "permission");
+  const schema = usePreferenceSchema(preferences, "permission");
   const [catalog, setCatalog] = (0, import_react97.useState)(null);
   const [failed, setFailed] = (0, import_react97.useState)(false);
   const [attempt, setAttempt] = (0, import_react97.useState)(0);
   const [confirmation, setConfirmation] = (0, import_react97.useState)(null);
   const [acknowledged, setAcknowledged] = (0, import_react97.useState)(false);
-  const tr3 = preferences2.locale.bind("settings.permission");
+  const tr3 = preferences.locale.bind("settings.permission");
   (0, import_react97.useEffect)(() => {
     let epoch = 0;
     const refresh = () => {
       const current2 = ++epoch;
       setCatalog(null);
       setFailed(false);
-      Promise.resolve().then(() => preferences2.permissionCatalog()).then((result) => {
+      Promise.resolve().then(() => preferences.permissionCatalog()).then((result) => {
         if (current2 !== epoch) return;
         if (result.ok) setCatalog(result.value);
         else setFailed(true);
@@ -93796,20 +93811,20 @@ function PermissionPreference({ preferences: preferences2 }) {
         if (current2 === epoch) setFailed(true);
       });
     };
-    const stop = preferences2.subscribePermission(refresh);
+    const stop = preferences.subscribePermission(refresh);
     refresh();
     return () => {
       ++epoch;
       stop();
     };
-  }, [preferences2, attempt]);
+  }, [preferences, attempt]);
   (0, import_react97.useEffect)(() => {
     if (snapshot.writable && snapshot.status !== "unavailable") return;
     confirmation?.resolve();
     setConfirmation(null);
     setAcknowledged(false);
   }, [snapshot.writable, snapshot.status]);
-  if (snapshot.status === "unavailable" || schema === void 0 || preferences2.schema.nodeAtPath(schema, ["defaultPreset"]) === void 0) return null;
+  if (snapshot.status === "unavailable" || schema === void 0 || preferences.schema.nodeAtPath(schema, ["defaultPreset"]) === void 0) return null;
   const value = snapshot.value?.defaultPreset ?? catalog?.defaultPreset;
   const options = permissionOptions(catalog, tr3);
   return (0, import_react97.createElement)(
@@ -93856,10 +93871,10 @@ function PermissionPreference({ preferences: preferences2 }) {
     })
   );
 }
-function SettingsPreferences({ id, preferences: preferences2 }) {
-  if (id === "language") return (0, import_react97.createElement)(LanguagePreference, { preferences: preferences2 });
-  if (id === "permission") return (0, import_react97.createElement)(PermissionPreference, { preferences: preferences2 });
-  return (0, import_react97.createElement)(FormPreferences, { id, preferences: preferences2 });
+function SettingsPreferences({ id, preferences }) {
+  if (id === "language") return (0, import_react97.createElement)(LanguagePreference, { preferences });
+  if (id === "permission") return (0, import_react97.createElement)(PermissionPreference, { preferences });
+  return (0, import_react97.createElement)(FormPreferences, { id, preferences });
 }
 function settingsPreferences(ctx) {
   const configForms = ctx.get("configForms");
@@ -94726,7 +94741,7 @@ function botHint(update) {
 }
 function ownAppRow(ownApp) {
   if (ownApp === null || typeof ownApp !== "object") return null;
-  const version2 = typeof ownApp.version === "string" ? ownApp.version : "";
+  const version3 = typeof ownApp.version === "string" ? ownApp.version : "";
   switch (ownApp.phase) {
     case "idle":
       return { hint: ownApp.autoUpdate === false ? t("Automatic updates are off.") : null, button: "check" };
@@ -94735,14 +94750,14 @@ function ownAppRow(ownApp) {
     case "current":
       return { hint: t("Up to date"), button: "check" };
     case "downloading":
-      return { hint: t("Downloading {version}…", { version: version2 }), button: null };
+      return { hint: t("Downloading {version}…", { version: version3 }), button: null };
     case "downloaded":
       return {
-        hint: ownApp.autoInstall === false ? t("{version} is ready", { version: version2 }) : t("{version} is ready; it installs when you restart", { version: version2 }),
+        hint: ownApp.autoInstall === false ? t("{version} is ready", { version: version3 }) : t("{version} is ready; it installs when you restart", { version: version3 }),
         button: "restart"
       };
     case "available":
-      return { hint: t("{version} is available", { version: version2 }), button: ownApp.canDownload === true ? "download" : "open" };
+      return { hint: t("{version} is available", { version: version3 }), button: ownApp.canDownload === true ? "download" : "open" };
     case "failed":
       return { hint: t("Could not check for updates."), button: "check" };
     default:
@@ -100943,7 +100958,7 @@ function AccountRow({ account, readOnly = false, quotaAction = null, addAction =
     if (wasOpen.current) onLoginOpenRef.current?.(false);
   }, []);
   const { copy: copy2, message } = useCopySignIn(account.signIn);
-  const version2 = shortVersion(account.version);
+  const version3 = shortVersion(account.version);
   const named = account.profile !== void 0;
   const present = account.available !== false;
   const guided = present && account.canLogin === true;
@@ -100965,7 +100980,7 @@ function AccountRow({ account, readOnly = false, quotaAction = null, addAction =
         "span",
         { className: "bt-la-head" },
         (0, import_react110.createElement)("span", { className: "bt-la-name" }, account.title),
-        version2 ? (0, import_react110.createElement)("span", { className: "bt-la-ver", title: version2 }, version2) : null
+        version3 ? (0, import_react110.createElement)("span", { className: "bt-la-ver", title: version3 }, version3) : null
       ),
       person !== "" ? (0, import_react110.createElement)("span", { className: "bt-la-sub" }, person) : null,
       armedRemove && uses !== "" ? (0, import_react110.createElement)("span", { className: "bt-note bt-la-note bt-danger", role: "alert" }, t("Still used by {uses}. They will need another account.", { uses })) : null,
@@ -105630,10 +105645,10 @@ function ChatGPTSettings({ actions, apply: apply2, provider }) {
     let disposed = false;
     let timer3;
     const poll = async () => {
-      const version2 = generation.current;
+      const version3 = generation.current;
       try {
         const next = await actions.chatgpt();
-        if (!disposed && version2 === generation.current) {
+        if (!disposed && version3 === generation.current) {
           const prev = lastState.current;
           const transition = prev !== null && (prev !== "connected" && next?.state === "connected" || prev === "connected" && next?.state !== "connected");
           lastState.current = next?.state ?? null;
@@ -105647,7 +105662,7 @@ function ChatGPTSettings({ actions, apply: apply2, provider }) {
           }
         }
       } catch {
-        if (!disposed && version2 === generation.current) setPollError(t("Could not read the ChatGPT connection. Retry."));
+        if (!disposed && version3 === generation.current) setPollError(t("Could not read the ChatGPT connection. Retry."));
       }
       if (!disposed) timer3 = setTimeout(poll, 1500);
     };
@@ -105663,7 +105678,7 @@ function ChatGPTSettings({ actions, apply: apply2, provider }) {
   }, [actions]);
   const operate = async (kind, body) => {
     if (busy.current !== null && !(kind === "cancel" && busy.current === "sign-in")) return;
-    const version2 = ++generation.current;
+    const version3 = ++generation.current;
     busy.current = kind;
     setPending(kind);
     setError("");
@@ -105678,7 +105693,7 @@ function ChatGPTSettings({ actions, apply: apply2, provider }) {
         models: () => actions.chatgptModels(),
         retry: () => actions.chatgpt()
       }[kind]();
-      if (live2.current && version2 === generation.current) {
+      if (live2.current && version3 === generation.current) {
         if (kind !== "models") {
           lastState.current = next?.state ?? null;
           setStatus(next);
@@ -105687,11 +105702,11 @@ function ChatGPTSettings({ actions, apply: apply2, provider }) {
         if (kind === "sign-out" && next.remoteRevocationConfirmed === false) setNotice("Local credentials were cleared, but remote revocation was not confirmed.");
       }
     } catch (failure) {
-      if (live2.current && version2 === generation.current) setError(hostText(failure?.message ?? String(failure)));
+      if (live2.current && version3 === generation.current) setError(hostText(failure?.message ?? String(failure)));
     } finally {
       try {
         const next = await actions.chatgpt();
-        if (live2.current && version2 === generation.current) {
+        if (live2.current && version3 === generation.current) {
           lastState.current = next?.state ?? null;
           setStatus(next);
         }
@@ -105703,9 +105718,9 @@ function ChatGPTSettings({ actions, apply: apply2, provider }) {
           void actions.refreshModels?.();
         }
       } catch (failure) {
-        if (live2.current && version2 === generation.current) setError(hostText(failure?.message ?? String(failure)));
+        if (live2.current && version3 === generation.current) setError(hostText(failure?.message ?? String(failure)));
       } finally {
-        if (live2.current && version2 === generation.current) {
+        if (live2.current && version3 === generation.current) {
           busy.current = null;
           setPending(null);
         }
@@ -105818,10 +105833,10 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
     let disposed = false;
     let timer3;
     const poll = async () => {
-      const version2 = generation.current;
+      const version3 = generation.current;
       try {
         const next = await actions.xaiPlan();
-        if (!disposed && version2 === generation.current) {
+        if (!disposed && version3 === generation.current) {
           const becameConnected = lastState.current !== null && lastState.current !== "connected" && next?.state === "connected";
           const catalogUpdated = next?.state === "connected" && typeof next.catalogRev === "number" && lastCatalogRev.current !== null && next.catalogRev !== lastCatalogRev.current;
           lastState.current = next?.state ?? null;
@@ -105836,7 +105851,7 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
           }
         }
       } catch {
-        if (!disposed && version2 === generation.current) setPollError(t("Could not read the SpaceXSI plan connection. Retry."));
+        if (!disposed && version3 === generation.current) setPollError(t("Could not read the SpaceXSI plan connection. Retry."));
       }
       if (!disposed) timer3 = setTimeout(poll, 1500);
     };
@@ -105854,7 +105869,7 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
   }, [actions]);
   const operate = async (kind, body) => {
     if (busy.current !== null && !(kind === "cancel" && busy.current === "sign-in")) return;
-    const version2 = ++generation.current;
+    const version3 = ++generation.current;
     busy.current = kind;
     setPending(kind);
     setError("");
@@ -105884,7 +105899,7 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
       }[kind]();
       if (win) {
         if (windowRef.current === win) windowRef.current = null;
-        if (!live2.current || version2 !== generation.current) {
+        if (!live2.current || version3 !== generation.current) {
           win.close();
         } else {
           const target = next?.pending?.kind === "device" ? next.pending.verificationUriComplete || next.pending.verificationUri : next?.pending?.kind === "browser" ? next.pending.url : "";
@@ -105892,7 +105907,7 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
           else win.close();
         }
       }
-      if (live2.current && version2 === generation.current) {
+      if (live2.current && version3 === generation.current) {
         if (kind !== "models") {
           lastState.current = next?.state ?? null;
           if (typeof next?.catalogRev === "number") lastCatalogRev.current = next.catalogRev;
@@ -105909,11 +105924,11 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
         if (windowRef.current === win) windowRef.current = null;
         win.close();
       }
-      if (live2.current && version2 === generation.current) setError(hostText(failure?.message ?? String(failure)));
+      if (live2.current && version3 === generation.current) setError(hostText(failure?.message ?? String(failure)));
     } finally {
       try {
         const next = await actions.xaiPlan();
-        if (live2.current && version2 === generation.current) {
+        if (live2.current && version3 === generation.current) {
           if (lastState.current !== "connected" && next?.state === "connected") refreshCatalog = true;
           if (next?.state === "connected" && typeof next.catalogRev === "number" && lastCatalogRev.current !== null && next.catalogRev !== lastCatalogRev.current) refreshCatalog = true;
           lastState.current = next?.state ?? null;
@@ -105928,9 +105943,9 @@ function XaiPlanSettings({ actions, apply: apply2, provider }) {
           void actions.refreshModels?.();
         }
       } catch (failure) {
-        if (live2.current && version2 === generation.current) setError(hostText(failure?.message ?? String(failure)));
+        if (live2.current && version3 === generation.current) setError(hostText(failure?.message ?? String(failure)));
       } finally {
-        if (live2.current && version2 === generation.current) {
+        if (live2.current && version3 === generation.current) {
           busy.current = null;
           setPending(null);
         }
@@ -109641,7 +109656,7 @@ function Tile({ icon: Icon, title, onOpen, value, unit, children, extra = null }
 var uniq = (list) => [...new Set(list.filter(Boolean))];
 function Tiles({ roster, actions, icons, view, hasProviders, narrow, onNavigate }) {
   const navigate = onNavigate ?? actions.openSettings;
-  const week = useWeek(actions, !narrow);
+  const week = useWeek(actions, !narrow && !actions.nativeSidebar);
   const schedules = useSchedules(actions);
   const prefs = roster.prefs ?? {};
   const models2 = roster.models ?? [];
@@ -109689,7 +109704,7 @@ function Tiles({ roster, actions, icons, view, hasProviders, narrow, onNavigate 
       (roster.plugins?.installedCount ?? 0) > 0 ? (0, import_react124.createElement)(Chip, { tone: roster.plugins?.pendingRestart ? "warn" : null }, t("Plugins")) : null,
       secrets.length > 0 ? (0, import_react124.createElement)(Chip, null, t("Secrets {count}", { count: secrets.length })) : null
     ),
-    (0, import_react124.createElement)(Tile, {
+    actions.nativeSidebar ? (0, import_react124.createElement)(Tile, { icon: icons.usage, title: t("Usage"), value: t("Open"), onOpen: () => navigate("usage") }) : (0, import_react124.createElement)(Tile, {
       icon: icons.usage,
       title: t("Last 7 days"),
       onOpen: () => navigate("usage"),
@@ -109718,7 +109733,7 @@ function Tiles({ roster, actions, icons, view, hasProviders, narrow, onNavigate 
         (0, import_react124.createElement)("span", { style: { background: theme.light.bg } }, (0, import_react124.createElement)("i", { style: { background: theme.light.accent } })),
         (0, import_react124.createElement)("span", { style: { background: theme.dark.bg } }, (0, import_react124.createElement)("i", { style: { background: theme.dark.accent } }))
       )
-    }, (0, import_react124.createElement)("span", { className: "bt-ov-meta" }, [layoutOf(prefs) === "flat" ? t("Flat") : t("Bubble"), effectsOf(prefs) === "full" ? null : effectsOf(prefs) === "reduced" ? t("Reduced") : t("None")].filter(Boolean).join(" · ")))
+    }, (0, import_react124.createElement)("span", { className: "bt-ov-meta" }, [layoutOf(prefs) === "flat" ? t("Flat") : t("Bubble"), actions.lowPower?.() ? t("None") : effectsOf(prefs) === "full" ? null : effectsOf(prefs) === "reduced" ? t("Reduced") : t("None")].filter(Boolean).join(" · ")))
   );
 }
 function HomeList({ groups, icons, status, onOpen }) {
@@ -110135,7 +110150,9 @@ function searchHits(query, { roster, extra = [], dsh = null, pageAvailable = () 
     }) : []
   ];
   const hasDesktopProxy = Boolean(globalThis.dsBotApp?.proxy);
-  const baseSettings = SEARCH_ENTRIES.filter((entry) => pageAvailable(entry.page) && (!entry.requiresSurface || hasSurface) && (!entry.requiresDesktopProxy || hasDesktopProxy) && (!entry.requiresMemoryReview || roster.memoryReviewAvailable === true) && (!entry.requiresLearning || roster.learningAvailable === true) && (!entry.requiresOwnWindow || ownWindow) && (!entry.requiresOwnWindowOrDshItem || ownWindow || hasDshItem(entry.requiresOwnWindowOrDshItem)) && (!entry.requiresDshItem || !hasDshItemList || hasDshItem(entry.requiresDshItem)) && (!entry.requiresFlatLayout || flatLayout)).map((entry) => {
+  const nativeHidden = /* @__PURE__ */ new Set(["color-mode", "ui-font", "code-font", "font-size", "line-height", "density", "window-background", "window-material", "custom-css", "network", "network-proxy-address", "network-proxy-bypass"]);
+  if (dsh?.lowPower) for (const id of ["motion", "interface-motion", "bot-animation"]) nativeHidden.add(id);
+  const baseSettings = SEARCH_ENTRIES.filter((entry) => pageAvailable(entry.page) && (!dsh?.nativeSidebar || !nativeHidden.has(entry.id)) && (!entry.requiresSurface || hasSurface) && (!entry.requiresDesktopProxy || hasDesktopProxy) && (!entry.requiresMemoryReview || roster.memoryReviewAvailable === true) && (!entry.requiresLearning || roster.learningAvailable === true) && (!entry.requiresOwnWindow || ownWindow) && (!entry.requiresOwnWindowOrDshItem || ownWindow || hasDshItem(entry.requiresOwnWindowOrDshItem)) && (!entry.requiresDshItem || !hasDshItemList || hasDshItem(entry.requiresDshItem)) && (!entry.requiresFlatLayout || flatLayout)).map((entry) => {
     const title = t(entry.label);
     const meta = settingMeta(entry);
     return {
@@ -111674,7 +111691,7 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
   const more = items.filter((id) => !LOOK_ITEMS.includes(id) && !NEW_BOT_ITEMS.includes(id) && !BASIC_ITEMS.includes(id) && !PRIVACY_ITEMS.includes(id));
   const prefs = roster.prefs ?? {};
   const readOnly = Boolean(roster?.readOnly);
-  const inAgentMode = Boolean(actions.setSurface && actions.surfaceMode?.() === "agent");
+  const inAgentMode = Boolean(!actions.nativeSidebar && actions.setSurface && actions.surfaceMode?.() === "agent");
   const { presets, dsBotDefault, error: presetError, refresh: refreshPresets } = useAgentPresets(actions);
   const [advancedOpen, setAdvancedOpen] = (0, import_react127.useState)(() => Boolean(openAdvanced));
   (0, import_react127.useEffect)(() => {
@@ -111765,8 +111782,8 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
       )
     ),
     (0, import_react127.createElement)(LocationsSection, { key: "places", actions, run: run2, readOnly }),
-    (0, import_react127.createElement)(NetworkSection, { key: "network" }),
-    actions.setSurface && !inAgentMode ? (0, import_react127.createElement)(
+    !actions.nativeSidebar ? (0, import_react127.createElement)(NetworkSection, { key: "network" }) : null,
+    !actions.nativeSidebar && actions.setSurface && !inAgentMode ? (0, import_react127.createElement)(
       SettingSection,
       { key: "classic-mode", title: t("Mode"), settingId: "surface-mode" },
       (0, import_react127.createElement)(
@@ -112193,13 +112210,15 @@ var SCROLL_KEYS = /* @__PURE__ */ new Set(["ArrowUp", "ArrowDown", "PageUp", "Pa
 var reducedMotion2 = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 var OWN_HEAD_PARTS = /* @__PURE__ */ new Set(["groups", "schedules", "capabilities", "feedback"]);
 function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, leaving = false, dsh }) {
+  const embedded = hostActions.nativeSidebar === true;
+  const lowPower = embedded && hostActions.lowPower?.() === true;
   (0, import_react127.useEffect)(() => {
     if (leaving) {
       closeActiveQuotaPopover();
       return;
     }
-    if (hostActions.providers !== void 0) warmClientQuotas();
-  }, [leaving, hostActions.providers]);
+    if (!embedded && hostActions.providers !== void 0) warmClientQuotas();
+  }, [leaving, hostActions.providers, embedded]);
   const [error, setError] = (0, import_react127.useState)("");
   const [palette, setPalette] = (0, import_react127.useState)(false);
   const [paletteFailures, setPaletteFailures] = (0, import_react127.useState)(0);
@@ -112324,13 +112343,13 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
   });
   const hasProviders = actions.providers !== void 0;
   const hasServices = actions.deepseekServices !== void 0;
-  const hasSurface = typeof actions.setSurface === "function";
+  const hasSurface = !embedded && typeof actions.setSurface === "function";
   const hasAccount = hasSection(dsh, "account");
   const hasCloudAccount = typeof actions.cloudAuthStatus === "function";
   const hasAnyAccount = hasAccount || hasCloudAccount;
   const hasWebSearch = hasSection(dsh, "web-search");
   const hasEngineDiagnostics = hasSection(dsh, "engine-diagnostics");
-  const ownWindow = dsh?.ownWindow ?? dsh === void 0;
+  const ownWindow = !embedded && (dsh?.ownWindow ?? dsh === void 0);
   const pageAvailable = (key) => (key !== "models" || actions.providers !== void 0) && (key !== "deepseek-services" || actions.deepseekServices !== void 0) && (key !== "account" || hasAnyAccount) && (key !== "web-search" || hasWebSearch) && (key !== "shortcuts" || ownWindow);
   const groups = (0, import_react127.useMemo)(() => NAV_GROUPS.map((group) => ({
     ...group,
@@ -113018,7 +113037,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
         shown === "account" && hasCloudAccount ? (0, import_react127.createElement)(CloudAccountPage, { roster, actions, Section: SettingSection, Row: SettingRow }) : null,
         shown === "account" && hasAccount ? (0, import_react127.createElement)("div", { className: "bt-dsh-section" }, dsh.renderSlot("settings.section", { close, openModels: () => actions.openSettings("models") }, { only: "account" })) : null,
         shown === "general" ? (0, import_react127.createElement)(GeneralPage, { roster, actions, run: run2, dsh, openAdvanced: advancedToken }) : null,
-        shown === "appearance" ? (0, import_react127.createElement)(AppearancePage, { roster, actions, run: run2, Section: SettingSection, Row: SettingRow, Choice, Switch, ownWindow: dsh?.ownWindow ?? dsh === void 0, dshRows: lookRows(dsh), openMoreColors: moreColorsToken }) : null,
+        shown === "appearance" ? (0, import_react127.createElement)(AppearancePage, { roster, actions, run: run2, Section: SettingSection, Row: SettingRow, Choice, Switch, ownWindow, dshRows: lookRows(dsh), openMoreColors: moreColorsToken }) : null,
         shown === "plugins" && !enginePlugins ? (0, import_react127.createElement)(PluginsPage, {
           roster,
           actions,
@@ -113045,6 +113064,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
     Dialog,
     {
       variant: "console",
+      scrim: lowPower ? "dim" : void 0,
       size: "xl",
       leaving,
       dialogRef,
@@ -113130,7 +113150,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
         )
       ) : null,
       body(),
-      usageOpened ? (0, import_react127.createElement)(
+      (embedded ? shown === "usage" : usageOpened) ? (0, import_react127.createElement)(
         "div",
         { key: "usage", className: "bt-settings-scroll bt-settings-usage", "data-off": shown === "usage" ? void 0 : "", "aria-hidden": shown === "usage" ? void 0 : true, inert: shown !== "usage" },
         shown === "usage" ? errorLine : null,
@@ -113148,7 +113168,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
     }, (0, import_react127.createElement)(SettingsPalette, {
       roster,
       extra,
-      dsh,
+      dsh: embedded ? { ...dsh, ownWindow: false, nativeSidebar: true, lowPower } : dsh,
       icons: PAGE_ICONS,
       pageAvailable,
       hasSurface,
@@ -114221,8 +114241,8 @@ function normalizeSponsorValue(raw) {
     ...setupLabel ? { setupLabel } : {}
   };
 }
-function getReleaseEntry(version2, releases = RELEASE_NOTES) {
-  const parsed = parseSemver(version2);
+function getReleaseEntry(version3, releases = RELEASE_NOTES) {
+  const parsed = parseSemver(version3);
   if (parsed === null || !Array.isArray(releases)) return null;
   const exact = releases.find((entry) => cleanSemver(entry?.version) === parsed.clean);
   if (exact) return exact;
@@ -116134,7 +116154,7 @@ async function fetchImage(tab, path2, known, request2 = (body) => call("side-app
   if (bytes.length > IMAGE_MAX_BYTES) throw Object.assign(new Error("too large"), { code: "bot/too-large" });
   return { kind: "image", blob: new Blob([bytes], { type: mime }), revision: String(answer.revision ?? ""), mime };
 }
-function useArticleImage(tab, path2, version2, request2, make = typeof URL === "undefined" ? null : URL) {
+function useArticleImage(tab, path2, version3, request2, make = typeof URL === "undefined" ? null : URL) {
   const [state, setState] = (0, import_react133.useState)({ status: "loading", url: null, code: "" });
   const held = (0, import_react133.useRef)({ url: null, revision: null });
   (0, import_react133.useEffect)(() => {
@@ -116152,7 +116172,7 @@ function useArticleImage(tab, path2, version2, request2, make = typeof URL === "
     return () => {
       current2 = false;
     };
-  }, [tab.key, tab.sessionId, path2, version2]);
+  }, [tab.key, tab.sessionId, path2, version3]);
   (0, import_react133.useEffect)(() => {
     setState({ status: "loading", url: null, code: "" });
     return () => {
@@ -116957,8 +116977,8 @@ function AskPill({ pick: pick2, onOpen }) {
     onClick: onOpen
   }, t("Ask Bot"));
 }
-function ReaderImage({ tab, path: path2, alt, version: version2 }) {
-  const image = useArticleImage(tab, path2, version2);
+function ReaderImage({ tab, path: path2, alt, version: version3 }) {
+  const image = useArticleImage(tab, path2, version3);
   const label = alt === "" ? `[${t("Image")}]` : `[${t("Image")}: ${alt}]`;
   if (image.status !== "ready") {
     return (0, import_react136.createElement)("p", { className: "bt-sapp-figure", "data-state": image.status, title: path2 }, label);
@@ -120065,7 +120085,7 @@ function Overlays({ useRoster, useUi, useSessions, useSessionStatus, useActivity
   const canAutoRelease = inTeam && roster.ready === true && !roster.readOnly && pageVisible && rnCurrent !== null && rnPending.length > 0 && !settings && !ui.settings && !ui.signIn && !owner && !ui.newChat && !ui.inbox && !ui.palette && !ui.groupSearch && !ui.exchange && !ui.voice && !ui.shortcuts && !opening && !noticeOpen && !ui.releaseNotes && autoReleaseNotes === null && claimedVersionRef.current !== rnCurrent && typeof actions.claimReleaseNotes === "function";
   (0, import_react141.useEffect)(() => {
     if (!canAutoRelease) return void 0;
-    const version2 = rnCurrent;
+    const version3 = rnCurrent;
     const delayMs = globalThis.dsBotApp ? 650 : 0;
     let cancelled = false;
     let timer3 = null;
@@ -120081,7 +120101,7 @@ function Overlays({ useRoster, useUi, useSessions, useSessionStatus, useActivity
       }
     };
     const run2 = () => {
-      if (cancelled || !mountedRef.current || claimedVersionRef.current === version2) return;
+      if (cancelled || !mountedRef.current || claimedVersionRef.current === version3) return;
       if (!settingsOwnsKeyboard(null)) {
         if (observer2 === null && typeof MutationObserver === "function" && typeof document !== "undefined" && document.body) {
           observer2 = new MutationObserver(() => {
@@ -120105,15 +120125,15 @@ function Overlays({ useRoster, useUi, useSessions, useSessionStatus, useActivity
         return;
       }
       stopWait();
-      claimedVersionRef.current = version2;
-      void Promise.resolve(actions.claimReleaseNotes(version2)).then((result) => {
+      claimedVersionRef.current = version3;
+      void Promise.resolve(actions.claimReleaseNotes(version3)).then((result) => {
         if (!mountedRef.current) return;
-        setSettledClaimVersion(version2);
+        setSettledClaimVersion(version3);
         if (result?.claimed === true) {
-          setAutoReleaseNotes({ mode: "auto", current: version2 });
+          setAutoReleaseNotes({ mode: "auto", current: version3 });
         }
       }).catch(() => {
-        if (mountedRef.current) setSettledClaimVersion(version2);
+        if (mountedRef.current) setSettledClaimVersion(version3);
       });
     };
     if (delayMs === 0) {
@@ -122478,6 +122498,8 @@ ${rules.join("\n")}` : rules.join("\n");
     };
   };
   const shownSessionId = () => Object.values(ctx.sessions.list.getSnapshot().byId ?? {}).find((session) => (session?.retainedBy?.mainView ?? 0) > 0)?.id;
+  const nativePrefs = nativePreferences();
+  const lowPower = () => nativePrefs.getSnapshot().lowPower;
   const installTheme = () => {
     const style = installStyles("", "theme");
     let key = "";
@@ -122487,9 +122509,9 @@ ${rules.join("\n")}` : rules.join("\n");
       const themes = themesOf(prefs);
       const id = themes[prefs.theme] ? prefs.theme : "deepseek";
       const accent = isHex(prefs.accent) ? prefs.accent : void 0;
-      const motion = prefs.motion === "quiet" || prefs.motion === "lively" ? prefs.motion : "normal";
+      const motion = lowPower() ? "quiet" : prefs.motion === "quiet" || prefs.motion === "lively" ? prefs.motion : "normal";
       const layout = layoutOf(prefs);
-      const effects = effectsOf(prefs);
+      const effects = lowPower() ? "off" : effectsOf(prefs);
       const width = widthOf(prefs);
       const flatWidth = flatWidthOf(prefs);
       const next = `${id}|${JSON.stringify(themes[id])}|${accent ?? ""}|${motion}|${layout}|${effects}|${width}|${flatWidth}|${registry2.getSnapshot()}`;
@@ -122508,9 +122530,11 @@ ${rules.join("\n")}` : rules.join("\n");
     render();
     const offRoster = roster.subscribe(render);
     const offRegistry = registry2.subscribe(render);
+    const offLocal = nativePrefs.subscribe(render);
     return () => {
       offRoster();
       offRegistry();
+      offLocal();
       for (const field of ["btMotion", "btLayout", "btEffects", "btOs"]) delete document.body.dataset[field];
       document.body.style.removeProperty("--bt-msg-w");
       document.body.style.removeProperty("--bt-flat-w");
@@ -122885,7 +122909,7 @@ ${rules.join("\n")}` : rules.join("\n");
         accountT: () => ctx.get("locale")?.bind?.("settings.account") ?? ((key) => key)
       }
     },
-    extra: { nativeSidebar: true }
+    extra: { nativeSidebar: true, lowPower }
   });
   ctx.effect(() => {
     const reader = async (sessionId, src, _opts, signal) => {
@@ -123144,7 +123168,7 @@ ${rules.join("\n")}` : rules.join("\n");
     [BROWSER_CSS, "browser"],
     [SIDE_APP_CSS, "side-apps"]
   ];
-  ctx.effect(() => installNativeSidebar(ctx, { roster, actions, ui, surface, status: sessionStatus.source }), "ds-bot: native sidebar");
+  ctx.effect(() => installNativeSidebar(ctx, { prefs: nativePrefs, roster, actions, ui, surface, status: sessionStatus.source }), "ds-bot: native sidebar");
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), "ds-bot: " + tag);
   }

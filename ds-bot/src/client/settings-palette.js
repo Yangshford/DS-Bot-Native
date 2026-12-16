@@ -452,8 +452,11 @@ export function searchHits(query, { roster, extra = [], dsh = null, pageAvailabl
       : []),
   ]
   const hasDesktopProxy = Boolean(globalThis.dsBotApp?.proxy)
+  const nativeHidden = new Set(['color-mode', 'ui-font', 'code-font', 'font-size', 'line-height', 'density', 'window-background', 'window-material', 'custom-css', 'network', 'network-proxy-address', 'network-proxy-bypass'])
+  if (dsh?.lowPower) for (const id of ['motion', 'interface-motion', 'bot-animation']) nativeHidden.add(id)
   const baseSettings = SEARCH_ENTRIES
     .filter(entry => pageAvailable(entry.page)
+      && (!dsh?.nativeSidebar || !nativeHidden.has(entry.id))
       && (!entry.requiresSurface || hasSurface)
       && (!entry.requiresDesktopProxy || hasDesktopProxy)
       && (!entry.requiresMemoryReview || roster.memoryReviewAvailable === true)

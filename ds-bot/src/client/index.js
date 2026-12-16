@@ -25,7 +25,7 @@ import { DSH_CONVERSATION_CSS, DSH_SHELL_CSS } from './styles-dsh.js'
 import { installDshAdapter } from './adapter-dsh.js'
 import { lookOf } from './mark.js'
 import { SIDEBAR_CSS } from './sidebar.js'
-import { installNativeSidebar, teamTarget } from './native-sidebar.js'
+import { installNativeSidebar, nativePreferences, teamTarget } from './native-sidebar.js'
 import { frameLayout } from './frame-layout.js'
 import { installFrameWatch } from './frame-watch.js'
 import { HeaderPill } from './header.js'
@@ -357,6 +357,8 @@ export function apply(ctx) {
   // copy only avoids a flash of the default theme before the first state pull.
   // The Session the main view holds open, if any.
   const shownSessionId = () => Object.values(ctx.sessions.list.getSnapshot().byId ?? {}).find(session => (session?.retainedBy?.mainView ?? 0) > 0)?.id
+  const nativePrefs = nativePreferences()
+  const lowPower = () => nativePrefs.getSnapshot().lowPower
   const installTheme = () => {
     const style = installStyles('', 'theme')
     let key = ''
@@ -366,9 +368,9 @@ export function apply(ctx) {
       const themes = themesOf(prefs)
       const id = themes[prefs.theme] ? prefs.theme : 'deepseek'
       const accent = isHex(prefs.accent) ? prefs.accent : undefined
-      const motion = prefs.motion === 'quiet' || prefs.motion === 'lively' ? prefs.motion : 'normal'
+      const motion = lowPower() ? 'quiet' : prefs.motion === 'quiet' || prefs.motion === 'lively' ? prefs.motion : 'normal'
       const layout = layoutOf(prefs)
-      const effects = effectsOf(prefs)
+      const effects = lowPower() ? 'off' : effectsOf(prefs)
       const width = widthOf(prefs)
       const flatWidth = flatWidthOf(prefs)
       const next = `${id}|${JSON.stringify(themes[id])}|${accent ?? ''}|${motion}|${layout}|${effects}|${width}|${flatWidth}|${registry.getSnapshot()}`
@@ -388,9 +390,11 @@ export function apply(ctx) {
     render()
     const offRoster = roster.subscribe(render)
     const offRegistry = registry.subscribe(render)
+    const offLocal = nativePrefs.subscribe(render)
     return () => {
       offRoster()
       offRegistry()
+      offLocal()
       for (const field of ['btMotion', 'btLayout', 'btEffects', 'btOs']) delete document.body.dataset[field]
       document.body.style.removeProperty('--bt-msg-w')
       document.body.style.removeProperty('--bt-flat-w')
@@ -782,7 +786,7 @@ export function apply(ctx) {
         accountT: () => ctx.get('locale')?.bind?.('settings.account') ?? (key => key),
       },
     },
-    extra: { nativeSidebar: true },
+    extra: { nativeSidebar: true, lowPower },
   })
 
   // Workspace-relative Image() nodes in Deep View read session files through DSH's image URL.
@@ -1070,7 +1074,7 @@ export function apply(ctx) {
   ]
   // Keep the additive rows and dialogs available from ordinary chats. Only our own
   // selectors and variables survive here. Session overrides have a shorter lifetime.
-  ctx.effect(() => installNativeSidebar(ctx, { roster, actions, ui, surface, status: sessionStatus.source }), 'ds-bot: native sidebar')
+  ctx.effect(() => installNativeSidebar(ctx, { prefs: nativePrefs, roster, actions, ui, surface, status: sessionStatus.source }), 'ds-bot: native sidebar')
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), 'ds-bot: ' + tag)
   }

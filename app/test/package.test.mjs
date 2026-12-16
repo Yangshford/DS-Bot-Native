@@ -35,10 +35,10 @@ test('sharp native modules and versioned libvips libraries are unpacked together
     '@img/sharp-libvips-darwin-arm64/lib/libvips-cpp.8.18.7.dylib',
     '@img/sharp-win32-x64/lib/libvips-42.dll',
     'pnpm/bin/pnpm.cjs',
-    'ds-bot/src/host/skills/ds-bot-maintenance/references/online-inspection.md',
-    'ds-bot/src/host/skills/ds-bot-plugin-dev/references/capabilities-and-mcp.md',
-    'ds-bot/src/host/skills/ds-bot-manual/SKILL.md',
-    'ds-bot/src/host/skills/ds-bot-manual/references/settings.md',
+    '@yangyuchen/ds-bot-native/src/host/skills/ds-bot-maintenance/references/online-inspection.md',
+    '@yangyuchen/ds-bot-native/src/host/skills/ds-bot-plugin-dev/references/capabilities-and-mcp.md',
+    '@yangyuchen/ds-bot-native/src/host/skills/ds-bot-manual/SKILL.md',
+    '@yangyuchen/ds-bot-native/src/host/skills/ds-bot-manual/references/settings.md',
   ]) assert.equal(filter(join(root, 'node_modules', file), stat), true, file)
   assert.equal(filter(join(root, 'node_modules/yaml/dist/index.js'), stat), false)
 })
@@ -97,11 +97,11 @@ test('the app has the version of ds-bot', () => {
   assert.equal(readJson('../package.json').version, version)
   assert.equal(lock.version, version)
   assert.equal(lock.packages[''].version, version)
-  assert.equal(lock.packages['node_modules/ds-bot'].version, version)
+  assert.equal(lock.packages['node_modules/@yangyuchen/ds-bot-native'].version, version)
 })
 
 // The desktop app installs ds-bot from `file:../ds-bot` with `npm ci`, which installs
-// exactly what app/package-lock.json lists: the `node_modules/ds-bot` snapshot must
+// exactly what app/package-lock.json lists: the `node_modules/@yangyuchen/ds-bot-native` snapshot must
 // mirror ds-bot's runtime dependencies, and every one of them must have a lock entry.
 // A stale snapshot silently dropped quickjs-emscripten-core and
 // @jitl/quickjs-ng-wasmfile-release-sync, so packaged `run_code` sandboxes died with
@@ -111,10 +111,10 @@ test('app lockfile mirrors ds-bot runtime dependencies (#3782)', () => {
   const readJson = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
   const dsBot = readJson('../../ds-bot/package.json')
   const lock = readJson('../package-lock.json')
-  const snapshot = lock.packages['node_modules/ds-bot']
-  assert.ok(snapshot, 'app lockfile must carry a node_modules/ds-bot entry')
+  const snapshot = lock.packages['node_modules/@yangyuchen/ds-bot-native']
+  assert.ok(snapshot, 'app lockfile must carry a node_modules/@yangyuchen/ds-bot-native entry')
   assert.deepEqual(snapshot.dependencies, dsBot.dependencies,
-    'sync app/package-lock.json: node_modules/ds-bot dependencies must equal ds-bot/package.json dependencies')
+    'sync app/package-lock.json: node_modules/@yangyuchen/ds-bot-native dependencies must equal ds-bot/package.json dependencies')
   const missing = Object.keys(dsBot.dependencies)
     .filter(name => lock.packages[`node_modules/${name}`] === undefined)
   assert.deepEqual(missing, [], `app lockfile is missing entries for: ${missing.join(' ')}`)

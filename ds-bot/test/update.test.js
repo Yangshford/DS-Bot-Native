@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 import { cleanVersion, defaultUpdateChannel, IN_PLACE_IDLE_TIMEOUT_MS, install, isEligiblePluginUpdate, newer, ROLLBACK_REPAIR_TIMEOUT_MS, sourceOf } from '../src/host/update.js'
 
+const REGISTRY_ID = '@yangyuchen%2Fds-bot-native'
 const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const flush = async () => { for (let index = 0; index < 14; index += 1) await Promise.resolve() }
 // Longer chains than `flush` covers: wait until the update leaves 'installing', yielding
@@ -119,18 +120,18 @@ test('a registry install finds the newest version on the next registry and insta
   const { rt, fetched, installs } = start({
     source: `${PKG.name}@^${PKG.version}`,
     answers: {
-      [`https://registry.npmjs.org/${PKG.name}/latest`]: new Error('offline'),
-      [`https://registry.npmmirror.com/${PKG.name}/latest`]: { version: '9.0.0' },
+      [`https://registry.npmjs.org/${REGISTRY_ID}/latest`]: new Error('offline'),
+      [`https://registry.npmmirror.com/${REGISTRY_ID}/latest`]: { version: '9.0.0' },
     },
     result: { application: 'restart-required', version: '9.0.0' },
   })
   const view = await rt.updateCheck()
-  assert.deepEqual(fetched, [`https://registry.npmjs.org/${PKG.name}/latest`, `https://registry.npmmirror.com/${PKG.name}/latest`])
+  assert.deepEqual(fetched, [`https://registry.npmjs.org/${REGISTRY_ID}/latest`, `https://registry.npmmirror.com/${REGISTRY_ID}/latest`])
   assert.equal(view.available, true)
   assert.equal(view.latest, '9.0.0')
   assert.equal(view.current, PKG.version)
   assert.equal(view.source, 'registry')
-  assert.equal(view.notesUrl, 'https://github.com/Fei-Craft/DS-Bot/releases')
+  assert.equal(view.notesUrl, 'https://github.com/Yangshford/DS-Bot-Native/releases')
   assert.equal(rt.updateStart().phase, 'installing')
   await flush()
   assert.deepEqual(installs, [[`${PKG.name}@9.0.0`, { registry: 'https://registry.npmmirror.com/' }]])
@@ -144,11 +145,11 @@ test('a private registry of pnpm\'s own is asked alone, and an answer stands for
   const { rt, fetched } = start({
     source: `${PKG.name}@^${PKG.version}`,
     registries: { registry: null, fallbackRegistries: ['https://registry.npmmirror.com/'], resolved: 'https://npm.corp.example/' },
-    answers: { [`https://npm.corp.example/${PKG.name}/latest`]: { version: PKG.version } },
+    answers: { [`https://npm.corp.example/${REGISTRY_ID}/latest`]: { version: PKG.version } },
   })
   const view = await rt.updateCheck()
   assert.equal(view.available, false)
-  assert.deepEqual(fetched, [`https://npm.corp.example/${PKG.name}/latest`])
+  assert.deepEqual(fetched, [`https://npm.corp.example/${REGISTRY_ID}/latest`])
   await rt.updateCheck()
   assert.equal(fetched.length, 1)
   await rt.updateCheck({ fresh: true })
@@ -202,7 +203,7 @@ test('a linked checkout, an unversioned git install, or a disabled check never a
 test('in the desktop app, which updates as a whole, it never asks the network and offers nothing', async (t) => {
   process.env.DS_BOT_APP = '1'
   t.after(() => { delete process.env.DS_BOT_APP })
-  const { rt, fetched } = start({ source: `${PKG.name}@^${PKG.version}`, answers: { [`https://registry.npmjs.org/${PKG.name}/latest`]: { version: '9.0.0' } } })
+  const { rt, fetched } = start({ source: `${PKG.name}@^${PKG.version}`, answers: { [`https://registry.npmjs.org/${REGISTRY_ID}/latest`]: { version: '9.0.0' } } })
   const view = await rt.updateCheck({ fresh: true })
   assert.equal(view.source, 'app')
   assert.equal(view.available, false)
@@ -211,10 +212,10 @@ test('in the desktop app, which updates as a whole, it never asks the network an
 })
 
 test('the star count comes from the repository, is kept for an hour, and survives a failed answer', async () => {
-  const repo = 'https://api.github.com/repos/Fei-Craft/DS-Bot'
+  const repo = 'https://api.github.com/repos/Yangshford/DS-Bot-Native'
   const answers = { [repo]: new Error('offline') }
   const { rt, fetched } = start({ source: `${PKG.name}@^${PKG.version}`, answers })
-  assert.equal(rt.updateView().repoUrl, 'https://github.com/Fei-Craft/DS-Bot')
+  assert.equal(rt.updateView().repoUrl, 'https://github.com/Yangshford/DS-Bot-Native')
   assert.equal(await rt.repoStars(), null)
   answers[repo] = { stargazers_count: 42 }
   assert.equal(await rt.repoStars(), 42)
@@ -228,7 +229,7 @@ test('without a source from the plugin manager, the profile\'s own dependency en
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { [PKG.name]: `^${PKG.version}` } }))
   const { rt } = start({
     profileDir: dir,
-    answers: { [`https://registry.npmjs.org/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.npmjs.org/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
   })
   const view = await rt.updateCheck()
   assert.equal(view.source, 'registry')
@@ -242,7 +243,7 @@ test('a check that finds nothing clears the version a check before it found', as
   const dir = mkdtempSync(join(tmpdir(), 'ds-bot-update-'))
   const setSource = source => writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { [PKG.name]: source } }))
   setSource(`^${PKG.version}`)
-  const latest = `https://registry.npmjs.org/${PKG.name}/latest`
+  const latest = `https://registry.npmjs.org/${REGISTRY_ID}/latest`
   const answers = { [latest]: { version: '9.0.0' } }
   const { rt } = start({ profileDir: dir, answers })
   const offered = await rt.updateCheck()
@@ -268,7 +269,7 @@ test('a failed install reports why and can be tried again', async () => {
   const { rt, installs } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: () => (++attempt === 1
       ? { application: 'failed', error: { code: 'incompatible-version', diagnostic: 'needs a newer DSH' } }
       : { application: 'restart-required', version: '9.0.0' }),
@@ -310,7 +311,7 @@ test('a plain refusal or success needs no removal and writes no note', async () 
   const { rt, installs, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { application: 'restart-required', version: '9.0.0' },
     home,
   })
@@ -331,7 +332,7 @@ test('an already-installed refusal upgrades in place without removing the bundle
   const { rt, installs, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profile: {
       name: 'desktop',
@@ -383,7 +384,7 @@ test('a failed or timed-out in-place upgrade rolls back profile files and leaves
   const { rt, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async () => {
@@ -419,7 +420,7 @@ test('an in-place upgrade aborted on host shutdown/restart cancels cleanly and p
   const { rt, removes, dispose } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async (_context, _args, options) => {
@@ -458,7 +459,7 @@ test('an incompatible in-place upgrade surfaces incompatible-version and keeps t
   const { rt, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async () => ({
@@ -488,7 +489,7 @@ test('an already-installed refusal with a loader-backed runProfilePnpm runs unde
   const { rt, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profile: { name: 'desktop', dir: profileDir, installAnchor: join(profileDir, 'anchor.json'), cwd: profileDir },
     loader: {
@@ -532,7 +533,7 @@ test('when already-installed has no profileContext for in-place update, it fails
   const { rt, removes, installs } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     home,
   })
@@ -554,7 +555,7 @@ test('a newer release is offered in the run that reported the last update', asyn
   const { rt } = start({
     home,
     source: `${PKG.name}@^${PKG.version}`,
-    answers: { [`https://registry.npmjs.org/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.npmjs.org/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
   })
   assert.equal(rt.updateView().phase, 'updated')
   const view = await rt.updateCheck({ fresh: true })
@@ -620,7 +621,7 @@ test('issue #2574 regression: already-installed never removes the plugin before 
   const { rt, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: count => (count === 1 ? { error: { code: 'already-installed' } } : { application: 'cancelled' }),
     remove: () => {
       // Simulate DSH Desktop removeBundle wiping ds-bot from manifest and returning package-moved.
@@ -660,7 +661,7 @@ test('rollback restores manifest/lockfile atomically and repairs mutated or dele
   const { rt, removes, warnings } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profile: { name: 'desktop', dir: profileDir, installAnchor: join(profileDir, 'anchor.json'), cwd: profileDir },
     loader: {
@@ -759,7 +760,7 @@ test('aborted upgrade that deleted node_modules repairs with pinned exact oldVer
   const { rt, warnings, dispose } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async (_context, args, options) => {
@@ -818,7 +819,7 @@ test('no-lockfile rollback installs pinned oldVersion and atomically restores or
   const { rt, warnings } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async (_context, args) => {
@@ -866,7 +867,7 @@ test('rollback still repairs when package.json version matches but entry file is
     const { rt, warnings } = start({
       source: `${PKG.name}@^${PKG.version}`,
       config: { updateRegistry: 'https://registry.example' },
-      answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+      answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
       result: { error: { code: 'already-installed' } },
       profileDir,
       runPluginCommand: async (_context, args) => {
@@ -905,7 +906,7 @@ test('in-place update refuses safely when transactional file lock API is unavail
   const { rt, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profile: { name: 'desktop', dir: profileDir, installAnchor: join(profileDir, 'anchor.json'), cwd: profileDir },
     loader: {
@@ -948,7 +949,7 @@ test('in-place update refuses safely when installed oldVersion cannot be determi
   const { rt, removes } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async () => {
@@ -986,7 +987,7 @@ test('rollback detects when repair exits 0 without restoring pre-update entry co
     const { rt, warnings } = start({
       source: `${PKG.name}@^${PKG.version}`,
       config: { updateRegistry: 'https://registry.example' },
-      answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+      answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
       result: { error: { code: 'already-installed' } },
       profileDir,
       runPluginCommand: async (_context, args) => {
@@ -1040,7 +1041,7 @@ test('rollback detects when repair exits 0 without restoring pre-update entry co
 test('no-lockfile rollback preserves original GitHub-tag install spec instead of pinning an npm version', async () => {
   const home = newHome()
   const profileDir = mkdtempSync(join(tmpdir(), 'ds-bot-update-gh-nolock-'))
-  const originalSpec = 'github:Fei-Craft/DS-Bot#v0.4.0&path:/ds-bot'
+  const originalSpec = 'github:Yangshford/DS-Bot-Native#v0.4.0&path:/ds-bot'
   const manifestPath = join(profileDir, 'package.json')
   writeFileSync(manifestPath, JSON.stringify({
     name: 'dsh-profile',
@@ -1059,13 +1060,13 @@ test('no-lockfile rollback preserves original GitHub-tag install spec instead of
   const calls = []
   const { rt, warnings } = start({
     source: originalSpec,
-    answers: { 'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest': { tag_name: 'v9.1.0' } },
+    answers: { 'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest': { tag_name: 'v9.1.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async (_context, args) => {
       calls.push(args)
       if (calls.length === 1) {
-        writeFileSync(manifestPath, JSON.stringify({ name: 'dsh-profile', dependencies: { [PKG.name]: 'github:Fei-Craft/DS-Bot#v9.1.0&path:/ds-bot' } }))
+        writeFileSync(manifestPath, JSON.stringify({ name: 'dsh-profile', dependencies: { [PKG.name]: 'github:Yangshford/DS-Bot-Native#v9.1.0&path:/ds-bot' } }))
         writeFileSync(installedManifest, JSON.stringify({ name: PKG.name, version: '9.1.0', main: 'plugin.js' }, null, 2))
         return { exitCode: 1, output: 'git fetch failed mid-install', truncated: false, logPath: '' }
       }
@@ -1082,7 +1083,7 @@ test('no-lockfile rollback preserves original GitHub-tag install spec instead of
   rt.updateStart()
   await settle(rt)
   assert.equal(calls.length, 2)
-  assert.deepEqual(calls[0], ['add', 'github:Fei-Craft/DS-Bot#v9.1.0&path:/ds-bot'])
+  assert.deepEqual(calls[0], ['add', 'github:Yangshford/DS-Bot-Native#v9.1.0&path:/ds-bot'])
   assert.deepEqual(calls[1], ['add', originalSpec, '--config.lockfile=false', '--prefer-offline', '--force'])
   assert.equal(readFileSync(manifestPath, 'utf8'), beforeManifest)
   assert.equal(existsSync(join(profileDir, 'pnpm-lock.yaml')), false)
@@ -1095,8 +1096,8 @@ test('no-lockfile rollback preserves original GitHub-tag install spec instead of
 test('no-lockfile rollback preserves non-registry git, tarball, file, and workspace specs', async () => {
   const cases = [
     {
-      originalSpec: 'git+https://github.com/Fei-Craft/DS-Bot.git#v0.4.0',
-      expectedArgs: ['add', 'git+https://github.com/Fei-Craft/DS-Bot.git#v0.4.0', '--config.lockfile=false', '--prefer-offline', '--force'],
+      originalSpec: 'git+https://github.com/Yangshford/DS-Bot-Native.git#v0.4.0',
+      expectedArgs: ['add', 'git+https://github.com/Yangshford/DS-Bot-Native.git#v0.4.0', '--config.lockfile=false', '--prefer-offline', '--force'],
     },
     {
       originalSpec: 'https://example.com/ds-bot-0.4.0.tgz',
@@ -1133,7 +1134,7 @@ test('no-lockfile rollback preserves non-registry git, tarball, file, and worksp
     const { rt, warnings } = start({
       source: `${PKG.name}@^${PKG.version}`,
       config: { updateRegistry: 'https://registry.example' },
-      answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+      answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
       result: { error: { code: 'already-installed' } },
       profileDir,
       runPluginCommand: async (_context, args) => {
@@ -1191,7 +1192,7 @@ test('no-lockfile rollback pins npm alias targets to exact oldVersion and restor
     const { rt, warnings } = start({
       source: originalSpec,
       config: { updateRegistry: 'https://registry.example' },
-      answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+      answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
       result: { error: { code: 'already-installed' } },
       profileDir,
       runPluginCommand: async (_context, args) => {
@@ -1239,7 +1240,7 @@ test('a missing profile.packageManager falls back to the plugin manager\'s confi
   const { rt } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profile: { name: 'desktop', dir: profileDir, installAnchor: join(profileDir, 'anchor.json'), cwd: profileDir },
     pnpmCommand: '/configured/bin/pnpm',
@@ -1273,7 +1274,7 @@ test('disposal waits for the in-flight update rollback to finish instead of kill
   const { rt, dispose } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async (_context, args, options) => {
@@ -1327,7 +1328,7 @@ test('rollback restore preserves the existing manifest file mode instead of forc
   const { rt } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profileDir,
     runPluginCommand: async () => {
@@ -1359,11 +1360,12 @@ import { join } from 'node:path'
 appendFileSync(${JSON.stringify(lockLog)}, 'lock-held:' + existsSync(join(process.cwd(), 'package.json.lock')) + '\\n')
 if (process.argv[2] !== 'add') process.exit(1)
 const spec = process.argv[3] ?? ''
-const match = /ds-bot@([\\d.]+)/.exec(spec)
-if (!match) process.exit(1)
-const dir = join(process.cwd(), 'node_modules', 'ds-bot')
+const name = ${JSON.stringify(PKG.name)}
+if (!spec.startsWith(name + '@')) process.exit(1)
+const version = spec.slice(name.length + 1)
+const dir = join(process.cwd(), 'node_modules', name)
 mkdirSync(dir, { recursive: true })
-writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'ds-bot', version: match[1], main: 'index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, main: 'index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
 writeFileSync(join(dir, 'cordis.patch.yml'), '[]\\n')
 writeFileSync(join(dir, 'index.js'), 'export default {}\\n')
 process.exit(0)
@@ -1380,7 +1382,7 @@ exec ${JSON.stringify(process.execPath)} ${JSON.stringify(fakePnpmScript)} "$@"
   const { rt } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: { error: { code: 'already-installed' } },
     profile: { name: 'desktop', dir: profileDir, installAnchor: join(profileDir, 'anchor.json'), cwd: profileDir },
     pnpmCommand: fakePnpm,
@@ -1409,7 +1411,7 @@ test('disposal does not deadlock on pluginManager.installBundle HMR reconciliati
   const { rt, dispose } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateRegistry: 'https://registry.example' },
-    answers: { [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' } },
+    answers: { [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' } },
     result: async () => new Promise((resolve) => { releaseInstall = resolve }),
     profileDir,
     runPluginCommand: async () => {
@@ -1470,36 +1472,36 @@ test('plugin update channel supports alpha dist-tag and allows same-core stable 
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateChannel: 'alpha', updateRegistry: 'https://registry.example' },
     answers: {
-      [`https://registry.example/${PKG.name}/alpha`]: { version: '9.1.0-alpha.2' },
-      [`https://registry.example/${PKG.name}/latest`]: { version: '9.0.0' },
+      [`https://registry.example/${REGISTRY_ID}/alpha`]: { version: '9.1.0-alpha.2' },
+      [`https://registry.example/${REGISTRY_ID}/latest`]: { version: '9.0.0' },
     },
   })
   const view = await rt.updateCheck({ fresh: true })
   assert.equal(view.channel, 'alpha')
   assert.equal(view.latest, '9.1.0-alpha.2')
   assert.equal(view.available, true)
-  assert.ok(fetched.includes(`https://registry.example/${PKG.name}/alpha`))
+  assert.ok(fetched.includes(`https://registry.example/${REGISTRY_ID}/alpha`))
 
   // When stable channel sees an older latest and alpha tag exists, stable ignores alpha completely.
   const { rt: stableRt, fetched: stableFetched } = start({
     source: `${PKG.name}@^${PKG.version}`,
     config: { updateChannel: 'stable', updateRegistry: 'https://registry.example' },
     answers: {
-      [`https://registry.example/${PKG.name}/alpha`]: { version: '9.1.0-alpha.2' },
-      [`https://registry.example/${PKG.name}/latest`]: { version: PKG.version },
+      [`https://registry.example/${REGISTRY_ID}/alpha`]: { version: '9.1.0-alpha.2' },
+      [`https://registry.example/${REGISTRY_ID}/latest`]: { version: PKG.version },
     },
   })
   const stableView = await stableRt.updateCheck({ fresh: true })
   assert.equal(stableView.channel, 'stable')
   assert.equal(stableView.available, false)
-  assert.equal(stableFetched.includes(`https://registry.example/${PKG.name}/alpha`), false)
+  assert.equal(stableFetched.includes(`https://registry.example/${REGISTRY_ID}/alpha`), false)
 
   // Versioned GitHub installs on the alpha channel query the full releases list and pick prereleases.
   const { rt: ghAlphaRt, fetched: ghAlphaFetched } = start({
-    source: 'github:Fei-Craft/DS-Bot#v0.4.0&path:/ds-bot',
+    source: 'github:Yangshford/DS-Bot-Native#v0.4.0&path:/ds-bot',
     config: { updateChannel: 'alpha' },
     answers: {
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100': [
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100': [
         { tag_name: 'v9.2.0-alpha.1', draft: false, prerelease: true },
         { tag_name: 'v9.1.0', draft: false, prerelease: false },
       ],
@@ -1509,23 +1511,23 @@ test('plugin update channel supports alpha dist-tag and allows same-core stable 
   assert.equal(ghAlphaView.channel, 'alpha')
   assert.equal(ghAlphaView.available, true)
   assert.equal(ghAlphaView.latest, '9.2.0-alpha.1')
-  assert.deepEqual(ghAlphaFetched, ['https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100'])
+  assert.deepEqual(ghAlphaFetched, ['https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100'])
 
   // Alpha channel falls back to /releases/latest when 100 page-1 entries have no eligible release.
   const { rt: ghAlphaFallbackRt, fetched: ghAlphaFallbackFetched } = start({
-    source: 'github:Fei-Craft/DS-Bot#v0.4.0&path:/ds-bot',
+    source: 'github:Yangshford/DS-Bot-Native#v0.4.0&path:/ds-bot',
     config: { updateChannel: 'alpha' },
     answers: {
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100': Array.from({ length: 100 }, (_, i) => ({
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100': Array.from({ length: 100 }, (_, i) => ({
         tag_name: `v0.0.1-alpha.${i + 1}`,
         draft: false,
         prerelease: true,
       })),
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest': {
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest': {
         tag_name: 'v9.3.0',
         draft: false,
         prerelease: false,
-        html_url: 'https://github.com/Fei-Craft/DS-Bot/releases/tag/v9.3.0',
+        html_url: 'https://github.com/Yangshford/DS-Bot-Native/releases/tag/v9.3.0',
       },
     },
   })
@@ -1533,26 +1535,26 @@ test('plugin update channel supports alpha dist-tag and allows same-core stable 
   assert.equal(ghAlphaFallbackView.available, true)
   assert.equal(ghAlphaFallbackView.latest, '9.3.0')
   assert.deepEqual(ghAlphaFallbackFetched, [
-    'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100',
-    'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest',
+    'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100',
+    'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest',
   ])
 
   // Alpha channel with 100 eligible prereleases on page 1 (up to 9.3.0-alpha.100) must still
   // consult /releases/latest when no valid current-or-newer stable appeared on page 1, so off-page 9.3.0 wins.
   const { rt: ghAlphaBeatsPrereleaseRt, fetched: ghAlphaBeatsPrereleaseFetched } = start({
-    source: 'github:Fei-Craft/DS-Bot#v0.4.0&path:/ds-bot',
+    source: 'github:Yangshford/DS-Bot-Native#v0.4.0&path:/ds-bot',
     config: { updateChannel: 'alpha' },
     answers: {
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100': Array.from({ length: 100 }, (_, i) => ({
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100': Array.from({ length: 100 }, (_, i) => ({
         tag_name: `v9.3.0-alpha.${100 - i}`,
         draft: false,
         prerelease: true,
       })),
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest': {
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest': {
         tag_name: 'v9.3.0',
         draft: false,
         prerelease: false,
-        html_url: 'https://github.com/Fei-Craft/DS-Bot/releases/tag/v9.3.0',
+        html_url: 'https://github.com/Yangshford/DS-Bot-Native/releases/tag/v9.3.0',
       },
     },
   })
@@ -1560,21 +1562,21 @@ test('plugin update channel supports alpha dist-tag and allows same-core stable 
   assert.equal(ghAlphaBeatsPrereleaseView.available, true)
   assert.equal(ghAlphaBeatsPrereleaseView.latest, '9.3.0')
   assert.deepEqual(ghAlphaBeatsPrereleaseFetched, [
-    'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100',
-    'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest',
+    'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100',
+    'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest',
   ])
 
   // Alpha channel: a page-1 stable entry at current version with non-HTTPS html_url must NOT block /releases/latest fallback.
   const { rt: ghInsecureHtmlRt, fetched: ghInsecureHtmlFetched } = start({
-    source: 'github:Fei-Craft/DS-Bot#v0.4.0&path:/ds-bot',
+    source: 'github:Yangshford/DS-Bot-Native#v0.4.0&path:/ds-bot',
     config: { updateChannel: 'alpha' },
     answers: {
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100': [
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100': [
         {
           tag_name: `v${PKG.version}`,
           draft: false,
           prerelease: false,
-          html_url: `http://github.com/Fei-Craft/DS-Bot/releases/tag/v${PKG.version}`,
+          html_url: `http://github.com/Yangshford/DS-Bot-Native/releases/tag/v${PKG.version}`,
         },
         ...Array.from({ length: 99 }, (_, i) => ({
           tag_name: `v9.3.0-alpha.${99 - i}`,
@@ -1582,11 +1584,11 @@ test('plugin update channel supports alpha dist-tag and allows same-core stable 
           prerelease: true,
         })),
       ],
-      'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest': {
+      'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest': {
         tag_name: 'v9.3.0',
         draft: false,
         prerelease: false,
-        html_url: 'https://github.com/Fei-Craft/DS-Bot/releases/tag/v9.3.0',
+        html_url: 'https://github.com/Yangshford/DS-Bot-Native/releases/tag/v9.3.0',
       },
     },
   })
@@ -1594,7 +1596,7 @@ test('plugin update channel supports alpha dist-tag and allows same-core stable 
   assert.equal(ghInsecureHtmlView.available, true)
   assert.equal(ghInsecureHtmlView.latest, '9.3.0')
   assert.deepEqual(ghInsecureHtmlFetched, [
-    'https://api.github.com/repos/Fei-Craft/DS-Bot/releases?per_page=100',
-    'https://api.github.com/repos/Fei-Craft/DS-Bot/releases/latest',
+    'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases?per_page=100',
+    'https://api.github.com/repos/Yangshford/DS-Bot-Native/releases/latest',
   ])
 })

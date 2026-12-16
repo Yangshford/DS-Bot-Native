@@ -4,11 +4,13 @@
 
 ## Linux x64 安装与升级
 
-**[下载离线安装包 ds-bot-0.4.12-native.3.tgz](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/ds-bot-0.4.12-native.3.tgz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.4.12-native.3)
+**[下载 Linux x64 离线包 0.4.12（.tgz）](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12/yangyuchen-ds-bot-native-0.4.12.tgz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.4.12) · [设置对照和 CPU 测试](docs/native-settings.zh.md)
 
-在运行 DSH 的电脑上保存 `.tgz` 文件，直接使用其绝对路径安装，无需解压或运行 npm。例如 `/home/alice/Downloads/ds-bot-0.4.12-native.3.tgz`。请保留本地文件，以便 DSH 后续重装依赖。已用源码或目录正常安装的用户无需换包。
+**升级前先停用旧包 `ds-bot`，保留数据并完全重启 DSH。** 新包名是 `@yangyuchen/ds-bot-native`，仍使用原来的 `~/.dsh/bot` 数据目录。DSH 会将它们视为两个插件，不能同时启用。源码目录名仍为 `ds-bot`。
 
-[原 Linux x64 目录包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/DS-Bot-Native-0.4.12-native.3-linux-x64.tar.gz) 仅推荐解压后选择其中的 `ds-bot` 文件夹。若直接提交旧 `.tar.gz`，pnpm 仍可能联网解析依赖。两种包的插件代码相同，均用于 DSH 宿主。
+在运行 DSH 的电脑上保存安装包，安装时填入本地绝对路径，例如 `/home/alice/Downloads/yangyuchen-ds-bot-native-0.4.12.tgz`。无需解压或执行 npm 命令。请保留本地文件，供 DSH 后续重装依赖。
+
+「设置 → DS Bot → 性能」默认开启「在此设备上减少动画和背景模糊」。此选项只影响插件。
 
 ### 从源码安装或升级
 
@@ -34,7 +36,7 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 1. 在实际运行 DSH 的电脑上操作。若依赖 Agents Anywhere 远程连接，请先确保有本机操作途径，以免远程桥接中断。
 2. 在 DSH 的「插件」中停用旧版 ds-bot，保留原有 Bot 数据。完全退出并重启宿主，确保旧版进程已退出。用 DSH 重新启用之前被关闭的插件，包括远程桥接和插件市场。
 3. 打开「插件 → 添加插件 → 安装第三方插件」，粘贴 `.tgz` 的绝对路径，点击「安装 → 立即启用」。也可以选择已解压或已安装依赖的 `ds-bot` 目录。若 DSH 提示同名插件已安装，请先保留 Bot 数据并移除旧插件，再安装新包。
-4. 在「插件 → ds-bot → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本 `0.4.12-native.3`。
+4. 在「插件 → @yangyuchen/ds-bot-native → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本 `0.4.12`。
 
 共享 DSH 环境中，DS Bot 不再枚举和扫描宿主插件，也不接管其安装、启停或更新。请在 DSH 中管理其他插件。DS Bot 仍检查主动接入 Bot 的扩展及自身 MCP 服务。独立应用在专用配置中保留原有管理功能。此定制版关闭内置自动更新，避免被上游版本覆盖。
 
@@ -44,14 +46,14 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 
 | 桌面端或内核 | 实测 DSH 内核 | 安装包验证结果 |
 | --- | --- | --- |
-| DSH 0.3.0-rc.2 | `0.3.0-rc.2` | 3 个组件运行中，能打开 Bot 会话 |
-| DSH 0.3.0-rc.1 | `0.3.0-rc.1` | 3 个组件运行中，能打开 Bot 会话 |
-| Agents Anywhere [2.0.25-beta.1](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.1/dsh-plugin-desktop-beta/package.json) | `0.2.3-alpha.4` | 3 个组件运行中，能打开 Bot 会话 |
-| Agents Anywhere [2.0.25-beta.2](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.2/dsh-plugin-desktop-beta/package.json) 和 [beta.3](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.3/dsh-plugin-desktop-beta/package.json) | `0.3.0-alpha.1` | 3 个组件运行中，能打开 Bot 会话 |
+| DSH 0.3.0-rc.2 | `0.3.0-rc.2` | 3 个组件运行中 |
+| DSH 0.3.0-rc.1 | `0.3.0-rc.1` | 3 个组件运行中 |
+| Agents Anywhere [2.0.25-beta.1](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.1/dsh-plugin-desktop-beta/package.json) | `0.2.3-alpha.4` | 3 个组件运行中 |
+| Agents Anywhere [2.0.25-beta.2](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.2/dsh-plugin-desktop-beta/package.json) 和 [beta.3](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.3/dsh-plugin-desktop-beta/package.json) | `0.3.0-alpha.1` | 3 个组件运行中 |
 
-以上结果来自 Linux x64、Node.js 24.22.3 和隔离的 DSH Web 环境。测试将 pnpm 设置为离线模式，通过原生「安装第三方插件」输入本地 `.tgz` 的绝对路径，安装并启用 `0.4.12-native.3`。桌面端版本按各标签的依赖清单对应，未在 Electron 桌面端实机测试。
+以上结果来自 Linux x64、Node.js 24.22.3 和隔离的 DSH Web 环境。测试将 pnpm 设置为离线模式，通过原生「安装第三方插件」输入本地 `.tgz` 的绝对路径，安装并启用 `0.4.12`。桌面端版本按各标签的依赖清单对应，未在 Electron 桌面端实机测试。
 
-**已安装但显示「异常」** 时，打开「插件 → ds-bot → 包含的组件」查看第一条异常原因。安装成功后，启用时仍需要加载运行依赖。
+**已安装但显示「异常」** 时，打开「插件 → @yangyuchen/ds-bot-native → 包含的组件」查看第一条异常原因。安装成功后，启用时仍需要加载运行依赖。
 
 - 如果出现 `Cannot find package 'semver'`，先检查「来源信息」中的路径。GitHub 的 `Source code` 压缩包和直接克隆的仓库没有安装依赖。在仓库根目录运行上方的 `npm ci` 命令，完全退出并重启 DSH。也可以改用本页的 `.tgz` 离线安装包。
 - 如果安装阶段就失败，请查看「查看安装详情」。排查时请附上第一条错误、操作系统、DSH 完整版本号及安装方式，隐去账号、令牌和个人路径。
@@ -73,4 +75,4 @@ npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 ## 验证范围
 
-在隔离的 DSH Web 0.2.2-rc.5 和 0.3.0-rc.2 上使用模拟模型检查了侧栏、切换会话和设置。本次修复的前端和插件管理两组测试通过，包含部分重复用例。全量测试未通过，群聊分段恢复等用例仍有失败。尚未在实际 Windows 桌面环境或其他侧栏插件组合下验证。修改工作区结构的插件可能影响列表位置。
+本版通过 267 个插件相关测试和 23 个桌面端打包配置、配置文件、搜索补丁相关测试，未运行全部测试。另在隔离的 DSH Web 环境中验证了离线安装、设置开关和高级设置。尚未验证所有桌面环境和第三方侧栏插件的组合。修改工作区结构的插件可能影响列表位置。

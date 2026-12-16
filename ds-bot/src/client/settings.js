@@ -168,7 +168,7 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
   const more = items.filter(id => !LOOK_ITEMS.includes(id) && !NEW_BOT_ITEMS.includes(id) && !BASIC_ITEMS.includes(id) && !PRIVACY_ITEMS.includes(id))
   const prefs = roster.prefs ?? {}
   const readOnly = Boolean(roster?.readOnly)
-  const inAgentMode = Boolean(actions.setSurface && actions.surfaceMode?.() === 'agent')
+  const inAgentMode = Boolean(!actions.nativeSidebar && actions.setSurface && actions.surfaceMode?.() === 'agent')
   const { presets, dsBotDefault, error: presetError, refresh: refreshPresets } = useAgentPresets(actions)
   const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(openAdvanced))
   useEffect(() => { if (openAdvanced) setAdvancedOpen(true) }, [openAdvanced])
@@ -217,8 +217,8 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
         }),
         prefs.approvalModel ? h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: readOnly, onClick: () => run(actions.setPrefs({ approvalModel: null })) }, t('Follow team default')) : null)),
     h(LocationsSection, { key: 'places', actions, run, readOnly }),
-    h(NetworkSection, { key: 'network' }),
-    actions.setSurface && !inAgentMode ? h(SetSection, { key: 'classic-mode', title: t('Mode'), settingId: 'surface-mode' },
+    !actions.nativeSidebar ? h(NetworkSection, { key: 'network' }) : null,
+    !actions.nativeSidebar && actions.setSurface && !inAgentMode ? h(SetSection, { key: 'classic-mode', title: t('Mode'), settingId: 'surface-mode' },
       h(SetRow, { label: t('Classic Agent mode') },
         h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => actions.setSurface('agent') }, t('Switch')))) : null,
     h(SetSection, { key: 'more', className: 'bt-dsh-items' },
@@ -563,6 +563,8 @@ const OWN_HEAD_PARTS = new Set(['groups', 'schedules', 'capabilities', 'feedback
 
 // While `leaving`, the dialog plays its exit and takes no input.
 export function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, leaving = false, dsh }) {
+  const embedded = hostActions.nativeSidebar === true
+  const lowPower = embedded && hostActions.lowPower?.() === true
   // Warm host and client local-agent quota caches as soon as Settings opens so Models →
   // Local agents and Usage show readings with zero wait. The proxy below passes
   // `providers` through unchanged, so the host's own reference keys the effect.
@@ -571,8 +573,8 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
       closeActiveQuotaPopover()
       return
     }
-    if (hostActions.providers !== undefined) warmClientQuotas()
-  }, [leaving, hostActions.providers])
+    if (!embedded && hostActions.providers !== undefined) warmClientQuotas()
+  }, [leaving, hostActions.providers, embedded])
   const [error, setError] = useState('')
   const [palette, setPalette] = useState(false)
   const [paletteFailures, setPaletteFailures] = useState(0)
@@ -701,13 +703,13 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
 
   const hasProviders = actions.providers !== undefined
   const hasServices = actions.deepseekServices !== undefined
-  const hasSurface = typeof actions.setSurface === 'function'
+  const hasSurface = !embedded && typeof actions.setSurface === 'function'
   const hasAccount = hasSection(dsh, 'account')
   const hasCloudAccount = typeof actions.cloudAuthStatus === 'function'
   const hasAnyAccount = hasAccount || hasCloudAccount
   const hasWebSearch = hasSection(dsh, 'web-search')
   const hasEngineDiagnostics = hasSection(dsh, 'engine-diagnostics')
-  const ownWindow = dsh?.ownWindow ?? (dsh === undefined)
+  const ownWindow = !embedded && (dsh?.ownWindow ?? (dsh === undefined))
   const pageAvailable = key => (key !== 'models' || actions.providers !== undefined)
     && (key !== 'deepseek-services' || actions.deepseekServices !== undefined)
     && (key !== 'account' || hasAnyAccount)
@@ -1382,7 +1384,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
         shown === 'account' && hasCloudAccount ? h(CloudAccountPage, { roster, actions, Section: SetSection, Row: SetRow }) : null,
         shown === 'account' && hasAccount ? h('div', { className: 'bt-dsh-section' }, dsh.renderSlot('settings.section', { close, openModels: () => actions.openSettings('models') }, { only: 'account' })) : null,
         shown === 'general' ? h(GeneralPage, { roster, actions, run, dsh, openAdvanced: advancedToken }) : null,
-        shown === 'appearance' ? h(AppearancePage, { roster, actions, run, Section: SetSection, Row: SetRow, Choice, Switch, ownWindow: dsh?.ownWindow ?? (dsh === undefined), dshRows: lookRows(dsh), openMoreColors: moreColorsToken }) : null,
+        shown === 'appearance' ? h(AppearancePage, { roster, actions, run, Section: SetSection, Row: SetRow, Choice, Switch, ownWindow, dshRows: lookRows(dsh), openMoreColors: moreColorsToken }) : null,
         shown === 'plugins' && !enginePlugins ? h(PluginsPage, {
           roster,
           actions,
@@ -1408,6 +1410,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
 
   return h(Dialog, {
     variant: 'console',
+    scrim: lowPower ? 'dim' : undefined,
     size: 'xl',
     leaving,
     dialogRef,
@@ -1467,7 +1470,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
               onClick: () => goPart(key),
             }, t(partLabel), beta(key))))) : null,
         body(),
-        usageOpened ? h('div', { key: 'usage', className: 'bt-settings-scroll bt-settings-usage', 'data-off': shown === 'usage' ? undefined : '', 'aria-hidden': shown === 'usage' ? undefined : true, inert: shown !== 'usage' },
+        (embedded ? shown === 'usage' : usageOpened) ? h('div', { key: 'usage', className: 'bt-settings-scroll bt-settings-usage', 'data-off': shown === 'usage' ? undefined : '', 'aria-hidden': shown === 'usage' ? undefined : true, inert: shown !== 'usage' },
           shown === 'usage' ? errorLine : null,
           h(PageBoundary, { reset: shown }, h(UsagePage, { roster, actions, focusId: usageFocus }))) : null),
       h('button', { type: 'button', className: 'bt-settings-close', 'aria-label': t('Close settings'), onClick: close }, h(CloseIcon)),
@@ -1479,7 +1482,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
           setError(t('This page could not be shown.'))
         },
       }, h(SettingsPalette, {
-        roster, extra, dsh, icons: PAGE_ICONS, pageAvailable, hasSurface,
+        roster, extra, dsh: embedded ? { ...dsh, ownWindow: false, nativeSidebar: true, lowPower } : dsh, icons: PAGE_ICONS, pageAvailable, hasSurface,
         onPick: pickHit,
         onClose: () => setPalette(false),
         returnFocus: true,

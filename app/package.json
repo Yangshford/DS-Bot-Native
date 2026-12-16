@@ -1,7 +1,7 @@
 {
   "name": "dsbot",
   "productName": "DS Bot",
-  "version": "0.4.12-native.3",
+  "version": "0.4.12",
   "private": true,
   "description": "DS Bot desktop app: the ds-bot team on its own pinned DeepSeek Harness.",
   "author": "Fei2411",
@@ -69,7 +69,7 @@
     "@deepseek-ai/dsh-util-workspace-path": "0.2.2-rc.5",
     "@deepseek-ai/dsh-workflow": "0.2.2-rc.5",
     "@deepseek-ai/libreoffice-kit": "0.2.3",
-    "ds-bot": "file:../ds-bot",
+    "@yangyuchen/ds-bot-native": "file:../ds-bot",
     "dsbot-engine": "file:./engine",
     "electron-updater": "6.8.10",
     "js-yaml": "4.3.2",

@@ -22,7 +22,7 @@ import { FileRefChip, isInlineCodeFilePath, matchFileMention, parseLocalFileHref
 import { fileSizeText } from './image-cache.js'
 import { MarkdownImage, MarkdownImageSession, isLocalMarkdownImage, normalizeMarkdownImageContext } from './markdown-image.js'
 import { MathExpression, escapeCurrencyDollars, normalizeMathDelimiters, remarkCjkFriendlyStrong, remarkGuardCurrencyMath, serializeMathCopySelection } from './math-render.js'
-import { DEEP_VIEW_FENCE_LANGUAGES, DEEP_VIEW_HTML_FENCE_LANGUAGES } from 'ds-bot/deep-view/fence-languages'
+import { DEEP_VIEW_FENCE_LANGUAGES, DEEP_VIEW_HTML_FENCE_LANGUAGES } from '@yangyuchen/ds-bot-native/deep-view/fence-languages'
 import { DeepViewFence, DeepViewHtmlFence } from './lazy-client/deep-view-fence-lazy.js'
 import { MarkdownFenceOutlet } from './slots.js'
 import { localPreviewHref } from './preview-link.js'

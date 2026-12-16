@@ -7,6 +7,7 @@ import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
 import { SwitchRow } from './ui/controls.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
+import { version } from '../../package.json'
 import { t } from './i18n.js'
 
 const KEY = 'ds-bot.native-sidebar.v1'
@@ -65,8 +66,8 @@ function duplicates(roster) {
   return selectors.length ? h('style', null, selectors.join(',') + '{display:none}') : null
 }
 
-function preferences() {
-  const defaults = { bots: true, groups: true, previews: true }
+export function nativePreferences() {
+  const defaults = { bots: true, groups: true, previews: true, lowPower: true }
   const state = createSource(defaults)
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
@@ -165,10 +166,12 @@ function NativeSettings({ env, close }) {
     onClick: () => { close?.(); actions.openSettings(key) },
   }, label, h(ChevronRightIcon))
   return h('div', { className: 'bt-native-settings' },
-    h('h2', null, 'DS Bot', h('small', { className: 'bt-native-build' }, '0.4.12-native.3')),
+    h('h2', null, 'DS Bot', h('small', { className: 'bt-native-build' }, version)),
     h('h3', null, t('Sidebar')),
     h('div', { className: 'bt-native-prefs' },
       setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews'))),
+    h('h3', null, t('Performance')),
+    h('div', { className: 'bt-native-prefs' }, setting('lowPower', t('Reduce animations and blur on this device'))),
     h('h3', null, t('DS Bot settings')),
     h('div', { className: 'bt-native-prefs' },
       team(t('Bots'), roster.bots, false),
@@ -203,7 +206,7 @@ function SidebarLayer({ env, protect, wide, children }) {
 }
 
 export function installNativeSidebar(ctx, sources) {
-  const env = { ...sources, sessions: ctx.sessions.list, prefs: preferences() }
+  const env = { ...sources, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() }
   // The HOC keeps New session, Import and any other plugin's children intact.
   const protect = protectNewSession(ctx, env)
   const layer = ({ wide, children }) => h(SidebarLayer, { env, protect, wide }, children)
@@ -218,6 +221,14 @@ export function installNativeSidebar(ctx, sources) {
 }
 
 const NATIVE_CSS = `
+body[data-bt-effects=off] .bt-ui-dialog-mask:has(>.bt-settings),
+body[data-bt-effects=off] .bt-settings,
+body[data-bt-effects=off] .bt-settings :is(.bt-settings-page,.bt-settings-main,.bt-settings-head,.bt-settings-rail,.bt-ov-tile,.bt-ov-face,.bt-thumb,.bt-settings-item),
+body[data-bt-effects=off] .bt-settings :is(.bt-settings-page,.bt-ov-section,.bt-ov-tiles)>* {
+  animation:none;transition:none;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
+
 :has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
 [data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
 .bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}

@@ -51,7 +51,7 @@ const ALLOWED_PLUGIN_MIME = {
   '.ttf': 'font/ttf',
 }
 
-const CORE_PACKAGES = new Set(['ds-bot', '@deepseek-ai/ds-bot', 'dsbot-engine', '@deepseek-ai/dsh-base'])
+const CORE_PACKAGES = new Set(['@yangyuchen/ds-bot-native', 'ds-bot', '@deepseek-ai/ds-bot', 'dsbot-engine', '@deepseek-ai/dsh-base'])
 const OFFICIAL_DSH_PACKAGE_RE = /^@deepseek-ai\/(?:dsh-|cordis(?:$|[-/]))/i
 const BARE_PACKAGE_RE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i
 

@@ -34,6 +34,7 @@ const SLOT_RE = /^[a-z][a-z0-9-]{0,31}$/
 // DSH core/management bundles that belong to the host shell itself and are never
 // shown or toggled as user-installable Bot plugins.
 const SYSTEM_BUNDLES = new Set([
+  '@yangyuchen/ds-bot-native',
   'ds-bot',
   '@deepseek-ai/ds-bot',
   '@deepseek-ai/dsh-base',
