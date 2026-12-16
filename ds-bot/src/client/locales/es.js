@@ -1,6 +1,9 @@
 // Spanish (es) localization for DS Bot client and DSH settings namespaces.
 
 export const ES = {
+  'Expand Bots': 'Expandir Bots',
+  'Expand group chats': 'Expandir chats de grupo',
+  'Show message previews': 'Mostrar vistas previas de mensajes',
   'Install Grok CLI': 'Instalar Grok CLI',
   'Downloading Grok CLI…': 'Descargando Grok CLI…',
   'Downloading Grok CLI… {percent}%': 'Descargando Grok CLI… {percent}%',

@@ -1067,13 +1067,9 @@ test('the Plugins shortcut opens the plugin manager and names itself', () => {
   assert.deepEqual(calls, ['open'])
 })
 
-// The foot of the team column is the sidebar's own `.bt-leftcol-foot`, not the
-// shell's footArea: only the account menu and the Agent-mode return button go
-// through the shell's action slot.
-test('the shell footer action slot holds the account and the return button only', () => {
+test('native DSH retains its account, sidebar footer and settings launcher', () => {
   const source = readFileSync(new URL('../src/client/index.js', import.meta.url), 'utf8')
-  const ids = [...source.matchAll(/shadow\('sidebar\.footer\.action',\s*\{[^}]*?id:\s*['"]([^'"]+)['"]/g)].map(match => match[1])
-  assert.deepEqual(ids.sort(), ['bot-account', 'bot-return'])
+  assert.doesNotMatch(source, /shadow\('(sidebar\.footer\.action|sidebar\.settings|settings\.launcher|settings\.trigger)'/)
 })
 
 // The edge drag writes the column and the chat's margins straight into the page, so these

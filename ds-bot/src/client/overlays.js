@@ -119,18 +119,19 @@ export function Overlays({ useRoster, useUi, useSessions, useSessionStatus, useA
   }
 
   const [noticeDismissed, setNoticeDismissed] = useState(false)
-  const releaseNotesPendingHere = roster.ready === true
+  const inTeam = !actions.nativeSidebar || Boolean(roster.byId[current] || roster.roomsById[current])
+  const releaseNotesPendingHere = inTeam && roster.ready === true
     && !roster.readOnly
     && rnCurrent !== null
     && rnPending.length > 0
     && settledClaimVersion !== rnCurrent
     && typeof actions.claimReleaseNotes === 'function'
-  const showNotice = roster.ready === true && roster.telemetryPrompt === true && !noticeDismissed
+  const showNotice = inTeam && roster.ready === true && roster.telemetryPrompt === true && !noticeDismissed
     && !settings && !ui.settings && !ui.signIn && !owner && !ui.newChat && !ui.palette && !ui.inbox && !ui.voice && !ui.exchange && !ui.groupSearch && !ui.shortcuts && !opening
     && !ui.releaseNotes && !releaseNotesOpen && !releaseNotesTarget && !releaseNotesPendingHere
   const [noticeOpen, noticeLeaving] = useLinger(showNotice ? 'notice' : null, DIALOG_EXIT_MS)
 
-  const canAutoRelease = roster.ready === true
+  const canAutoRelease = inTeam && roster.ready === true
     && !roster.readOnly
     && pageVisible
     && rnCurrent !== null

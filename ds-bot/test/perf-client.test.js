@@ -292,7 +292,7 @@ async function bootClientIndex({ rpc, dsBotApp, storage = makeStorage(), initial
     }
   }
 
-  return { window, document, storage, sessionsList, timers, intervals, dispose, disposeEffect }
+  return { window, document, storage, sessionsList, sessions: ctx.sessions, timers, intervals, dispose, disposeEffect }
 }
 
 // -------------------------------------------------------------------------
@@ -1219,6 +1219,8 @@ test('index.js pull loop keeps retrying avatar on transient failure without adva
   const stateSinceCalls = []
   let failFirstAvatar = true
   const app = await bootClientIndex({
+    // Mention styles are only active while a team conversation is selected.
+    initialSessions: { b1: { id: 'b1', retainedBy: { mainView: 1 } } },
     rpc: async (endpoint, payload) => {
       if (endpoint === 'state') {
         stateSinceCalls.push(payload.since)
@@ -1346,18 +1348,15 @@ test('index.js pull loop keeps retrying avatar on transient failure without adva
   pollEntry[1].fn()
   await tick()
   assert.equal(typeof releaseAvatar1, 'function', 'pull #1 is in-flight inside avatar fetch')
-  // Trigger concurrent pull #2 (order = 3) via agent-adopt; it reaches call('state') and waits.
-  app2.sessionsList.set({
-    byId: {
-      's-agent-1': { id: 's-agent-1', retainedBy: { mainView: 0 } },
-      's-agent-2': { id: 's-agent-2', blank: true, retainedBy: { mainView: 1 } },
-    },
-  })
+  // Fork explicitly to trigger agent-adopt and a concurrent refresh. Opening a
+  // blank native session no longer implicitly assigns it to the previous Agent.
+  const fork = app2.sessions.fork({ sessionId: 's-agent-1' })
   await tick()
   assert.equal(typeof releaseState2, 'function', 'pull #2 is in-flight overlapping pull #1')
   // Release pull #2's state (sets applied = 3 > pull #1's order = 2) right as pull #1 writes cache!
   releaseAvatar1()
   releaseState2()
+  await fork
   await tick()
   await tick()
   await tick()

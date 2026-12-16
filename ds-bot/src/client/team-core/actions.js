@@ -1504,7 +1504,7 @@ export function assembleTeamActions({
       return host.openTeamSession?.({ id, target, fromInbox, message, actions })
     },
     openAgentSession: sessionId => host.openAgentSession?.(sessionId, { nav, actions }),
-    setSurface: mode => host.setSurface?.(mode, { actions }),
+    ...(host.setSurface ? { setSurface: mode => host.setSurface(mode, { actions }) } : {}),
 
     addAgent: (...args) => host.agent?.addAgent?.(...args),
     openAgent: (...args) => host.agent?.openAgent?.(...args),

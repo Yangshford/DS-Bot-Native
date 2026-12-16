@@ -1,6 +1,9 @@
 // Simplified Chinese (zh) localization for DS Bot client and host messages.
 
 export const ZH = {
+  'Expand Bots': '展开 Bot 列表',
+  'Expand group chats': '展开群聊列表',
+  'Show message previews': '显示消息预览',
   'Install Grok CLI': '安装 Grok CLI',
   'Downloading Grok CLI…': '正在下载 Grok CLI…',
   'Downloading Grok CLI… {percent}%': '正在下载 Grok CLI… {percent}%',

@@ -145,11 +145,11 @@ test('the settings trigger row keeps the host anchor third-party sidebar entries
   assert.doesNotMatch(source, /className: 'bt-settings-row'/)
 })
 
-test('the bundle patch turns off the DSH settings shell row that dsh-web-app mounts', () => {
+test('the bundle patch preserves the DSH settings shell row that dsh-web-app mounts', () => {
   const rows = JSON.stringify(parse(readFileSync(packageFile('@deepseek-ai/dsh-web-app', 'cordis.patch.yml'), 'utf8')))
   assert.match(rows, /"id":"ui-settings-general","name":"@deepseek-ai\/dsh-client-ui-settings-general"/)
   const ours = parse(readFileSync(`${plugin}/cordis.patch.yml`, 'utf8'))
-  assert.ok(ours.some(row => row.id === 'ui-settings-general' && row.disabled === true))
+  assert.ok(!ours.some(row => row.id === 'ui-settings-general'))
 })
 
 // The public slot contract: child declarations have one owner, duplicate entry

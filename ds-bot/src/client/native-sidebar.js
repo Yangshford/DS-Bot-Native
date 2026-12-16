@@ -1,0 +1,253 @@
+import { createElement as h, Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { createSource, isMainOf } from './sources.js'
+import { currentPart, previewOf } from './text.js'
+import { BotAvatar, RoomAvatar } from './mark.js'
+import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
+import { SwitchRow } from './ui/controls.js'
+import { installCompiledStyles } from './style-install.js'
+import { readServiceMember } from './host-service.js'
+import { t } from './i18n.js'
+
+const KEY = 'ds-bot.native-sidebar.v1'
+const useSource = source => useSyncExternalStore(source.subscribe, source.getSnapshot)
+
+export function teamTarget(roster, id) {
+  if (!id || !roster.ready) return undefined
+  const bot = roster.byId[id]
+  if (bot) return currentPart(bot)
+  const room = roster.roomsById[id]
+  return room?.sessionId ?? room?.id
+}
+
+// DSH's New Session normally reuses the first blank session in its workspace.
+// A blank owned by a Bot or a room is reserved, even before its first message.
+export function nativeBlank(list, roster, workspace, archived) {
+  const members = new Set(workspace.sessionIds)
+  const blanks = list.ids.filter(id => list.byId[id]?.blank && members.has(id)
+    && list.byId[id].cwd === workspace.path && !archived.includes(id))
+  if (!teamTarget(roster, blanks[0])) return null
+  return { workspaceId: workspace.workspaceId, sessionId: blanks.find(id => !teamTarget(roster, id)) }
+}
+
+function protectNewSession(ctx, env) {
+  let pending = false
+  return event => {
+    const button = event.target.closest?.('button')
+    if (!button || button !== event.currentTarget.querySelector('button')) return
+    const list = env.sessions.getSnapshot()
+    const roster = env.roster.getSnapshot()
+    const main = () => Object.values(env.sessions.getSnapshot().byId).find(row => row.retainedBy?.mainView)?.id
+    const current = main()
+    if (!teamTarget(roster, current)) return
+    const catalog = readServiceMember(ctx, 'workspaces', 'list')?.getSnapshot()
+    const workspace = catalog?.items.find(item => item.sessionIds.includes(current))
+    if (!workspace) return
+    const request = nativeBlank(list, roster, workspace, catalog.archivedSessionIds ?? [])
+    if (!request) return
+    event.stopPropagation()
+    if (pending) return
+    pending = true
+    const seq = env.actions.navSeq()
+    ctx.sessions.create(request).then(id => {
+      if (main() === current && seq === env.actions.navSeq()) env.actions.openAgentSession(id)
+    }).catch(error => env.actions.reportError(error, 'new-session')).finally(() => { pending = false })
+  }
+}
+
+// Hide only duplicate rows belonging to visible team entries, never a workspace,
+// a normal session, or a separate Agent. Other sidebar implementations may not
+// expose these row keys, in which case their original tree remains intact.
+function duplicates(roster) {
+  const entries = [...roster.bots, ...roster.rooms]
+  const selectors = entries.map(currentPart).filter(id => /^[a-zA-Z0-9_:-]+$/.test(id))
+    .map(id => '[data-slot="sidebar.workspaces"] [data-row-key="session:' + id + '"]')
+  return selectors.length ? h('style', null, selectors.join(',') + '{display:none}') : null
+}
+
+function preferences() {
+  const defaults = { bots: true, groups: true, previews: true }
+  const state = createSource(defaults)
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY))
+    state.set(Object.fromEntries(Object.keys(defaults).map(key => [key, saved?.[key] !== false])))
+  } catch { /* Private storage is optional. */ }
+  return {
+    ...state,
+    change(key, value) {
+      state.set(old => ({ ...old, [key]: value }))
+      try { localStorage.setItem(KEY, JSON.stringify(state.getSnapshot())) } catch { /* window only */ }
+    },
+  }
+}
+
+function iconButton(label, Icon, onClick, disabled = false) {
+  return h('button', { type: 'button', className: 'bt-native-icon', 'aria-label': label, title: label, onClick, disabled }, h(Icon))
+}
+
+function editChat(actions, item) {
+  actions.openSession(item.id)
+  actions.showDetails(currentPart(item), 'settings')
+}
+
+function row(item, group, { roster, list, status, actions, previews }) {
+  const id = currentPart(item)
+  const active = (list.byId[id]?.retainedBy?.mainView ?? 0) > 0
+  const state = status.get(id)
+  const unread = !active && state?.completionUnread
+  const pending = state?.pendingInteraction !== undefined
+  const preview = group ? item.preview || previewOf(list, id)
+    : previewOf(list, id, roster.exchangeTurns?.[id]) || roster.botTails?.[item.id]?.preview
+  const note = pending ? t('Waiting for your answer') : state?.running ? t('Working') : preview || item.role
+  const edit = group ? t('Group settings') : t('Edit Bot')
+  return h('div', { className: 'bt-native-row', key: item.id, 'data-active': active || undefined },
+    h('button', {
+      className: 'bt-native-open', type: 'button', 'aria-current': active ? 'page' : undefined,
+      title: item.name, 'data-bot-id': group ? undefined : item.id, 'data-room-id': group ? item.id : undefined,
+      onClick: () => actions.openSession(item.id),
+    },
+    group ? h(RoomAvatar, { room: item, roster, size: 28 })
+      : h(BotAvatar, { bot: item, main: isMainOf(roster, item.id), live: false, size: 28 }),
+    h('span', { className: 'bt-native-text' },
+      h('span', null, item.name),
+      previews && note ? h('small', null, note) : null),
+    unread || pending || state?.running ? h('i', { className: 'bt-native-dot', title: pending ? t('Waiting for your answer') : state?.running ? t('Working') : t('Unread activity') }) : null),
+    iconButton(edit + ' · ' + item.name, GearIcon, () => editChat(actions, item)))
+}
+
+function NativeTeam({ env }) {
+  const { actions, prefs } = env
+  const roster = useSource(env.roster)
+  const list = useSource(env.sessions)
+  const status = useSource(env.status)
+  const options = useSource(prefs)
+  const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
+  const section = (key, title, entries, group) => {
+    const expanded = options[key]
+    const add = group ? t('Create group chat') : t('New Bot')
+    return h('section', { 'aria-label': title },
+      h('div', { className: 'bt-native-head' },
+        h('button', { className: 'bt-native-fold', type: 'button', 'aria-expanded': expanded, onClick: () => prefs.change(key, !expanded) },
+          h(ChevronRightIcon), title, h('span', null, entries.length)),
+        group ? null : iconButton(t('Search Bots, chats and messages'), SearchIcon, () => actions.openPalette()),
+        iconButton(add, PlusIcon, () => {
+          prefs.change(key, true)
+          actions.openNewChat(group ? 'group' : 'create')
+        }, !roster.ready || roster.readOnly)),
+      expanded ? entries.map(item => row(item, group, { roster, list, status, actions, previews: options.previews })) : null)
+  }
+  return h('div', { className: 'bt-native-team' },
+    duplicates(roster),
+    section('bots', 'Bots', roster.bots, false),
+    !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
+    section('groups', t('Group chats'), roster.rooms, true))
+}
+
+function NativeSettings({ env, close }) {
+  const { prefs, actions } = env
+  const options = useSource(prefs)
+  const roster = useSource(env.roster)
+  const setting = (key, label) => h(SwitchRow, { label, on: options[key], onChange: value => prefs.change(key, value) })
+  const team = (label, entries, group) => h('details', null,
+    h('summary', { className: 'bt-native-link' }, label + ' · ' + entries.length, h(ChevronRightIcon)),
+    entries.map(item => h('button', {
+      key: item.id, type: 'button', className: 'bt-native-link bt-native-member',
+      onClick: () => { close?.(); editChat(actions, item) },
+    }, group ? h(RoomAvatar, { room: item, roster, size: 24 }) : h(BotAvatar, { bot: item, live: false, size: 24 }),
+    h('span', null, item.name), h(GearIcon))),
+    !roster.readOnly && roster.ready ? h('button', {
+      className: 'bt-native-link', type: 'button',
+      onClick: () => { close?.(); actions.openNewChat(group ? 'group' : 'create') },
+    }, group ? t('Create group chat') : t('New Bot'), h(PlusIcon)) : null)
+  const page = (label, key) => h('button', {
+    className: 'bt-native-link', type: 'button',
+    onClick: () => { close?.(); actions.openSettings(key) },
+  }, label, h(ChevronRightIcon))
+  return h('div', { className: 'bt-native-settings' },
+    h('h2', null, 'DS Bot'),
+    h('h3', null, t('Sidebar')),
+    h('div', { className: 'bt-native-prefs' },
+      setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews'))),
+    h('h3', null, t('DS Bot settings')),
+    h('div', { className: 'bt-native-prefs' },
+      team(t('Bots'), roster.bots, false),
+      team(t('Group chats'), roster.rooms, true),
+      page(t('Advanced settings'), 'overview')))
+}
+
+// The workspace slot is single-owner. Put our section in the same column, ahead
+// of that slot, without replacing its component or moving the host's nodes.
+function SidebarLayer({ env, protect, wide, children }) {
+  const anchor = useRef(null)
+  const [column, setColumn] = useState(null)
+  useLayoutEffect(() => {
+    if (!wide) return undefined
+    const sidebar = anchor.current?.closest('[data-slot="sidebar"]') ?? anchor.current?.closest('[data-slot="sidebar.session.action"]')?.parentElement?.parentElement
+    if (!sidebar) return undefined
+    const find = () => sidebar.querySelector('[data-slot="sidebar.workspaces"]')?.parentElement ?? null
+    let current = find()
+    setColumn(current)
+    const observer = new MutationObserver(() => {
+      if (current && sidebar.contains(current)) return
+      const next = find()
+      if (next !== current) { current = next; setColumn(next) }
+    })
+    observer.observe(sidebar, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [wide])
+  const team = wide ? h(NativeTeam, { env }) : null
+  return h(Fragment, null,
+    h('div', { ref: anchor, style: { display: 'contents' }, onClickCapture: protect }, children),
+    column ? createPortal(team, column) : team)
+}
+
+export function installNativeSidebar(ctx, sources) {
+  const env = { ...sources, sessions: ctx.sessions.list, prefs: preferences() }
+  // The HOC keeps New session, Import and any other plugin's children intact.
+  const protect = protectNewSession(ctx, env)
+  const layer = ({ wide, children }) => h(SidebarLayer, { env, protect, wide }, children)
+  const section = ({ close }) => h(NativeSettings, { env, close })
+  const add = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({
+    name, id: 'ds-bot', registrant: 'ds-bot', ...options,
+  }, component))
+  const offStyle = installCompiledStyles(NATIVE_CSS, 'native')
+  const offSettings = add('settings.section', { label: 'DS Bot', order: 55 }, section)
+  const offLayer = add('sidebar.session.action', {}, layer)
+  return () => { offLayer(); offSettings(); offStyle() }
+}
+
+const NATIVE_CSS = `
+:has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
+[data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
+.bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
+.bt-native-team button,.bt-native-link{appearance:none;display:flex;align-items:center;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+.bt-native-team button:disabled{opacity:.4;cursor:default}
+.bt-native-head,.bt-native-row{display:flex;align-items:center;gap:2px;border-radius:8px}
+.bt-native-head{color:var(--dsw-alias-label-secondary,var(--bt-ink-2));font-size:12px;font-weight:500;margin:3px 0}
+.bt-native-fold{flex:1;gap:4px;height:26px}
+.bt-native-fold[aria-expanded=true] svg{transform:rotate(90deg)}
+.bt-native-fold span{font-size:11px;opacity:.7}
+.bt-native-icon{width:24px;height:24px;justify-content:center;border-radius:6px;flex:none}
+.bt-native-icon svg{width:15px;height:15px}
+.bt-native-row{padding:0 4px}
+.bt-native-row:hover,.bt-native-icon:hover,.bt-native-link:hover{background:color-mix(in srgb,currentColor 6%,transparent)}
+.bt-native-row[data-active]{background:color-mix(in srgb,currentColor 10%,transparent)}
+.bt-native-row .bt-native-icon{opacity:0}
+.bt-native-row:is(:hover,:focus-within,[data-active]) .bt-native-icon{opacity:.8}
+.bt-native-team .bt-native-open{flex:1;gap:8px;padding:5px 2px;min-height:38px}
+.bt-native-text{min-width:0;flex:1;line-height:18px;font-weight:500}
+.bt-native-text>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-native-text small,.bt-native-note{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
+.bt-native-dot{width:6px;height:6px;border-radius:50%;background:var(--bt-accent);flex:none}
+.bt-native-settings{color:var(--dsw-alias-label-primary);font-size:14px}
+.bt-native-settings h2{font-size:20px;margin:0 0 20px}
+.bt-native-settings h3{font-size:14px;margin:20px 0 10px;font-weight:500}
+.bt-native-prefs{border:1px solid var(--dsw-alias-border-l3);border-radius:12px;overflow:hidden}
+.bt-native-prefs .bt-set-row,.bt-native-prefs .bt-native-link{width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;box-sizing:border-box}
+.bt-native-prefs details[open]>summary svg{transform:rotate(90deg)}
+.bt-native-prefs .bt-native-member{gap:10px;padding-block:8px}
+.bt-native-member>span:nth-child(2){flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.bt-native-prefs>*+*{border-top:1px solid var(--dsw-alias-border-l3)}
+@media (hover:none){.bt-native-row .bt-native-icon{opacity:.8}}
+@media (max-height:520px){.bt-native-team{max-height:22vh}}
+`

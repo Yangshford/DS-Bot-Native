@@ -1,6 +1,9 @@
 // German (de) localization for DS Bot client and DSH settings namespaces.
 
 export const DE = {
+  'Expand Bots': 'Bots ausklappen',
+  'Expand group chats': 'Gruppenchats ausklappen',
+  'Show message previews': 'Nachrichtenvorschau anzeigen',
   'Install Grok CLI': 'Grok CLI installieren',
   'Downloading Grok CLI…': 'Grok CLI wird heruntergeladen…',
   'Downloading Grok CLI… {percent}%': 'Grok CLI wird heruntergeladen… {percent}%',
