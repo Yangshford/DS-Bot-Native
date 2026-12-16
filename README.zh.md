@@ -1,4 +1,4 @@
-> 当前仓库为 DS Bot 原生侧栏版。[下载 Linux x64 插件 0.4.12-native.3](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/DS-Bot-Native-0.4.12-native.3-linux-x64.tar.gz) · [安装与升级说明](README.md) · [兼容性与启用排查](README.md#兼容性与启用排查)。下文为上游项目介绍。
+> 当前仓库为 DS Bot 原生侧栏版。[下载 Linux x64 离线插件 0.4.12-native.3（.tgz）](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/ds-bot-0.4.12-native.3.tgz) · [安装与升级说明](README.md) · [兼容性与启用排查](README.md#兼容性与启用排查)。下文为上游项目介绍。
 
 <p align="center"><a href="https://dsbot.app"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg"><img src="docs/images/logo.svg" alt="DS Bot" width="260"></picture></a></p>
 

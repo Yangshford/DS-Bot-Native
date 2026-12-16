@@ -4,9 +4,11 @@
 
 ## Linux x64 安装与升级
 
-**[下载 Linux x64 插件包 · 0.4.12-native.3](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/DS-Bot-Native-0.4.12-native.3-linux-x64.tar.gz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.4.12-native.3)
+**[下载离线安装包 ds-bot-0.4.12-native.3.tgz](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/ds-bot-0.4.12-native.3.tgz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.4.12-native.3)
 
-压缩包已包含运行依赖。解压到一个新目录，按下方「在 DSH 中启用」操作即可。此包供 Agents Anywhere 等 DSH 宿主加载，独立桌面应用的安装器不在包内。
+在运行 DSH 的电脑上保存 `.tgz` 文件，直接使用其绝对路径安装，无需解压或运行 npm。例如 `/home/alice/Downloads/ds-bot-0.4.12-native.3.tgz`。请保留本地文件，以便 DSH 后续重装依赖。已用源码或目录正常安装的用户无需换包。
+
+[原 Linux x64 目录包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.12-native.3/DS-Bot-Native-0.4.12-native.3-linux-x64.tar.gz) 仅推荐解压后选择其中的 `ds-bot` 文件夹。若直接提交旧 `.tar.gz`，pnpm 仍可能联网解析依赖。两种包的插件代码相同，均用于 DSH 宿主。
 
 ### 从源码安装或升级
 
@@ -31,8 +33,8 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 
 1. 在实际运行 DSH 的电脑上操作。若依赖 Agents Anywhere 远程连接，请先确保有本机操作途径，以免远程桥接中断。
 2. 在 DSH 的「插件」中停用旧版 ds-bot，保留原有 Bot 数据。完全退出并重启宿主，确保旧版进程已退出。用 DSH 重新启用之前被关闭的插件，包括远程桥接和插件市场。
-3. 用 DSH 的本地插件安装功能选择解压目录或源码仓库内的 `ds-bot` 目录，替换旧版。不要同时运行两份。重启后在「设置 → DS Bot」确认版本为 `0.4.12-native.3`。
-4. 打开 Bot 会话，再直接点击「插件市场」和普通会话。重启检查开关是否保留。
+3. 打开「插件 → 添加插件 → 安装第三方插件」，粘贴 `.tgz` 的绝对路径，点击「安装 → 立即启用」。也可以选择已解压或已安装依赖的 `ds-bot` 目录。若 DSH 提示同名插件已安装，请先保留 Bot 数据并移除旧插件，再安装新包。
+4. 在「插件 → ds-bot → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本 `0.4.12-native.3`。
 
 共享 DSH 环境中，DS Bot 不再枚举和扫描宿主插件，也不接管其安装、启停或更新。请在 DSH 中管理其他插件。DS Bot 仍检查主动接入 Bot 的扩展及自身 MCP 服务。独立应用在专用配置中保留原有管理功能。此定制版关闭内置自动更新，避免被上游版本覆盖。
 
@@ -42,16 +44,21 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 
 | 桌面端或内核 | 实测 DSH 内核 | 安装包验证结果 |
 | --- | --- | --- |
+| DSH 0.3.0-rc.2 | `0.3.0-rc.2` | 3 个组件运行中，能打开 Bot 会话 |
 | DSH 0.3.0-rc.1 | `0.3.0-rc.1` | 3 个组件运行中，能打开 Bot 会话 |
 | Agents Anywhere [2.0.25-beta.1](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.1/dsh-plugin-desktop-beta/package.json) | `0.2.3-alpha.4` | 3 个组件运行中，能打开 Bot 会话 |
 | Agents Anywhere [2.0.25-beta.2](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.2/dsh-plugin-desktop-beta/package.json) 和 [beta.3](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.3/dsh-plugin-desktop-beta/package.json) | `0.3.0-alpha.1` | 3 个组件运行中，能打开 Bot 会话 |
 
-以上结果来自 Linux x64、Node.js 24.22.3 和隔离的 DSH Web 环境。测试从原生「插件 → 添加插件 → 安装第三方插件」输入解压后 `ds-bot` 的绝对路径，安装并启用 `0.4.12-native.3`。桌面端版本按各标签的依赖清单对应，未在 Electron 桌面端实机测试。
+以上结果来自 Linux x64、Node.js 24.22.3 和隔离的 DSH Web 环境。测试将 pnpm 设置为离线模式，通过原生「安装第三方插件」输入本地 `.tgz` 的绝对路径，安装并启用 `0.4.12-native.3`。桌面端版本按各标签的依赖清单对应，未在 Electron 桌面端实机测试。
 
-**已安装但显示「异常」** 时，打开「插件 → ds-bot → 包含的组件」查看第一条异常原因。「已安装」只表示 DSH 记录了本地目录，启用时还需要加载运行依赖。
+**已安装但显示「异常」** 时，打开「插件 → ds-bot → 包含的组件」查看第一条异常原因。安装成功后，启用时仍需要加载运行依赖。
 
-- 如果出现 `Cannot find package 'semver'`，先检查「来源信息」中的路径。GitHub 的 `Source code` 压缩包和直接克隆的仓库没有安装依赖。在仓库根目录运行上方的 `npm ci` 命令，完全退出并重启 DSH。也可以改用本页的 Linux x64 插件包，解压后选择同时含有 `package.json`、`cordis.patch.yml` 和 `node_modules` 的 `ds-bot` 目录。保留这个目录，DSH 需要持续读取它。
+- 如果出现 `Cannot find package 'semver'`，先检查「来源信息」中的路径。GitHub 的 `Source code` 压缩包和直接克隆的仓库没有安装依赖。在仓库根目录运行上方的 `npm ci` 命令，完全退出并重启 DSH。也可以改用本页的 `.tgz` 离线安装包。
 - 如果安装阶段就失败，请查看「查看安装详情」。排查时请附上第一条错误、操作系统、DSH 完整版本号及安装方式，隐去账号、令牌和个人路径。
+
+### 重新打包
+
+在 Linux 上准备 Node.js 24、npm 11、pnpm 11 和 tar。使用仓库中已构建的前端产物，在仓库根目录执行 `node scripts/pack-dsh-offline.mjs`。脚本在临时目录按锁文件安装运行依赖，再用空缓存执行 pnpm 离线安装检查。检查通过后会在当前目录写入 `.tgz` 并显示 SHA-256。
 
 ## 其他系统和源码安装
 
