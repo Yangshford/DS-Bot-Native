@@ -38,6 +38,21 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 
 已在 Linux x64 的隔离 DSH Web 环境中使用插件市场 1.88.2 验证。尚未在 Agents Anywhere Linux 桌面端实机验证。
 
+### 兼容性与启用排查
+
+| 桌面端或内核 | 实测 DSH 内核 | 安装包验证结果 |
+| --- | --- | --- |
+| DSH 0.3.0-rc.1 | `0.3.0-rc.1` | 3 个组件运行中，能打开 Bot 会话 |
+| Agents Anywhere [2.0.25-beta.1](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.1/dsh-plugin-desktop-beta/package.json) | `0.2.3-alpha.4` | 3 个组件运行中，能打开 Bot 会话 |
+| Agents Anywhere [2.0.25-beta.2](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.2/dsh-plugin-desktop-beta/package.json) 和 [beta.3](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.3/dsh-plugin-desktop-beta/package.json) | `0.3.0-alpha.1` | 3 个组件运行中，能打开 Bot 会话 |
+
+以上结果来自 Linux x64、Node.js 24.22.3 和隔离的 DSH Web 环境。测试从原生「插件 → 添加插件 → 安装第三方插件」输入解压后 `ds-bot` 的绝对路径，安装并启用 `0.4.12-native.3`。桌面端版本按各标签的依赖清单对应，未在 Electron 桌面端实机测试。
+
+**已安装但显示「异常」** 时，打开「插件 → ds-bot → 包含的组件」查看第一条异常原因。「已安装」只表示 DSH 记录了本地目录，启用时还需要加载运行依赖。
+
+- 如果出现 `Cannot find package 'semver'`，先检查「来源信息」中的路径。GitHub 的 `Source code` 压缩包和直接克隆的仓库没有安装依赖。在仓库根目录运行上方的 `npm ci` 命令，完全退出并重启 DSH。也可以改用本页的 Linux x64 插件包，解压后选择同时含有 `package.json`、`cordis.patch.yml` 和 `node_modules` 的 `ds-bot` 目录。保留这个目录，DSH 需要持续读取它。
+- 如果安装阶段就失败，请查看「查看安装详情」。排查时请附上第一条错误、操作系统、DSH 完整版本号及安装方式，隐去账号、令牌和个人路径。
+
 ## 其他系统和源码安装
 
 在目标平台准备 Node.js 24 和 npm。克隆此仓库，或下载并解压源码。在仓库根目录执行以下命令。前端产物已随源码提交。
