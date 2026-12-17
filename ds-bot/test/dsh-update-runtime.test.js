@@ -76,7 +76,8 @@ function fakeChild(script = [['close', 0]]) {
   return child
 }
 
-const registryLatest = dsBot => ({ [`https://registry.npmjs.org/${PKG.name}/latest`]: { version: PKG.version, dsBot } })
+const REGISTRY_ID = '@yangyuchen%2Fds-bot-native'
+const registryLatest = dsBot => ({ [`https://registry.npmjs.org/${REGISTRY_ID}/latest`]: { version: PKG.version, dsBot } })
 const OFFER = { source: `${PKG.name}@^${PKG.version}`, answers: registryLatest({ verifiedDsh: '9.9.9' }) }
 
 test('concurrent checks share the one fetch and every caller gets the full view', async () => {
@@ -88,17 +89,17 @@ test('concurrent checks share the one fetch and every caller gets the full view'
     assert.equal(view.verified, '9.9.9')
     assert.equal(view.available, true)
   }
-  assert.deepEqual(fetched, [`https://registry.npmjs.org/${PKG.name}/latest`])
+  assert.deepEqual(fetched, [`https://registry.npmjs.org/${REGISTRY_ID}/latest`])
   // The settled check is inside its TTL, so the next read asks nothing more.
   assert.equal((await rt.dshUpdateCheck()).verified, '9.9.9')
-  assert.deepEqual(fetched, [`https://registry.npmjs.org/${PKG.name}/latest`])
+  assert.deepEqual(fetched, [`https://registry.npmjs.org/${REGISTRY_ID}/latest`])
 })
 
 test('a fresh check in flight answers late concurrent callers with the fresh view', async () => {
   let release
   const gate = new Promise((resolve) => { release = resolve })
   const slow = {
-    [`https://registry.npmjs.org/${PKG.name}/latest`]: { version: PKG.version, dsBot: { verifiedDsh: '9.9.9' } },
+    [`https://registry.npmjs.org/${REGISTRY_ID}/latest`]: { version: PKG.version, dsBot: { verifiedDsh: '9.9.9' } },
   }
   const { rt } = start({
     source: `${PKG.name}@^${PKG.version}`,
