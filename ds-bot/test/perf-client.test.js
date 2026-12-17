@@ -224,7 +224,7 @@ async function bootClientIndex({ rpc, dsBotApp, storage = makeStorage(), initial
     },
     inject: () => ({ dispose() {} }),
     theme: { overrideTokens: () => () => {} },
-    layout: { selectPanel() {}, toggleSidebar() {} },
+    layout: { panelInfo: createSource({ activePanelId: null }), selectPanel() {}, toggleSidebar() {} },
     uiWorkspace: { openSession() {} },
     uiConversation: {},
     slots: {
@@ -250,6 +250,7 @@ async function bootClientIndex({ rpc, dsBotApp, storage = makeStorage(), initial
 
   const loaded = await loadClientModule('index.js', {
     window,
+    crypto: window.crypto,
     document,
     localStorage: storage,
     navigator: window.navigator,
