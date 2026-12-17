@@ -1,3 +1,7 @@
+**[团队分身试用版 0.5.0 · Linux x64 离线安装包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.0/yangyuchen-ds-bot-native-0.5.0.tgz)** · [试用步骤与截图](docs/team-preview.zh.md) · [后端接口草案](docs/team-transport.zh.md)
+
+安装后展开侧栏「同事 · 试用」。单聊、群聊、本人接管、私下问与分身档案均使用本机模拟数据，不能跨机器收发，不读取真实记录。
+
 > 当前仓库为 DS Bot 原生侧栏版。[下载 Linux x64 离线插件 0.4.13（.tgz）](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.4.13/yangyuchen-ds-bot-native-0.4.13.tgz) · [安装与升级说明](README.md) · [设置对照和 CPU 测试](docs/native-settings.zh.md)。下文为上游项目介绍。
 
 <p align="center"><a href="https://dsbot.app"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg"><img src="docs/images/logo.svg" alt="DS Bot" width="260"></picture></a></p>

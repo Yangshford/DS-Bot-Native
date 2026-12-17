@@ -7,6 +7,9 @@ import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
 import { SwitchRow } from './ui/controls.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
+import { TeamLinks, TeamPanel } from './team-panel.js'
+import { createTeamPreview, PANEL } from './team-preview.js'
+import { TEAM_CSS } from './team-styles.js'
 import { nativePages } from './native-settings.js'
 import { version } from '../../package.json'
 import { t } from './i18n.js'
@@ -121,7 +124,8 @@ function NativeTeam({ env }) {
   const { actions, prefs } = env
   const roster = useSource(env.roster)
   const list = useSource(env.sessions)
-  const inChat = useSource(env.surface).mode === 'bot'
+  const surface = useSource(env.surface)
+  const inChat = useSource(env.panels).activePanelId == null && surface.mode === 'bot'
   const status = useSource(env.status)
   const options = useSource(prefs)
   const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
@@ -143,6 +147,7 @@ function NativeTeam({ env }) {
     duplicates(roster),
     section('bots', 'Bots', roster.bots, false),
     !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
+    h(TeamLinks, { env }),
     section('groups', t('Group chats'), roster.rooms, true))
 }
 
@@ -180,7 +185,13 @@ function NativeSettings({ env, close }) {
       page('general'), page('bot-models'), page('schedules')),
     h('h3', null, t('Bot integrations')),
     h('div', { className: 'bt-native-prefs' },
-      page('connectors'), page('im'), page('api'), page('secrets')))
+      page('connectors'), page('im'), page('api'), page('secrets')),
+    h('h3', null, '团队分身 · 试用'),
+    h('div', { className: 'bt-native-prefs' },
+      h('button', { className: 'bt-native-link', type: 'button', onClick: () => {
+        close?.()
+        env.openTeam(env.preview.getSnapshot().current, 'config')
+      } }, '分身与消息接口（本机模拟）', h(ChevronRightIcon))))
 }
 
 // The workspace slot is single-owner. Put our section in the same column, ahead
@@ -210,7 +221,18 @@ function SidebarLayer({ env, protect, wide, children }) {
 }
 
 export function installNativeSidebar(ctx, sources) {
-  const env = { ...sources, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() }
+  let storage
+  try { storage = window.localStorage } catch { /* Memory-only webview. */ }
+  const preview = createTeamPreview({ storage })
+  const pane = createSource('')
+  const panels = ctx.layout.panelInfo
+  const leave = () => ctx.layout.selectPanel(null)
+  const openTeam = (id, side) => {
+    preview.open(id)
+    pane.set(side)
+    ctx.layout.selectPanel(PANEL)
+  }
+  const env = { ...sources, preview, panels, pane, openTeam, leave, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() }
   // The HOC keeps New session, Import and any other plugin's children intact.
   const protect = protectNewSession(ctx, env)
   const layer = ({ wide, children }) => h(SidebarLayer, { env, protect, wide }, children)
@@ -218,10 +240,17 @@ export function installNativeSidebar(ctx, sources) {
   const add = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({
     name, id: 'ds-bot', registrant: 'ds-bot', ...options,
   }, component))
-  const offStyle = installCompiledStyles(NATIVE_CSS, 'native')
+  const offStyle = installCompiledStyles(NATIVE_CSS + TEAM_CSS, 'native')
+  const offPanel = ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: PANEL, priority: 0,
+  }, () => h(TeamPanel, { env })))
   const offSettings = add('settings.section', { label: 'DS Bot', order: 55 }, section)
   const offLayer = add('sidebar.session.action', {}, layer)
-  return () => { offLayer(); offSettings(); offStyle() }
+  return () => {
+    if (panels.getSnapshot().activePanelId === PANEL) leave()
+    offLayer(); offSettings(); offPanel(); offStyle()
+    preview.dispose()
+  }
 }
 
 const NATIVE_CSS = `
