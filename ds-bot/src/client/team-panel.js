@@ -1,7 +1,8 @@
 import { createElement as h, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Switch, SelectMenu } from './ui/controls.js'
+import { Switch } from './ui/controls.js'
 import { GearIcon, PlusIcon, CloseIcon, LockIcon, ArrowUpIcon, PeopleIcon, ChevronRightIcon } from './icons.js'
-import { PANEL, pending, byBot } from './team-preview.js'
+import { PANEL, pending, chiefProfile } from './team-preview.js'
+import { DEFAULT_PROMPT, reviewRequest } from './chief-review.js'
 
 const useValue = source => useSyncExternalStore(source.subscribe, source.getSnapshot)
 const el = (className, ...children) => h('div', { className: 'bt-tw-' + className }, ...children)
@@ -20,12 +21,15 @@ export function TeamLinks({ env }) {
   const state = useValue(preview)
   const active = useValue(env.panels).activePanelId === PANEL
   const options = useValue(env.prefs)
-  return h('section', { 'aria-label': '同事与团队试用' },
-    el('row bt-native-head',
-      h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': state.expanded,
-        onClick: () => preview.expand(!state.expanded) }, h(ChevronRightIcon), '同事', badge('试用', 'demo')),
-      button('添加同事或群聊', () => openTeam(state.current, 'add'), 'icon-only bt-native-icon', PlusIcon)),
-    state.expanded && state.chats.map(c => {
+  const section = (group, title) => {
+    const list = state.chats.filter(c => c.group === group)
+    const open = group ? !state.roomsClosed : !state.peopleClosed
+    return h('section', { 'aria-label': title },
+      el('row bt-native-head',
+        h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': open,
+          onClick: () => preview.fold(group, !open) }, h(ChevronRightIcon), title, h('span', null, list.length)),
+        button(group ? '新建同事群聊' : '添加同事', () => openTeam(state.current, group ? 'group' : 'add'), 'icon-only bt-native-icon', PlusIcon)),
+      open && list.map(c => {
       const count = pending(c).length
       const current = active && c.id === state.current
       return h('div', { className: 'bt-native-row', key: c.id, 'data-active': current || undefined },
@@ -36,10 +40,17 @@ export function TeamLinks({ env }) {
           options.previews && small(c.messages.at(-1)?.body || '开始对话')),
         count ? badge(count, 'pending') : null))
     }))
+  }
+  return h('section', { 'aria-label': '同事聊天' },
+    el('row bt-native-head bt-tw-area',
+      h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': state.expanded,
+        onClick: () => preview.expand(!state.expanded) }, h(ChevronRightIcon), '同事聊天', badge('试用', 'demo')),
+      button('Chief 接待设置', () => openTeam(state.current, 'config'), 'icon-only bt-native-icon', GearIcon)),
+    state.expanded && section(false, '同事单聊'),
+    state.expanded && section(true, '同事群聊'))
 }
 
-function Add({ state, preview, close }) {
-  const [group, setGroup] = useState(false)
+function Add({ state, preview, close, group }) {
   const [name, setName] = useState('')
   const [employee, setEmployee] = useState('')
   const [ids, setIds] = useState([])
@@ -51,7 +62,6 @@ function Add({ state, preview, close }) {
     close()
   }
   return el('form',
-    el('row', button('添加同事', () => setGroup(false), !group ? 'soft' : ''), button('创建群聊', () => setGroup(true), group ? 'soft' : '')),
     field(group ? '群聊名称' : '姓名', name, setName),
     group ? el('stack', small('选择至少两位模拟联系人'), people.map(p => h('label', { key: p.id, className: 'bt-tw-row' },
       h('input', { type: 'checkbox', checked: ids.includes(p.id), onChange: e => setIds(e.target.checked ? [...ids, p.id] : ids.filter(id => id !== p.id)) }), p.name)))
@@ -61,8 +71,8 @@ function Add({ state, preview, close }) {
     small('仅保存在本机，不会向真实同事发出邀请。'))
 }
 
-function Settings({ state, preview, bots, close }) {
-  const [config, setConfig] = useState(() => byBot(state, state.botId))
+function Settings({ state, preview, close }) {
+  const [config, setConfig] = useState(() => chiefProfile(state))
   const [name, setName] = useState(state.me)
   const [employee, setEmployee] = useState(state.employee)
   const [error, setError] = useState('')
@@ -77,14 +87,21 @@ function Settings({ state, preview, bots, close }) {
   }
   const update = patch => setConfig(prev => ({ ...prev, ...patch }))
   return el('form',
-    el('notice', '本地模拟 · 地址只保存，不会发起请求。不要填写真实凭据或敏感资料。'),
-    field('本人显示名', name, setName), field('我的模拟工号', employee, setEmployee),
-    el('stack', small('当前代答分身'), h(SelectMenu, { label: '选择代答分身', value: config.botId,
-      options: [{ value: '', label: '示例分身' }, ...bots.map(b => ({ value: b.id, label: b.name }))],
-      onChange: id => { const next = byBot(state, id); setConfig(next); setShow(next.approved) } })),
-    field('此 Bot 的消息接口', config.endpoint, endpoint => update({ endpoint }), 240),
-    el('row', el('grow', '允许分享联调文档位置'), toggler('允许分享联调文档位置', config.share, share => update({ share }))),
-    small('切换代答分身会暂停旧的自动代答。每个 Bot 分别保存接口和资料授权。'),
+    el('notice private-rule', el('row', h(LockIcon), '仅 Chief 对外接待'),
+      small('同事只能提问。禁止操作设备、执行命令、读取私人记录或直接联系私人 Bot。提示词无法放宽权限。')),
+    el('stack', h('strong', null, '可分享的资料'),
+      el('row', el('grow', '联调文档位置'), toggler('允许分享联调文档位置', config.share, share => update({ share }))),
+      el('row', el('grow', '也允许在群内分享'), toggler('也允许在群内分享', config.groupShare, groupShare => update({ groupShare }))),
+      small('仅匹配已审核的示例问题。群聊还需明确点名 Chief。修改权限、提示词或接待身份会暂停自动代答。')),
+    el('stack', h('label', { className: 'bt-tw-field' }, '接待提示词 · 草稿',
+      h('textarea', { rows: 5, maxLength: 1600, value: config.prompt, onKeyDown: e => e.stopPropagation(),
+        onChange: e => update({ prompt: e.target.value }) })),
+      el('row', el('grow', small('仅本机保存，未接入模型。')), button('恢复默认', () => update({ prompt: DEFAULT_PROMPT }), 'soft'))),
+    button('保存配置', save, 'primary'),
+    h('details', null, h('summary', null, '身份与消息接口'),
+      el('stack', field('本人显示名', name, setName), field('我的模拟工号', employee, setEmployee),
+        field('Chief 消息接口', config.endpoint, endpoint => update({ endpoint }), 240),
+        small('本地模拟，地址仅保存。不要填写真实凭据或敏感资料。'))),
     h('details', null, h('summary', null, '分身档案 · 模拟蒸馏'),
       el('stack', small('仅用虚构记录预览，不读取真实会话。'),
         ['DSH', 'Codex', 'Claude Code', 'OpenClaw', 'OMP'].map(s => h('label', { className: 'bt-tw-row', key: s },
@@ -96,7 +113,6 @@ function Settings({ state, preview, bots, close }) {
         show && el('stack', el('notice', '接口维护 · 先给结论，再附查阅路径。涉及排期和审批时请本人处理。'),
           small(config.sources.join(' · ')), button(config.approved ? '撤回样例档案' : '确认样例档案', () => update({ approved: !config.approved }), 'soft')))),
     error && h('span', { role: 'alert' }, error),
-    button('保存配置', save, 'primary'),
     button('暂停全部自动代答', () => { preview.pauseAll(); close() }, 'outline'),
     button(confirm ? '确认清空并恢复示例' : '重置本机试用数据', () => {
       if (!confirm) { setConfirm(true); return }
@@ -138,22 +154,23 @@ function Message({ chat, message: m, preview, reply, ask }) {
   const mine = m.senderId === 'self'
   const ai = m.kind === 'twin'
   const quoted = m.replyTo && chat.messages.find(item => item.id === m.replyTo)
+  const reason = m.state === 'pending' && reviewRequest(m, chat.group, chiefProfile(preview.getSnapshot())).reason
   const time = new Date(m.at).toTimeString().slice(0, 5)
   return el('message' + (mine ? ' mine' : ''), avatar(m.name, false, mine),
     el('line', el('row', m.name, badge(ai ? 'AI 分身' : '本人', ai ? 'demo' : ''), small(time)),
       quoted && el('quote', quoted.body),
       el('bubble' + (ai ? ' twin' : ''), m.body),
       m.state === 'pending' && el('row ops',
-        button('让 AI 回答', () => preview.answer(chat.id, m), 'soft'),
+        button('让 AI 回答', () => preview.answer(chat.id, m), 'soft', null, !!reason),
         button('本人回复', () => reply(m)), button('私下问', () => ask(m)), button('忽略', () => preview.take(chat.id, m, true))),
-      m.state === 'generating' && el('row', small('正在准备模拟答复…'), button('本人接管', () => reply(m), 'soft')),
-      m.hint && small(m.hint), m.state === 'ignored' && small('已忽略 · 仅自己可见')))
+      m.state === 'generating' && el('row', small('Chief 正在核对公开资料…'), button('本人接管', () => reply(m), 'soft')),
+      reason && el('row bt-tw-guard', h(LockIcon), small('Chief · ' + reason)),
+      mine && m.botId === 'chief' && ai && small('Chief · 问题审核 → 公开资料查询 → 答复复核（模拟）'), m.state === 'ignored' && small('已忽略 · 仅自己可见')))
 }
 
 export function TeamPanel({ env }) {
   const { preview, pane } = env
   const state = useValue(preview)
-  const bots = useValue(env.roster).bots
   const c = state.chats.find(x => x.id === state.current)
   const mem = preview.privateState(c.id)
   const side = useValue(pane)
@@ -179,7 +196,7 @@ export function TeamPanel({ env }) {
     mem.draft += (mem.draft ? '\n' : '') + body
     redraw(n => n + 1); close()
   }
-  const bot = bots.find(b => b.id === state.botId)?.name || '示例分身'
+  const bot = 'Chief'
   const key = JSON.stringify([c.id, state.botId, revision])
   return h('div', { className: 'bt-tw-app', onKeyDown: e => {
     if (e.key === 'Escape' && side && !e.defaultPrevented) { e.stopPropagation(); close() }
@@ -190,7 +207,7 @@ export function TeamPanel({ env }) {
           small(c.group ? [state.me, ...c.members.map(p => p.name)].join('、') : '工号 ' + c.members[0].id + ' · 双方可见')),
         el('row', small('自动代答'), toggler('自动代答', c.auto, on => preview.automate(c.id, on))),
         button('私下问', () => toggle('private'), side === 'private' ? 'soft' : 'outline', LockIcon),
-        button('分身设置', () => toggle('config'), 'icon-only', GearIcon),
+        button('Chief 接待与权限', () => toggle('config'), 'icon-only', GearIcon),
         button('返回原会话', env.leave, 'icon-only', CloseIcon)),
       h('div', { className: 'bt-tw-scroll', ref: scroll },
         el('history', el('center', badge('本机模拟 · 不联网', 'demo'), small('由 ' + bot + ' 代答' + (c.group ? ' · 仅响应群内点名' : ''))),
@@ -202,12 +219,15 @@ export function TeamPanel({ env }) {
         onEdit: value => { mem.draft = value }, submit: text => preview.human(c.id, text) }),
       el('row demo-bar', small('模拟收信'), button(c.group ? '@我的分身' : '同事提问', () => preview.simulate(c.id, 'question')),
         button(c.group ? '普通群消息' : '询问承诺', () => preview.simulate(c.id, c.group ? 'ordinary' : 'promise')),
+        button('请求改电脑', () => preview.simulate(c.id, 'device')),
+        button('索要隐私', () => preview.simulate(c.id, 'secret')),
         button('对方 AI', () => preview.simulate(c.id, 'twin'))),
       small(state.volatile ? '当前无法保存，刷新后数据丢失' : '试用消息保存在本机 · 私下问与草稿仅本窗口保留 · 请勿输入敏感信息'))),
     side && el('aside',
-      el('head bt-tw-row', el('grow', h('strong', null, side === 'private' ? '私下问 · ' + bot : side === 'add' ? '新建模拟会话' : '分身设置'),
+      el('head bt-tw-row', el('grow', h('strong', null, side === 'private' ? '私下问 · ' + bot : side === 'group' ? '新建同事群聊' : side === 'add' ? '添加同事' : 'Chief 接待与权限'),
         small(side === 'private' ? '仅本人可见 · ' + c.name : '团队分身 · 本机试用')),
       button('关闭侧栏', close, 'icon-only', CloseIcon)),
       side === 'private' ? h(Private, { key, chat: c, mem, preview, copy })
-        : el('scroll', side === 'add' ? h(Add, { preview, state, close }) : h(Settings, { state, preview, bots, close }))))
+        : el('scroll', side === 'add' || side === 'group'
+          ? h(Add, { key: side, preview, state, close, group: side === 'group' }) : h(Settings, { state, preview, close }))))
 }

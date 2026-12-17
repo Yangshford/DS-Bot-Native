@@ -1,4 +1,12 @@
 export const TEAM_CSS = `
+.bt-native-team .bt-tw-area{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,var(--bt-ink))}
+.bt-native-team section>.bt-native-head:not(.bt-tw-area){padding-left:10px}
+.bt-native-team .bt-tw-area.bt-tw-row{border-top:1px solid var(--dsw-alias-border-l3,var(--bt-line));border-radius:0;padding-top:5px;margin-top:6px}
+.bt-tw-guard svg,.bt-tw-notice.private-rule svg{width:15px;height:15px;flex:none}
+.bt-tw-guard,.bt-tw-guard small{color:color-mix(in srgb,var(--bt-warn) 70%,currentColor)}
+.bt-tw-notice.private-rule{background:color-mix(in srgb,var(--bt-green) 11%,transparent)}
+.bt-tw-notice.private-rule small{margin-top:6px}
+.bt-tw-field textarea{font:inherit;color:inherit;resize:vertical;border:1px solid var(--tw-line);border-radius:8px;padding:9px;background:var(--tw-box);outline-color:var(--bt-accent)}
 .bt-tw-app{display:flex;position:relative;flex:1;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;container:twins / inline-size;background:var(--dsw-alias-bg-base,var(--bt-main));color:var(--dsw-alias-label-primary,var(--bt-ink));font:14px/1.6 var(--bt-font,sans-serif);--tw-muted:var(--dsw-alias-label-secondary,var(--bt-ink-2));--tw-line:var(--dsw-alias-border-l3,var(--bt-line));--tw-box:color-mix(in srgb,currentColor 5%,transparent);--tw-blue:color-mix(in srgb,var(--bt-accent) 72%,currentColor)}
 .bt-tw-app *{box-sizing:border-box}
 .bt-tw-app small{font-size:12px;color:var(--tw-muted);display:block}

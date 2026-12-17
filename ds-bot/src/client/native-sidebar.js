@@ -71,7 +71,7 @@ function duplicates(roster) {
 }
 
 export function nativePreferences() {
-  const defaults = { bots: true, groups: true, previews: true, lowPower: true }
+  const defaults = { personal: true, bots: true, groups: true, previews: true, lowPower: true }
   const state = createSource(defaults)
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
@@ -145,10 +145,14 @@ function NativeTeam({ env }) {
   }
   return h('div', { className: 'bt-native-team' },
     duplicates(roster),
-    section('bots', 'Bots', roster.bots, false),
+    h('div', { className: 'bt-native-head bt-tw-area' },
+      h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': options.personal,
+        onClick: () => prefs.change('personal', !options.personal) }, h(ChevronRightIcon), '私人空间')),
+    options.personal && h(Fragment, null,
+    section('bots', 'Bot 单聊', roster.bots, false),
     !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
-    h(TeamLinks, { env }),
-    section('groups', t('Group chats'), roster.rooms, true))
+    section('groups', 'Bot 群聊', roster.rooms, true)),
+    h(TeamLinks, { env }))
 }
 
 function NativeSettings({ env, close }) {
@@ -191,7 +195,7 @@ function NativeSettings({ env, close }) {
       h('button', { className: 'bt-native-link', type: 'button', onClick: () => {
         close?.()
         env.openTeam(env.preview.getSnapshot().current, 'config')
-      } }, '分身与消息接口（本机模拟）', h(ChevronRightIcon))))
+      } }, 'Chief 接待与权限（本机模拟）', h(ChevronRightIcon))))
 }
 
 // The workspace slot is single-owner. Put our section in the same column, ahead
@@ -266,7 +270,7 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 
 :has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
 [data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
-.bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
+.bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(42vh,420px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
 .bt-native-team button,.bt-native-link{appearance:none;display:flex;align-items:center;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
 .bt-native-team button:disabled{opacity:.4;cursor:default}
 .bt-native-head,.bt-native-row{display:flex;align-items:center;gap:2px;border-radius:8px}
