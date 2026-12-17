@@ -25,10 +25,10 @@ const boxOf = (target) => {
  * Pauses the page's infinite animations while nobody can see them and plays them again
  * when someone can. Only loops this paused are played again; one paused by its own code
  * stays as it was.
- * @param {{ doc?: Document, win?: Window, restMs?: number, now?: () => number }} [options]
+ * @param {{ doc?: Document, win?: Window, restMs?: number, now?: () => number, botOnly?: boolean }} [options]
  * @returns {() => void} undoes everything and plays the loops it holds
  */
-export function installMotionRest({ doc = document, win = window, restMs = REST_MS, now = () => Date.now() } = {}) {
+export function installMotionRest({ doc = document, win = window, restMs = REST_MS, now = () => Date.now(), botOnly = false } = {}) {
   if (typeof doc?.getAnimations !== 'function') return () => {}
   const loops = new Map()
   const held = new Set()
@@ -120,7 +120,8 @@ export function installMotionRest({ doc = document, win = window, restMs = REST_
     const found = readCover()
     cover = found.node
     coverIsModal = found.modal
-    const current = new Set(doc.getAnimations().filter(isLoop))
+    const current = new Set(doc.getAnimations().filter(animation => isLoop(animation)
+      && (!botOnly || animation.effect.target?.closest?.('[class^="bt-"],[class*=" bt-"]'))))
     for (const [animation, element] of loops) {
       if (current.has(animation)) continue
       loops.delete(animation)

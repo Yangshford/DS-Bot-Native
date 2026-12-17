@@ -49,6 +49,17 @@ var ZH, HOST_ERRORS, HOST_ZH;
 var init_zh = __esm({
   "src/client/locales/zh.js"() {
     ZH = {
+      "Bot defaults and memory": "Bot 默认配置与记忆",
+      "Bot model assignments": "Bot 模型分配",
+      "Bot schedules": "Bot 定时任务",
+      "Bot connectors": "Bot 连接器",
+      "Bot messaging": "Bot 消息渠道",
+      "Bot API": "Bot API",
+      "Bot secrets": "Bot 专用密钥",
+      "Bot integrations": "Bot 集成",
+      "Manage providers and API keys in DSH Settings → Models.": "请在 DSH「设置 → 模型」中管理服务商和 API 密钥。",
+      "Manage plugins in DSH.": "请在 DSH 的「插件」中管理插件。",
+      "Use DSH settings for this option.": "请在 DSH 设置中管理此选项。",
       "Reduce animations and blur on this device": "在此设备上减少动画和背景模糊",
       "Performance": "性能",
       "Expand Bots": "展开 Bot 列表",
@@ -35598,7 +35609,7 @@ var boxOf = (target) => {
   while (element?.ownerSVGElement) element = element.ownerSVGElement;
   return element;
 };
-function installMotionRest({ doc = document, win = window, restMs = REST_MS, now: now3 = () => Date.now() } = {}) {
+function installMotionRest({ doc = document, win = window, restMs = REST_MS, now: now3 = () => Date.now(), botOnly = false } = {}) {
   if (typeof doc?.getAnimations !== "function") return () => {
   };
   const loops = /* @__PURE__ */ new Map();
@@ -35687,7 +35698,7 @@ function installMotionRest({ doc = document, win = window, restMs = REST_MS, now
     const found = readCover();
     cover = found.node;
     coverIsModal = found.modal;
-    const current2 = new Set(doc.getAnimations().filter(isLoop));
+    const current2 = new Set(doc.getAnimations().filter((animation) => isLoop(animation) && (!botOnly || animation.effect.target?.closest?.('[class^="bt-"],[class*=" bt-"]'))));
     for (const [animation, element] of loops) {
       if (current2.has(animation)) continue;
       loops.delete(animation);
@@ -44608,7 +44619,7 @@ function botOwnCss(css) {
     }
     const selectors = splitTopLevel(head, ",").map((part) => part.trim());
     if (selectors.every((selector) => ROOT_SELECTOR.test(selector))) {
-      const custom = splitTopLevel(body, ";").map((part) => part.trim()).filter((part) => part.startsWith("--"));
+      const custom = splitTopLevel(body, ";").map((part) => part.trim()).filter((part) => part.startsWith("--bt-"));
       if (custom.length > 0) out += `${head}{${custom.join(";")}}
 `;
       continue;
@@ -83142,6 +83153,33 @@ var SIDEBAR_CSS = `
 @media (prefers-reduced-motion:reduce){.bt-sec-body,.bt-sec-body-in,.bt-sec-chev,.bt-sec-tail,.bt-sec-act,.bt-rail-folder{transition:none}.bt-sec-pile,.bt-agent-ava.bt-run{animation:none}}
 `;
 
+// src/client/native-settings.js
+init_i18n();
+var nativePages = /* @__PURE__ */ new Map([
+  ["bots", "Bots"],
+  ["groups", "Group chats"],
+  ["general", "Bot defaults and memory"],
+  ["bot-models", "Bot model assignments"],
+  ["schedules", "Bot schedules"],
+  ["connectors", "Bot connectors"],
+  ["im", "Bot messaging"],
+  ["api", "Bot API"],
+  ["secrets", "Bot secrets"],
+  ["local-agents", "Local agents"]
+]);
+function bindNativeSettings(actions) {
+  const open = actions.openSettings;
+  actions.openSettings = (page, id) => {
+    if (!page || page === "overview" || page === "team") return open("bots");
+    if (nativePages.has(page)) return open(page, id);
+    if (page === "models" || page === "deepseek-services") return actions.notice(t("Manage providers and API keys in DSH Settings → Models."));
+    if (page === "plugins" || page === "dsh") return actions.notice(t("Manage plugins in DSH."));
+    return actions.notice(t("Use DSH settings for this option."));
+  };
+  actions.openModels = () => actions.openSettings("models");
+  actions.openPlugins = () => actions.openSettings("plugins");
+}
+
 // src/client/host-service.js
 var EMPTY_SESSION_STATUS = /* @__PURE__ */ new Map();
 function hasContextProperty(ctx, name) {
@@ -83234,7 +83272,7 @@ function createSessionStatusSource(ctx) {
 }
 
 // package.json
-var version2 = "0.4.12";
+var version2 = "0.4.13";
 
 // src/client/native-sidebar.js
 var import_react68 = require("react");
@@ -83423,14 +83461,14 @@ function NativeSettings({ env, close }) {
       }
     }, group ? t("Create group chat") : t("New Bot"), (0, import_react68.createElement)(PlusIcon)) : null
   );
-  const page = (label, key) => (0, import_react68.createElement)("button", {
+  const page = (key) => (0, import_react68.createElement)("button", {
     className: "bt-native-link",
     type: "button",
     onClick: () => {
       close?.();
       actions.openSettings(key);
     }
-  }, label, (0, import_react68.createElement)(ChevronRightIcon));
+  }, t(nativePages.get(key)), (0, import_react68.createElement)(ChevronRightIcon));
   return (0, import_react68.createElement)(
     "div",
     { className: "bt-native-settings" },
@@ -83451,7 +83489,18 @@ function NativeSettings({ env, close }) {
       { className: "bt-native-prefs" },
       team(t("Bots"), roster.bots, false),
       team(t("Group chats"), roster.rooms, true),
-      page(t("Advanced settings"), "overview")
+      page("general"),
+      page("bot-models"),
+      page("schedules")
+    ),
+    (0, import_react68.createElement)("h3", null, t("Bot integrations")),
+    (0, import_react68.createElement)(
+      "div",
+      { className: "bt-native-prefs" },
+      page("connectors"),
+      page("im"),
+      page("api"),
+      page("secrets")
     )
   );
 }
@@ -83505,6 +83554,8 @@ function installNativeSidebar(ctx, sources) {
   };
 }
 var NATIVE_CSS = `
+.bt-settings.bt-native-detail{--bt-set-nav-w:0px;--bt-set-w:min(780px,calc(100vw - 48px))}
+.bt-native-detail .bt-settings-main{width:100%}
 body[data-bt-effects=off] .bt-ui-dialog-mask:has(>.bt-settings),
 body[data-bt-effects=off] .bt-settings,
 body[data-bt-effects=off] .bt-settings :is(.bt-settings-page,.bt-settings-main,.bt-settings-head,.bt-settings-rail,.bt-ov-tile,.bt-ov-face,.bt-thumb,.bt-settings-item),
@@ -111592,6 +111643,7 @@ button.bt-us-row:hover{background:var(--bt-hover)}
 var import_react127 = require("react");
 init_i18n();
 var isMac2 = () => typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? navigator.userAgent ?? "");
+var NATIVE_GROUPS = Array.from(nativePages, ([id, label]) => ({ id, label, pages: [[id, label]] }));
 var NAV_GROUPS = [
   { id: "overview", label: "Overview", icon: "overview", pages: [["overview", "Overview"]], section: "top" },
   { id: "account", label: "Account", icon: "account", pages: [["account", "Account"]], section: "main" },
@@ -111741,7 +111793,7 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
       ),
       ...newBotDsh.map((id) => dshItem(dsh, id))
     ),
-    (0, import_react127.createElement)(
+    !actions.nativeSidebar && (0, import_react127.createElement)(
       SettingSection,
       { key: "basics", title: t("Basics") },
       basicDsh.includes("language") ? dshItem(dsh, "language") : null,
@@ -111781,7 +111833,7 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
         prefs.approvalModel ? (0, import_react127.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", disabled: readOnly, onClick: () => run2(actions.setPrefs({ approvalModel: null })) }, t("Follow team default")) : null
       )
     ),
-    (0, import_react127.createElement)(LocationsSection, { key: "places", actions, run: run2, readOnly }),
+    !actions.nativeSidebar && (0, import_react127.createElement)(LocationsSection, { key: "places", actions, run: run2, readOnly }),
     !actions.nativeSidebar ? (0, import_react127.createElement)(NetworkSection, { key: "network" }) : null,
     !actions.nativeSidebar && actions.setSurface && !inAgentMode ? (0, import_react127.createElement)(
       SettingSection,
@@ -111807,8 +111859,8 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
         (0, import_react127.createElement)(
           "span",
           { className: "bt-set-copy" },
-          (0, import_react127.createElement)("span", { className: "bt-set-collapse-title" }, t("Advanced")),
-          !advancedOpen ? (0, import_react127.createElement)("span", { className: "bt-set-hint" }, advancedSummary) : null
+          (0, import_react127.createElement)("span", { className: "bt-set-collapse-title" }, actions.nativeSidebar ? advancedSummary : t("Advanced")),
+          !advancedOpen && !actions.nativeSidebar ? (0, import_react127.createElement)("span", { className: "bt-set-hint" }, advancedSummary) : null
         ),
         (0, import_react127.createElement)("span", { className: "bt-chevron bt-collapse-chevron", "data-open": advancedOpen || void 0 }, (0, import_react127.createElement)(ChevronDownIcon))
       ),
@@ -112237,7 +112289,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
     highlightedRef.current = { el: null, pageKey: null, fadeTimer: 0, clearTimer: 0, stopTrack: null };
     setSearchSpot(null);
   }, []);
-  const [tour, setTour] = (0, import_react127.useState)(() => !leaving && (!page || page === "overview" || page === "general" || page === "guide") && !id && canAutoStartTour() ? { mode: "full", nonce: 1 } : null);
+  const [tour, setTour] = (0, import_react127.useState)(() => !embedded && !leaving && (!page || page === "overview" || page === "general" || page === "guide") && !id && canAutoStartTour() ? { mode: "full", nonce: 1 } : null);
   const dialogRef = (0, import_react127.useRef)(null);
   const scrollRef = (0, import_react127.useRef)(null);
   const pluginsView = (0, import_react127.useRef)(null);
@@ -112256,7 +112308,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
       return hostActions.openSettings(...route2);
     };
     const same2 = (asked) => asked?.page === nextPage && (asked.id ?? null) === nextId;
-    if (tourRef.current || same2(routeRef.current)) {
+    if (lowPower || tourRef.current || same2(routeRef.current)) {
       if (transition.busy() && !same2(askedRef.current)) transition.cancel();
       return apply2();
     }
@@ -112264,7 +112316,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
     askedRef.current = { page: nextPage, id: nextId };
     transition.start(apply2);
     return void 0;
-  }, [hostActions, transition]);
+  }, [hostActions, transition, lowPower]);
   const actions = (0, import_react127.useMemo)(
     () => new Proxy(hostActions, { get: (target, key) => key === "openSettings" ? (...route2) => navigate(route2, false) : target[key] }),
     [hostActions, navigate]
@@ -112305,7 +112357,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
     setPalette(true);
   }, [dismissTour, clearSearchHighlight]);
   (0, import_react127.useEffect)(() => {
-    if (leaving || typeof window === "undefined") return void 0;
+    if (embedded || leaving || typeof window === "undefined") return void 0;
     const mac = isMac2();
     const onKeyDown = (event) => {
       if (event.defaultPrevented || event.repeat || isImeComposing(event) || isShortcutRecording()) return;
@@ -112319,7 +112371,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [leaving, openPalette]);
+  }, [embedded, leaving, openPalette]);
   const go = (0, import_react127.useCallback)((nextPage, nextId) => navigate(nextId === void 0 ? [nextPage] : [nextPage, nextId], true), [navigate]);
   const navigateForTour = (0, import_react127.useCallback)((nextPage) => {
     setPalette(false);
@@ -112351,11 +112403,11 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
   const hasEngineDiagnostics = hasSection(dsh, "engine-diagnostics");
   const ownWindow = !embedded && (dsh?.ownWindow ?? dsh === void 0);
   const pageAvailable = (key) => (key !== "models" || actions.providers !== void 0) && (key !== "deepseek-services" || actions.deepseekServices !== void 0) && (key !== "account" || hasAnyAccount) && (key !== "web-search" || hasWebSearch) && (key !== "shortcuts" || ownWindow);
-  const groups = (0, import_react127.useMemo)(() => NAV_GROUPS.map((group) => ({
+  const groups = (0, import_react127.useMemo)(() => embedded ? NATIVE_GROUPS : NAV_GROUPS.map((group) => ({
     ...group,
     pages: group.pages.filter(([key]) => pageAvailable(key))
-  })).filter((group) => group.pages.length > 0), [hasProviders, hasServices, hasAnyAccount, hasWebSearch, ownWindow]);
-  const extra = dshPages(dsh);
+  })).filter((group) => group.pages.length > 0), [embedded, hasProviders, hasServices, hasAnyAccount, hasWebSearch, ownWindow]);
+  const extra = embedded ? [] : dshPages(dsh);
   const [rawSectionId, rawSubTarget] = typeof id === "string" && (page === "dsh" || page === "plugins") ? id.split(":", 2) : [id, void 0];
   const legacyAccount = hasAccount && page === "dsh" && rawSectionId === "account";
   const legacyWebSearch = hasWebSearch && (page === "dsh" && (rawSectionId === "web-search" || rawSectionId === "plugins" && rawSubTarget === "web-search") || page === "plugins" && rawSectionId === "dsh" && rawSubTarget === "web-search");
@@ -112363,8 +112415,8 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
   const legacyDiag = hasEngineDiagnostics && (page === "plugins" && rawSectionId === "dsh" && DIAGNOSTIC_TARGETS.has(rawSubTarget) || page === "dsh" && rawSectionId === "plugins" && DIAGNOSTIC_TARGETS.has(rawSubTarget));
   const isDiagRoute = directDiag || legacyDiag;
   const diagSubTarget = isDiagRoute ? rawSubTarget ?? "" : null;
-  const legacyEnginePlugins = !legacyWebSearch && !legacyDiag && page === "dsh" && rawSectionId === "plugins" && hasSection(dsh, "plugins");
-  const resolvedPage = legacyAccount ? "account" : legacyWebSearch ? "web-search" : legacyEnginePlugins || legacyDiag ? "plugins" : GROUP_ALIASES[page] ?? (page === "models" && !hasProviders ? "bot-models" : page);
+  const legacyEnginePlugins = !embedded && !legacyWebSearch && !legacyDiag && page === "dsh" && rawSectionId === "plugins" && hasSection(dsh, "plugins");
+  const resolvedPage = embedded ? nativePages.has(page) ? page : "bots" : legacyAccount ? "account" : legacyWebSearch ? "web-search" : legacyEnginePlugins || legacyDiag ? "plugins" : GROUP_ALIASES[page] ?? (page === "models" && !hasProviders ? "bot-models" : page);
   const [sectionId, subTarget] = legacyEnginePlugins || resolvedPage === "plugins" && rawSectionId === "dsh" && !legacyDiag ? ["plugins", rawSubTarget] : [rawSectionId, rawSubTarget];
   const section = resolvedPage === "dsh" ? extra.find((row2) => row2.id === sectionId) : void 0;
   const providerRoute = resolvedPage === "models" && hasProviders && typeof id === "string" && (id === "add" || id === "custom" || /^(?:provider|new):./.test(id)) ? id : null;
@@ -112379,7 +112431,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
   const depth = bot || creatingBot || room2 || enginePlugins || providerRoute ? 1 : 0;
   const atHome = shown === "overview";
   const label = section ? section.label : creatingBot ? t("New Bot") : enginePlugins ? t("Engine plugins") : atHome && narrowNav ? t("Settings") : t(activeGroup.label);
-  const back = bot || creatingBot ? t("Back to Bots") : room2 ? t("Back to group chats") : usageFocus ? t("All usage") : providerRoute ? t("Back to models") : enginePlugins ? t("Back to Plugins") : narrowNav && !atHome ? t("Settings") : null;
+  const back = bot || creatingBot ? t("Back to Bots") : room2 ? t("Back to group chats") : usageFocus ? t("All usage") : providerRoute ? t("Back to models") : enginePlugins ? t("Back to Plugins") : !embedded && narrowNav && !atHome ? t("Settings") : null;
   const goBack = () => {
     pendingSettingRef.current = null;
     clearSearchHighlight();
@@ -112891,7 +112943,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
   const mainGroups = groups.filter((group) => group.section === "main");
   const lastGroups = groups.filter((group) => group.section === "last");
   const guideKey = activePart ?? shown;
-  const showSectionGuide = !section && depth === 0 && !usageFocus && hasSectionTour(guideKey);
+  const showSectionGuide = !embedded && !section && depth === 0 && !usageFocus && hasSectionTour(guideKey);
   const homeGroups = [
     { key: "main", items: mainGroups.map((group) => ({ key: group.id, label: t(group.label), iconKey: group.icon, page: group.pages[0][0] })) },
     extra.length > 0 ? { key: "engine", items: extra.map((row2) => ({ key: `dsh:${row2.id}`, label: row2.label, icon: (0, import_react127.createElement)("span", { className: "bt-settings-icon" }, dshIcon(row2, 16, false)), page: "dsh", id: row2.id })) } : null,
@@ -113068,13 +113120,13 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
       size: "xl",
       leaving,
       dialogRef,
-      label: t("Settings"),
+      label: embedded ? label : t("Settings"),
       onClose: onEscape,
       onBackdrop: close,
-      className: "bt-settings",
+      className: embedded ? "bt-settings bt-native-detail" : "bt-settings",
       dataAttrs: { "data-shortcut-modal": "settings", "data-home": atHome || void 0 }
     },
-    (0, import_react127.createElement)(
+    !embedded && (0, import_react127.createElement)(
       "div",
       { className: "bt-settings-rail" },
       (0, import_react127.createElement)(
@@ -113182,7 +113234,7 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
       "aria-hidden": true,
       style: { left: searchSpot.left, top: searchSpot.top, width: searchSpot.width, height: searchSpot.height }
     }) : null,
-    leaving ? null : (0, import_react127.createElement)(SettingsTour, {
+    leaving || embedded ? null : (0, import_react127.createElement)(SettingsTour, {
       tour,
       currentPage: activePart ?? shown,
       dialogRef,
@@ -122446,7 +122498,7 @@ function apply(ctx) {
     markupCache.clear();
     resetPull();
   }, "ds-bot: character markup");
-  ctx.effect(() => installMotionRest(), "ds-bot: motion rest");
+  ctx.effect(() => installMotionRest({ botOnly: true }), "ds-bot: motion rest");
   const installMentions = () => {
     const style = installStyles("", "mentions");
     let last = "";
@@ -122911,6 +122963,7 @@ ${rules.join("\n")}` : rules.join("\n");
     },
     extra: { nativeSidebar: true, lowPower }
   });
+  bindNativeSettings(actions);
   ctx.effect(() => {
     const reader = async (sessionId, src, _opts, signal) => {
       try {

@@ -2067,7 +2067,7 @@ export function botOwnCss(css) {
     }
     const selectors = splitTopLevel(head, ',').map(part => part.trim())
     if (selectors.every(selector => ROOT_SELECTOR.test(selector))) {
-      const custom = splitTopLevel(body, ';').map(part => part.trim()).filter(part => part.startsWith('--'))
+      const custom = splitTopLevel(body, ';').map(part => part.trim()).filter(part => part.startsWith('--bt-'))
       if (custom.length > 0) out += `${head}{${custom.join(';')}}\n`
       continue
     }

@@ -2446,3 +2446,29 @@ test('SettingsDialog only embeds inline windowPlugins slot on desktop ownWindow,
     }
   })
 })
+
+test('native settings only show Bot details and cannot reopen standalone pages', async () => {
+  const code = await loadBundle("export { SettingsDialog } from './src/client/settings.js'; export { bindNativeSettings } from './src/client/native-settings.js'")
+  await withGlobals(async () => {
+    const harness = makeStatefulReact()
+    const mod = { exports: {} }
+    new Function('module', 'exports', 'require', code)(mod, mod.exports, id => (
+      id === '@deepseek-ai/dsh-client-ui-primitives' ? primitivesStub : id === 'react-dom' ? { createPortal: el => el } : harness.React
+    ))
+    const { SettingsDialog, bindNativeSettings } = mod.exports
+    const opened = []
+    const notices = []
+    const actions = { nativeSidebar: true, openSettings: (page, id) => opened.push([page, id]), notice: text => notices.push(text) }
+    bindNativeSettings(actions)
+    for (const page of ['models', 'account', 'appearance', 'plugins', 'usage', 'web-search']) actions.openSettings(page)
+    assert.equal(notices.length, 6)
+    assert.deepEqual(opened, [])
+    actions.openSettings('groups', 'room-1')
+    assert.deepEqual(opened, [['groups', 'room-1']])
+    const tree = harness.render(harness.React.createElement(SettingsDialog, { page: 'general', roster: baseRoster, actions }))
+    assert.match(textOf(tree), /Default model/)
+    assert.doesNotMatch(textOf(tree), /Enter sends message|Locations|Providers|Overview/)
+    assert.equal(findAll(tree, n => ['bt-settings-rail', 'bt-set-search'].includes(n.props.className)).length, 0)
+    harness.unmount()
+  })
+})

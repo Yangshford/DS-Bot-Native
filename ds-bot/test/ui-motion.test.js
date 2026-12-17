@@ -209,7 +209,9 @@ test('botOwnCss preserves effects tokens, backdrop relief and off-tier rules whi
   const { SHELL_CSS, DSH_SHELL_CSS, botOwnCss } = loadClient().exports
   assert.match(SHELL_CSS, /@keyframes bt-veil-in\{from\{opacity:0;filter:var\(--bt-fx-blur-6,blur\(6px\)\)\}\}/)
   const own = botOwnCss(SHELL_CSS)
-  assert.match(own, /body\[data-bt-effects=reduced\],body\[data-bt-effects=off\],body\[data-bt-os=windows\]\{--dsw-menu-backdrop-filter:none;--dsw-mask-blur:none;/)
+  assert.doesNotMatch(own, /--dsw-[\w-]+\s*:/)
+  assert.equal(botOwnCss('@media (min-width:1px){body[data-bt-effects=off]{--dsw-menu-backdrop-filter:none;--bt-card:var(--dsw-specific-menu)}}').trim(),
+    '@media (min-width:1px){body[data-bt-effects=off]{--bt-card:var(--dsw-specific-menu)}\n}')
   assert.match(SHELL_CSS, /body :is\(\[data-bt-composer\],\.bt-to-bottom\)\{-webkit-backdrop-filter:none!important;backdrop-filter:none!important\}/)
   assert.match(DSH_SHELL_CSS, /body :is\(\[data-composer-card\],\[class\*="_toBottomSlot"\]>button\)\{-webkit-backdrop-filter:none!important;backdrop-filter:none!important\}/)
   assert.match(own, /body\[data-bt-effects=reduced\] :is\(\.bt-badge-alert,/)

@@ -14,6 +14,7 @@ import { useGlide } from './motion.js'
 import { pageMove, pageTransition } from './page-transition.js'
 import { KeyIcon } from './secret-card.js'
 import { FeedbackIcon } from './feedback.js'
+import { nativePages } from './native-settings.js'
 import { SettingsTour, canAutoStartTour, hasSectionTour, markTourSeen, measureSpotlightElement } from './settings-tour.js'
 import { FolderMenu } from './folder-menu.js'
 import { ModelMenu } from './model-menu.js'
@@ -65,6 +66,7 @@ const isMac = () => typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(
 // Settings dialog: a nav rail beside the page, with search on top. A domain with several
 // parts shows them as discrete tabs; every existing openSettings(page, id) route resolves
 // to its group and opens its tab directly.
+const NATIVE_GROUPS = Array.from(nativePages, ([id, label]) => ({ id, label, pages: [[id, label]] }))
 const NAV_GROUPS = [
   { id: 'overview', label: 'Overview', icon: 'overview', pages: [['overview', 'Overview']], section: 'top' },
   { id: 'account', label: 'Account', icon: 'account', pages: [['account', 'Account']], section: 'main' },
@@ -194,7 +196,7 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
         }),
         prefs.defaultBotPreset ? h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: readOnly, onClick: () => run(actions.setPrefs({ defaultBotPreset: null })) }, t('Reset')) : null),
       ...newBotDsh.map(id => dshItem(dsh, id))),
-    h(SetSection, { key: 'basics', title: t('Basics') },
+    !actions.nativeSidebar && h(SetSection, { key: 'basics', title: t('Basics') },
       basicDsh.includes('language') ? dshItem(dsh, 'language') : null,
       h(SetRow, { label: t('Enter sends message'), settingId: 'enter-send' },
         h(Switch, { label: t('Enter sends message'), on: prefs.enterToSend !== false, disabled: readOnly, onChange: enterToSend => run(actions.setPrefs({ enterToSend })) })),
@@ -216,7 +218,7 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
           onPick: ref => run(actions.setPrefs({ approvalModel: ref })),
         }),
         prefs.approvalModel ? h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: readOnly, onClick: () => run(actions.setPrefs({ approvalModel: null })) }, t('Follow team default')) : null)),
-    h(LocationsSection, { key: 'places', actions, run, readOnly }),
+    !actions.nativeSidebar && h(LocationsSection, { key: 'places', actions, run, readOnly }),
     !actions.nativeSidebar ? h(NetworkSection, { key: 'network' }) : null,
     !actions.nativeSidebar && actions.setSurface && !inAgentMode ? h(SetSection, { key: 'classic-mode', title: t('Mode'), settingId: 'surface-mode' },
       h(SetRow, { label: t('Classic Agent mode') },
@@ -230,8 +232,8 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
         onClick: () => setAdvancedOpen(open => !open),
       },
       h('span', { className: 'bt-set-copy' },
-        h('span', { className: 'bt-set-collapse-title' }, t('Advanced')),
-        !advancedOpen ? h('span', { className: 'bt-set-hint' }, advancedSummary) : null),
+        h('span', { className: 'bt-set-collapse-title' }, actions.nativeSidebar ? advancedSummary : t('Advanced')),
+        !advancedOpen && !actions.nativeSidebar ? h('span', { className: 'bt-set-hint' }, advancedSummary) : null),
       h('span', { className: 'bt-chevron bt-collapse-chevron', 'data-open': advancedOpen || undefined }, h(ChevronDownIcon))),
       advancedOpen ? [
         h(SetRow, { key: 'recall', label: t('Bring up related memory'), settingId: 'memory-recall' },
@@ -593,7 +595,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
     highlightedRef.current = { el: null, pageKey: null, fadeTimer: 0, clearTimer: 0, stopTrack: null }
     setSearchSpot(null)
   }, [])
-  const [tour, setTour] = useState(() => (!leaving && (!page || page === 'overview' || page === 'general' || page === 'guide') && !id && canAutoStartTour() ? { mode: 'full', nonce: 1 } : null))
+  const [tour, setTour] = useState(() => (!embedded && !leaving && (!page || page === 'overview' || page === 'general' || page === 'guide') && !id && canAutoStartTour() ? { mode: 'full', nonce: 1 } : null))
   const dialogRef = useRef(null)
   const scrollRef = useRef(null)
   const pluginsView = useRef(null)
@@ -618,7 +620,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
       return hostActions.openSettings(...route)
     }
     const same = asked => asked?.page === nextPage && (asked.id ?? null) === nextId
-    if (tourRef.current || same(routeRef.current)) {
+    if (lowPower || tourRef.current || same(routeRef.current)) {
       // Back to where the page already is: a change on its way elsewhere is dropped.
       if (transition.busy() && !same(askedRef.current)) transition.cancel()
       return apply()
@@ -628,7 +630,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
     askedRef.current = { page: nextPage, id: nextId }
     transition.start(apply)
     return undefined
-  }, [hostActions, transition])
+  }, [hostActions, transition, lowPower])
   const actions = useMemo(
     () => new Proxy(hostActions, { get: (target, key) => (key === 'openSettings' ? (...route) => navigate(route, false) : target[key]) }),
     [hostActions, navigate],
@@ -668,7 +670,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
   // ⌘K on a Mac, Ctrl+K elsewhere, toggles search from anywhere in Settings. Ctrl+K on a
   // Mac stays the text fields' delete-to-end.
   useEffect(() => {
-    if (leaving || typeof window === 'undefined') return undefined
+    if (embedded || leaving || typeof window === 'undefined') return undefined
     const mac = isMac()
     const onKeyDown = (event) => {
       if (event.defaultPrevented || event.repeat || isImeComposing(event) || isShortcutRecording()) return
@@ -682,7 +684,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [leaving, openPalette])
+  }, [embedded, leaving, openPalette])
   const go = useCallback((nextPage, nextId) => navigate(nextId === undefined ? [nextPage] : [nextPage, nextId], true), [navigate])
   const navigateForTour = useCallback((nextPage) => {
     setPalette(false)
@@ -715,12 +717,12 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
     && (key !== 'account' || hasAnyAccount)
     && (key !== 'web-search' || hasWebSearch)
     && (key !== 'shortcuts' || ownWindow)
-  const groups = useMemo(() => NAV_GROUPS.map(group => ({
+  const groups = useMemo(() => embedded ? NATIVE_GROUPS : NAV_GROUPS.map(group => ({
     ...group,
     pages: group.pages.filter(([key]) => pageAvailable(key)),
-  })).filter(group => group.pages.length > 0), [hasProviders, hasServices, hasAnyAccount, hasWebSearch, ownWindow])
+  })).filter(group => group.pages.length > 0), [embedded, hasProviders, hasServices, hasAnyAccount, hasWebSearch, ownWindow])
 
-  const extra = dshPages(dsh)
+  const extra = embedded ? [] : dshPages(dsh)
   const [rawSectionId, rawSubTarget] = typeof id === 'string' && (page === 'dsh' || page === 'plugins') ? id.split(':', 2) : [id, undefined]
   const legacyAccount = hasAccount && page === 'dsh' && rawSectionId === 'account'
   const legacyWebSearch = hasWebSearch && (
@@ -734,8 +736,8 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
   )
   const isDiagRoute = directDiag || legacyDiag
   const diagSubTarget = isDiagRoute ? (rawSubTarget ?? '') : null
-  const legacyEnginePlugins = !legacyWebSearch && !legacyDiag && page === 'dsh' && rawSectionId === 'plugins' && hasSection(dsh, 'plugins')
-  const resolvedPage = legacyAccount
+  const legacyEnginePlugins = !embedded && !legacyWebSearch && !legacyDiag && page === 'dsh' && rawSectionId === 'plugins' && hasSection(dsh, 'plugins')
+  const resolvedPage = embedded ? (nativePages.has(page) ? page : 'bots') : legacyAccount
     ? 'account'
     : legacyWebSearch
       ? 'web-search'
@@ -763,7 +765,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
   const atHome = shown === 'overview'
   const label = section ? section.label : creatingBot ? t('New Bot') : enginePlugins ? t('Engine plugins') : atHome && narrowNav ? t('Settings') : t(activeGroup.label)
   // Phone width: the rail hides and Overview lists the pages, so each page leads back there.
-  const back = bot || creatingBot ? t('Back to Bots') : room ? t('Back to group chats') : usageFocus ? t('All usage') : providerRoute ? t('Back to models') : enginePlugins ? t('Back to Plugins') : narrowNav && !atHome ? t('Settings') : null
+  const back = bot || creatingBot ? t('Back to Bots') : room ? t('Back to group chats') : usageFocus ? t('All usage') : providerRoute ? t('Back to models') : enginePlugins ? t('Back to Plugins') : !embedded && narrowNav && !atHome ? t('Settings') : null
   const goBack = () => {
     pendingSettingRef.current = null
     clearSearchHighlight()
@@ -1281,7 +1283,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
   const mainGroups = groups.filter(group => group.section === 'main')
   const lastGroups = groups.filter(group => group.section === 'last')
   const guideKey = activePart ?? shown
-  const showSectionGuide = !section && depth === 0 && !usageFocus && hasSectionTour(guideKey)
+  const showSectionGuide = !embedded && !section && depth === 0 && !usageFocus && hasSectionTour(guideKey)
 
   // Phone width: Overview's list of pages, in the rail's order.
   const homeGroups = [
@@ -1414,13 +1416,13 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
     size: 'xl',
     leaving,
     dialogRef,
-    label: t('Settings'),
+    label: embedded ? label : t('Settings'),
     onClose: onEscape,
     onBackdrop: close,
-    className: 'bt-settings',
+    className: embedded ? 'bt-settings bt-native-detail' : 'bt-settings',
     dataAttrs: { 'data-shortcut-modal': 'settings', 'data-home': atHome || undefined },
   },
-      h('div', { className: 'bt-settings-rail' },
+      !embedded && h('div', { className: 'bt-settings-rail' },
         h('button', { type: 'button', className: 'bt-set-search', 'data-tour': 'search', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': isMac() ? 'Meta+K' : 'Control+K', onClick: openPalette },
           h(SearchIcon),
           h('span', { className: 'bt-set-search-label' }, t('Search')),
@@ -1493,7 +1495,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
         'aria-hidden': true,
         style: { left: searchSpot.left, top: searchSpot.top, width: searchSpot.width, height: searchSpot.height },
       }) : null,
-      leaving ? null : h(SettingsTour, {
+      leaving || embedded ? null : h(SettingsTour, {
         tour,
         currentPage: activePart ?? shown,
         dialogRef,

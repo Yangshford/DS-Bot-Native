@@ -25,6 +25,7 @@ import { DSH_CONVERSATION_CSS, DSH_SHELL_CSS } from './styles-dsh.js'
 import { installDshAdapter } from './adapter-dsh.js'
 import { lookOf } from './mark.js'
 import { SIDEBAR_CSS } from './sidebar.js'
+import { bindNativeSettings } from './native-settings.js'
 import { installNativeSidebar, nativePreferences, teamTarget } from './native-sidebar.js'
 import { frameLayout } from './frame-layout.js'
 import { installFrameWatch } from './frame-watch.js'
@@ -293,7 +294,7 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => () => { markupCache.clear(); resetPull() }, 'ds-bot: character markup')
-  ctx.effect(() => installMotionRest(), 'ds-bot: motion rest')
+  ctx.effect(() => installMotionRest({ botOnly: true }), 'ds-bot: motion rest')
 
   // Mentions wear each Bot's color and character silhouette (or its photo). User text
   // DSH draws (a message waiting to be sent or to join a running turn, and since DSH
@@ -788,6 +789,7 @@ export function apply(ctx) {
     },
     extra: { nativeSidebar: true, lowPower },
   })
+  bindNativeSettings(actions)
 
   // Workspace-relative Image() nodes in Deep View read session files through DSH's image URL.
   ctx.effect(() => {

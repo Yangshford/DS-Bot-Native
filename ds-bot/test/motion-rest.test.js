@@ -222,3 +222,15 @@ test('a page without the Web Animations API is left alone', () => {
   assert.equal(typeof undo, 'function')
   undo()
 })
+
+test('native plugin leaves animations from DSH and other plugins running', () => {
+  const p = page()
+  const host = new FakeAnimation({ closest: () => null })
+  const bot = new FakeAnimation({ closest: () => ({}) })
+  p.animations.push(host, bot)
+  const dispose = installMotionRest({ doc: p.doc, win: p.win, now: p.now, botOnly: true })
+  p.advance(REST_MS)
+  assert.deepEqual(states(p.animations), ['running', 'paused'])
+  dispose()
+  assert.deepEqual(states(p.animations), ['running', 'running'])
+})

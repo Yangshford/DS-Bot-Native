@@ -7,6 +7,7 @@ import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
 import { SwitchRow } from './ui/controls.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
+import { nativePages } from './native-settings.js'
 import { version } from '../../package.json'
 import { t } from './i18n.js'
 
@@ -161,10 +162,10 @@ function NativeSettings({ env, close }) {
       className: 'bt-native-link', type: 'button',
       onClick: () => { close?.(); actions.openNewChat(group ? 'group' : 'create') },
     }, group ? t('Create group chat') : t('New Bot'), h(PlusIcon)) : null)
-  const page = (label, key) => h('button', {
+  const page = key => h('button', {
     className: 'bt-native-link', type: 'button',
     onClick: () => { close?.(); actions.openSettings(key) },
-  }, label, h(ChevronRightIcon))
+  }, t(nativePages.get(key)), h(ChevronRightIcon))
   return h('div', { className: 'bt-native-settings' },
     h('h2', null, 'DS Bot', h('small', { className: 'bt-native-build' }, version)),
     h('h3', null, t('Sidebar')),
@@ -176,7 +177,10 @@ function NativeSettings({ env, close }) {
     h('div', { className: 'bt-native-prefs' },
       team(t('Bots'), roster.bots, false),
       team(t('Group chats'), roster.rooms, true),
-      page(t('Advanced settings'), 'overview')))
+      page('general'), page('bot-models'), page('schedules')),
+    h('h3', null, t('Bot integrations')),
+    h('div', { className: 'bt-native-prefs' },
+      page('connectors'), page('im'), page('api'), page('secrets')))
 }
 
 // The workspace slot is single-owner. Put our section in the same column, ahead
@@ -221,6 +225,8 @@ export function installNativeSidebar(ctx, sources) {
 }
 
 const NATIVE_CSS = `
+.bt-settings.bt-native-detail{--bt-set-nav-w:0px;--bt-set-w:min(780px,calc(100vw - 48px))}
+.bt-native-detail .bt-settings-main{width:100%}
 body[data-bt-effects=off] .bt-ui-dialog-mask:has(>.bt-settings),
 body[data-bt-effects=off] .bt-settings,
 body[data-bt-effects=off] .bt-settings :is(.bt-settings-page,.bt-settings-main,.bt-settings-head,.bt-settings-rail,.bt-ov-tile,.bt-ov-face,.bt-thumb,.bt-settings-item),

@@ -1,6 +1,17 @@
 // Simplified Chinese (zh) localization for DS Bot client and host messages.
 
 export const ZH = {
+  'Bot defaults and memory': 'Bot 默认配置与记忆',
+  'Bot model assignments': 'Bot 模型分配',
+  'Bot schedules': 'Bot 定时任务',
+  'Bot connectors': 'Bot 连接器',
+  'Bot messaging': 'Bot 消息渠道',
+  'Bot API': 'Bot API',
+  'Bot secrets': 'Bot 专用密钥',
+  'Bot integrations': 'Bot 集成',
+  'Manage providers and API keys in DSH Settings → Models.': '请在 DSH「设置 → 模型」中管理服务商和 API 密钥。',
+  'Manage plugins in DSH.': '请在 DSH 的「插件」中管理插件。',
+  'Use DSH settings for this option.': '请在 DSH 设置中管理此选项。',
   'Reduce animations and blur on this device': '在此设备上减少动画和背景模糊',
   'Performance': '性能',
   'Expand Bots': '展开 Bot 列表',
