@@ -198,7 +198,7 @@ test('apply registers listeners and effects in a fixed order', (t) => {
     'on agent/created',
     'effect ds-bot: capabilities',
     'effect ds-bot: plugins',
-    'on plugin-manager/changed',
+    // DSH owns the profile. The Bot must leave other plugins alone.
     'on tools/execute',
     'on agent/status',
     'effect ds-bot: learning',

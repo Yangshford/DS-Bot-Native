@@ -1162,6 +1162,8 @@ export interface HostRuntime {
   ownChatBrief: any
   /** @owner src/host/usage.js */
   ownRequest: any
+  /** @owner index.js */
+  ownsDshProfile: any
   /** @owner src/host/handoffs.js */
   ownsWork: any
   /** @owner src/host/threads.js */

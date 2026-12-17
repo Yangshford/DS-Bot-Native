@@ -6,7 +6,7 @@ import { constants, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
-import { installSocketTosGuard } from 'ds-bot/socket-tos-guard'
+import { installSocketTosGuard } from '@yangyuchen/ds-bot-native/socket-tos-guard'
 import { fakeContext } from './fake-ctx.js'
 
 const native = Socket.prototype.setTypeOfService
@@ -138,7 +138,7 @@ test('dispose leaves a later wrapper installed and makes the retained guard tran
 })
 
 test('plugin import preserves the socket prototype and activation owns the macOS guard', async t => {
-  const plugin = await import('ds-bot')
+  const plugin = await import('@yangyuchen/ds-bot-native')
   await import('../index.js')
   assert.equal(Socket.prototype.setTypeOfService, native)
   const home = mkdtempSync(join(tmpdir(), 'ds-bot-tos-'))

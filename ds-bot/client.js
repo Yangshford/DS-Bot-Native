@@ -4207,6 +4207,19 @@ var JA, HOST_ERRORS_JA, DSH_JA;
 var init_ja = __esm({
   "src/client/locales/ja.js"() {
     JA = {
+      "Bot defaults and memory": "Bot の初期設定とメモリ",
+      "Bot model assignments": "Bot のモデル割り当て",
+      "Bot schedules": "Bot のスケジュール",
+      "Bot connectors": "Bot のコネクタ",
+      "Bot messaging": "Bot のメッセージチャネル",
+      "Bot API": "Bot API",
+      "Bot secrets": "Bot 用シークレット",
+      "Bot integrations": "Bot 連携",
+      "Manage providers and API keys in DSH Settings → Models.": "プロバイダーと API キーは DSH の「設定 → モデル」で管理してください。",
+      "Manage plugins in DSH.": "プラグインは DSH で管理してください。",
+      "Use DSH settings for this option.": "この項目は DSH の設定で変更してください。",
+      "Reduce animations and blur on this device": "この端末でアニメーションと背景のぼかしを減らす",
+      "Performance": "パフォーマンス",
       "Expand Bots": "Bot 一覧を展開",
       "Expand group chats": "グループチャットを展開",
       "Show message previews": "メッセージのプレビューを表示",
@@ -8789,6 +8802,19 @@ var KO, HOST_ERRORS_KO, DSH_KO;
 var init_ko = __esm({
   "src/client/locales/ko.js"() {
     KO = {
+      "Bot defaults and memory": "봇 기본 설정 및 메모리",
+      "Bot model assignments": "봇 모델 할당",
+      "Bot schedules": "봇 예약 작업",
+      "Bot connectors": "봇 커넥터",
+      "Bot messaging": "봇 메시지 채널",
+      "Bot API": "봇 API",
+      "Bot secrets": "봇 전용 비밀 키",
+      "Bot integrations": "봇 연동",
+      "Manage providers and API keys in DSH Settings → Models.": "DSH 설정 → 모델에서 제공업체와 API 키를 관리하세요.",
+      "Manage plugins in DSH.": "DSH에서 플러그인을 관리하세요.",
+      "Use DSH settings for this option.": "이 옵션은 DSH 설정에서 변경하세요.",
+      "Reduce animations and blur on this device": "이 기기에서 애니메이션과 배경 흐림 줄이기",
+      "Performance": "성능",
       "Expand Bots": "봇 목록 펼치기",
       "Expand group chats": "그룹 채팅 펼치기",
       "Show message previews": "메시지 미리보기 표시",
@@ -13416,6 +13442,19 @@ var ES, HOST_ERRORS_ES, DSH_ES;
 var init_es = __esm({
   "src/client/locales/es.js"() {
     ES = {
+      "Bot defaults and memory": "Valores predeterminados y memoria de los bots",
+      "Bot model assignments": "Asignación de modelos a bots",
+      "Bot schedules": "Tareas programadas de bots",
+      "Bot connectors": "Conectores de bots",
+      "Bot messaging": "Canales de mensajería de bots",
+      "Bot API": "API de bots",
+      "Bot secrets": "Secretos de bots",
+      "Bot integrations": "Integraciones de bots",
+      "Manage providers and API keys in DSH Settings → Models.": "Gestiona los proveedores y las claves de API en Ajustes de DSH → Modelos.",
+      "Manage plugins in DSH.": "Gestiona los complementos en DSH.",
+      "Use DSH settings for this option.": "Cambia esta opción en los ajustes de DSH.",
+      "Reduce animations and blur on this device": "Reducir las animaciones y el desenfoque de fondo en este dispositivo",
+      "Performance": "Rendimiento",
       "Expand Bots": "Expandir Bots",
       "Expand group chats": "Expandir chats de grupo",
       "Show message previews": "Mostrar vistas previas de mensajes",
@@ -18043,6 +18082,19 @@ var FR, HOST_ERRORS_FR, DSH_FR;
 var init_fr = __esm({
   "src/client/locales/fr.js"() {
     FR = {
+      "Bot defaults and memory": "Réglages par défaut et mémoire des bots",
+      "Bot model assignments": "Attribution des modèles aux bots",
+      "Bot schedules": "Tâches planifiées des bots",
+      "Bot connectors": "Connecteurs des bots",
+      "Bot messaging": "Canaux de messagerie des bots",
+      "Bot API": "API des bots",
+      "Bot secrets": "Secrets des bots",
+      "Bot integrations": "Intégrations des bots",
+      "Manage providers and API keys in DSH Settings → Models.": "Gérez les fournisseurs et les clés API dans Paramètres de DSH → Modèles.",
+      "Manage plugins in DSH.": "Gérez les extensions dans DSH.",
+      "Use DSH settings for this option.": "Modifiez cette option dans les paramètres de DSH.",
+      "Reduce animations and blur on this device": "Réduire les animations et le flou en arrière-plan sur cet appareil",
+      "Performance": "Performances",
       "Expand Bots": "Développer les Bots",
       "Expand group chats": "Développer les discussions de groupe",
       "Show message previews": "Afficher les aperçus des messages",
@@ -22625,6 +22677,19 @@ var DE, HOST_ERRORS_DE, DSH_DE;
 var init_de = __esm({
   "src/client/locales/de.js"() {
     DE = {
+      "Bot defaults and memory": "Bot-Standardwerte und Gedächtnis",
+      "Bot model assignments": "Modellzuweisung für Bots",
+      "Bot schedules": "Geplante Bot-Aufgaben",
+      "Bot connectors": "Bot-Konnektoren",
+      "Bot messaging": "Bot-Nachrichtenkanäle",
+      "Bot API": "Bot-API",
+      "Bot secrets": "Bot-Geheimnisse",
+      "Bot integrations": "Bot-Integrationen",
+      "Manage providers and API keys in DSH Settings → Models.": "Anbieter und API-Schlüssel unter DSH-Einstellungen → Modelle verwalten.",
+      "Manage plugins in DSH.": "Plugins in DSH verwalten.",
+      "Use DSH settings for this option.": "Diese Option in den DSH-Einstellungen ändern.",
+      "Reduce animations and blur on this device": "Animationen und Hintergrundunschärfe auf diesem Gerät reduzieren",
+      "Performance": "Leistung",
       "Expand Bots": "Bots ausklappen",
       "Expand group chats": "Gruppenchats ausklappen",
       "Show message previews": "Nachrichtenvorschau anzeigen",

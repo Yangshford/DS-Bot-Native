@@ -1,6 +1,19 @@
 // Japanese (ja) localization for DS Bot client and DSH settings namespaces.
 
 export const JA = {
+  'Bot defaults and memory': 'Bot の初期設定とメモリ',
+  'Bot model assignments': 'Bot のモデル割り当て',
+  'Bot schedules': 'Bot のスケジュール',
+  'Bot connectors': 'Bot のコネクタ',
+  'Bot messaging': 'Bot のメッセージチャネル',
+  'Bot API': 'Bot API',
+  'Bot secrets': 'Bot 用シークレット',
+  'Bot integrations': 'Bot 連携',
+  'Manage providers and API keys in DSH Settings → Models.': 'プロバイダーと API キーは DSH の「設定 → モデル」で管理してください。',
+  'Manage plugins in DSH.': 'プラグインは DSH で管理してください。',
+  'Use DSH settings for this option.': 'この項目は DSH の設定で変更してください。',
+  'Reduce animations and blur on this device': 'この端末でアニメーションと背景のぼかしを減らす',
+  'Performance': 'パフォーマンス',
   'Expand Bots': 'Bot 一覧を展開',
   'Expand group chats': 'グループチャットを展開',
   'Show message previews': 'メッセージのプレビューを表示',

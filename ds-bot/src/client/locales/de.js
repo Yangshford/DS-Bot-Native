@@ -1,6 +1,19 @@
 // German (de) localization for DS Bot client and DSH settings namespaces.
 
 export const DE = {
+  'Bot defaults and memory': 'Bot-Standardwerte und Gedächtnis',
+  'Bot model assignments': 'Modellzuweisung für Bots',
+  'Bot schedules': 'Geplante Bot-Aufgaben',
+  'Bot connectors': 'Bot-Konnektoren',
+  'Bot messaging': 'Bot-Nachrichtenkanäle',
+  'Bot API': 'Bot-API',
+  'Bot secrets': 'Bot-Geheimnisse',
+  'Bot integrations': 'Bot-Integrationen',
+  'Manage providers and API keys in DSH Settings → Models.': 'Anbieter und API-Schlüssel unter DSH-Einstellungen → Modelle verwalten.',
+  'Manage plugins in DSH.': 'Plugins in DSH verwalten.',
+  'Use DSH settings for this option.': 'Diese Option in den DSH-Einstellungen ändern.',
+  'Reduce animations and blur on this device': 'Animationen und Hintergrundunschärfe auf diesem Gerät reduzieren',
+  'Performance': 'Leistung',
   'Expand Bots': 'Bots ausklappen',
   'Expand group chats': 'Gruppenchats ausklappen',
   'Show message previews': 'Nachrichtenvorschau anzeigen',

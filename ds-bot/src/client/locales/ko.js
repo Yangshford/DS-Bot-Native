@@ -1,6 +1,19 @@
 // Korean (ko) localization for DS Bot client and DSH settings namespaces.
 
 export const KO = {
+  'Bot defaults and memory': '봇 기본 설정 및 메모리',
+  'Bot model assignments': '봇 모델 할당',
+  'Bot schedules': '봇 예약 작업',
+  'Bot connectors': '봇 커넥터',
+  'Bot messaging': '봇 메시지 채널',
+  'Bot API': '봇 API',
+  'Bot secrets': '봇 전용 비밀 키',
+  'Bot integrations': '봇 연동',
+  'Manage providers and API keys in DSH Settings → Models.': 'DSH 설정 → 모델에서 제공업체와 API 키를 관리하세요.',
+  'Manage plugins in DSH.': 'DSH에서 플러그인을 관리하세요.',
+  'Use DSH settings for this option.': '이 옵션은 DSH 설정에서 변경하세요.',
+  'Reduce animations and blur on this device': '이 기기에서 애니메이션과 배경 흐림 줄이기',
+  'Performance': '성능',
   'Expand Bots': '봇 목록 펼치기',
   'Expand group chats': '그룹 채팅 펼치기',
   'Show message previews': '메시지 미리보기 표시',

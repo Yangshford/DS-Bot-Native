@@ -157,7 +157,9 @@ test('#2406: npx is probed against the augmented PATH, not just the sparse launc
     chmodSync(join(homebrewBin, 'npx'), 0o755)
     writeFileSync(join(homebrewBin, 'npx.cmd'), '@echo off\r\n')
 
-    const sparsePath = ['/usr/bin', '/bin'].join(delimiter)
+    // The system bin directories may already contain npx. Use an empty directory.
+    const sparsePath = join(dir, 'empty-bin')
+    mkdirSync(sparsePath)
     const resolved = resolveMcpPresetCommand(
       { transport: 'stdio', packageSpec: 'chrome-devtools-mcp@latest', args: [] },
       { env: { PATH: sparsePath }, extraPathDirs: [homebrewBin] },
