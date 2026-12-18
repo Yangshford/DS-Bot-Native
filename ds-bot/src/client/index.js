@@ -1,5 +1,6 @@
 import { createElement as h } from 'react'
 import { call } from './api.js'
+import { readReplyImage } from './reply-image-reader.js'
 import { isHex, inkText, paintCss } from './inks.js'
 import { DEFAULT_MASK, SHAPES, markupCache, maskOf } from './characters.js'
 import {
@@ -789,11 +790,8 @@ export function apply(ctx) {
     },
     extra: {
       nativeSidebar: true, lowPower,
-      async readReplyImage(id, path, signal) {
-        const result = await ctx.get('remote').workspaceFiles.readBytes(id, path, {}, signal)
-        if (!result.ok) throw new Error('Cannot load reply image')
-        return result.value.data
-      },
+      readReplyImage: (id, path, signal, seq, botId) =>
+        readReplyImage(ctx.get('remote').workspaceFiles, call, id, path, signal, seq, botId),
     },
   })
   bindNativeSettings(actions)

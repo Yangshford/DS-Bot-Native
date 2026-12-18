@@ -145,7 +145,7 @@ export const Bubbles = memo(function Bubbles({ texts, roster, selfId, actions, s
       const first = index === 0
       const last = index === cleaned.length - 1
       return h(Bubble, {
-        key: index, text, index, first, last, roster, selfId, actions, sessionId, imageSessionId: anchorSessionId ?? sessionId, msgKey, legacyMsgKeys, mentions, fold, textInteractionSource, lang,
+        key: index, text, index, first, last, roster, selfId, actions, sessionId, imageSessionId: anchorSessionId ?? sessionId, messageId, msgKey, legacyMsgKeys, mentions, fold, textInteractionSource, lang,
         mentionTime: mentionTimesByText === undefined ? mentionTime : mentionTimesByText[sourceIndex],
         mentionRefs: mentionRefsByText?.[sourceIndex] ?? undefined,
         picked: msgKey ? reactions?.[index] ?? EMPTY_PICKED : EMPTY_PICKED,
@@ -198,6 +198,7 @@ const sameBubble = (a, b) => a.text === b.text
   && a.actions === b.actions
   && a.sessionId === b.sessionId
   && a.imageSessionId === b.imageSessionId
+  && a.messageId === b.messageId
   && a.msgKey === b.msgKey
   && sameLegacyList(a.legacyMsgKeys, b.legacyMsgKeys)
   && a.mentions === b.mentions
@@ -214,7 +215,7 @@ const sameBubble = (a, b) => a.text === b.text
 
 // `lang` is compared in `sameBubble` to invalidate memoization on language switches;
 // `mdLabels()` is already content-addressed per language so Bubble reads it directly.
-const Bubble = memo(function Bubble({ text, index, first = true, last = true, roster, selfId, actions, sessionId, imageSessionId, msgKey, legacyMsgKeys, mentions, fold, picked, live, lead, whole, mentionTime, mentionRefs, textInteractionSource }) {
+const Bubble = memo(function Bubble({ text, index, first = true, last = true, roster, selfId, actions, sessionId, imageSessionId, messageId, msgKey, legacyMsgKeys, mentions, fold, picked, live, lead, whole, mentionTime, mentionRefs, textInteractionSource }) {
   const { shown, folded, control, code, codeHead, shownMentionRefs } = useFold(text, { limit: fold, whole, live, mentionRefs })
   const key = msgKey ? `${msgKey}:${index}` : undefined
   // `mdLabels()` is already content-addressed per language; reading it directly avoids
@@ -239,6 +240,7 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
   const body = useMemo(
     () => (linked === '' ? null : h(ReplyMarkdown, {
       readImage: actions?.readReplyImage,
+      replySeq: messageId?.startsWith?.('event:') ? Number(messageId.slice(6)) : undefined,
       text: live || openFile ? linked : linkReplyFiles(linked, mentions),
       streaming: live,
       labels,
@@ -250,7 +252,7 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
       ...(revealFolder ? { onRevealFolder: revealFolder } : {}),
       ...(openPreviewUrl ? { onOpenPreview: openPreviewUrl } : {}),
     })),
-    [linked, live, labels, mentions, actions, mediaSessionId, selfId, openFile, revealFolder, openPreviewUrl],
+    [linked, live, labels, mentions, actions, messageId, mediaSessionId, selfId, openFile, revealFolder, openPreviewUrl],
   )
   const row = useRef(null)
   // Touch has no hover: a tap on the bubble opens its tools, a tap elsewhere

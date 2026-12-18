@@ -6,6 +6,7 @@ import { LlmError } from '@deepseek-ai/dsh-llm'
 import { carrierKeyOf } from '@deepseek-ai/dsh-scope'
 import { CONSECUTIVE_TOOL_ERROR_PAUSE, HANDOFF_ACK, isSilentTurnText, isWorkTool, LATE_ANSWER, MESSAGE_INLINE_MAX, REFERENCE_KIND, REPEAT_TOOL_CALL_PAUSE, REPEAT_TOOL_CYCLE_PAUSE, REPLY_KIND, SOURCE_KIND, STEER_CUT, USER_UI_TOOLS, VAULT_SHELL_TOOL } from './constants.js'
 import { cleanText } from './diagnostics.js'
+import { rememberPreviews } from './reply-previews.js'
 import { absoluteLinks } from './links.js'
 import { splitRef, stripReasoning, textOf } from './text.js'
 import { threadCurrentOfPart } from './threads.js'
@@ -3181,6 +3182,9 @@ export function install(rt) {
         entry.localProgress = undefined
         const texts = blocks.map(block => block?.type === 'text' && typeof block.text === 'string' && block.text.trim() !== '' ? block.text : '')
         const fullText = textOf(blocks)
+        if (fullText.includes('/tmp/') && fullText.includes('![')) {
+          void rememberPreviews(rt, id, event.seq, fullText).catch(() => {})
+        }
         const parts = texts.filter((part, index) => part !== '' && progress?.get(index) !== part)
         const text = parts.join('\n\n').trim()
         const folder = rt.sessionFolder?.(session)

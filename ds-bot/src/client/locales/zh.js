@@ -1,6 +1,10 @@
 // Simplified Chinese (zh) localization for DS Bot client and host messages.
 
 export const ZH = {
+  'Image file missing on the DSH host': 'DSH 所在电脑找不到图片',
+  'Image access denied': '没有权限读取图片',
+  'Image could not be decoded or displayed': '图片解码失败或被客户端拦截',
+  'Image read failed': '图片读取失败',
   'Bot defaults and memory': 'Bot 默认配置与记忆',
   'Bot model assignments': 'Bot 模型分配',
   'Bot schedules': 'Bot 定时任务',

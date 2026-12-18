@@ -49,6 +49,10 @@ var ZH, HOST_ERRORS, HOST_ZH;
 var init_zh = __esm({
   "src/client/locales/zh.js"() {
     ZH = {
+      "Image file missing on the DSH host": "DSH 所在电脑找不到图片",
+      "Image access denied": "没有权限读取图片",
+      "Image could not be decoded or displayed": "图片解码失败或被客户端拦截",
+      "Image read failed": "图片读取失败",
       "Bot defaults and memory": "Bot 默认配置与记忆",
       "Bot model assignments": "Bot 模型分配",
       "Bot schedules": "Bot 定时任务",
@@ -29384,6 +29388,53 @@ function callKeepalive(endpoint, payload) {
   }
 }
 
+// src/client/reply-image-reader.js
+async function hostImage(call2, request2, signal) {
+  const parts = [];
+  let offset = 0;
+  let version3;
+  for (; ; ) {
+    const response = await call2("markdown-image", {
+      ...request2,
+      chunkable: true,
+      ...offset ? { offset, version: version3 } : {}
+    }, signal);
+    if (version3 && response.rev !== version3) throw new Error("Image changed");
+    version3 = response.rev;
+    const raw = atob(response.bytes);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    parts.push(bytes);
+    offset += bytes.length;
+    if (!bytes.length || offset > 32 * 1024 * 1024) throw new Error("Invalid image size");
+    if (response.done !== false) return new Blob(parts, { type: response.mime });
+    if (response.nextOffset !== offset || !version3) throw new Error("Invalid image chunk");
+  }
+}
+async function readReplyImage(files, call2, sessionId, path2, signal, replySeq, botId) {
+  const request2 = { sessionId, path: path2, replySeq, botId };
+  const temporary = path2.startsWith("/tmp/") && Number.isSafeInteger(replySeq);
+  if (temporary) {
+    try {
+      return await hostImage(call2, request2, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+  try {
+    const result = await files.readBytes(sessionId, path2, {}, signal);
+    if (!result.ok) throw result.error;
+    return new Blob([result.value.data]);
+  } catch (error) {
+    if (signal.aborted || temporary) throw error;
+    try {
+      return await hostImage(call2, request2, signal);
+    } catch {
+      throw error;
+    }
+  }
+}
+
 // src/shared/inks.js
 var INKS = {
   deepseek: ["#4D6BFE", "#6A84FF"],
@@ -49581,11 +49632,18 @@ function linkReplyFiles(text, mentions) {
 // src/client/reply-markdown.js
 var import_react16 = require("react");
 init_i18n();
-function ReplyMarkdown({ readImage, ...props }) {
-  if (!readImage || props.streaming || !props.sessionId || !props.text.includes("![")) return (0, import_react16.createElement)(import_dsh_client_ui_primitives.MarkdownText, props);
-  return (0, import_react16.createElement)(LocalImages, { key: props.sessionId + ":" + props.text, readImage, ...props });
+function failureText(code) {
+  if (/not-found|ENOENT/i.test(code)) return t("Image file missing on the DSH host");
+  if (/forbidden|outside-workspace|denied|EACCES|EPERM/i.test(code)) return t("Image access denied");
+  if (/too-large/i.test(code)) return t("That image is too large");
+  if (code === "decode") return t("Image could not be decoded or displayed");
+  return t("Image read failed");
 }
-function LocalImages({ readImage, ...props }) {
+function ReplyMarkdown({ readImage, replySeq, ...props }) {
+  if (!readImage || props.streaming || !props.sessionId || !props.text.includes("![")) return (0, import_react16.createElement)(import_dsh_client_ui_primitives.MarkdownText, props);
+  return (0, import_react16.createElement)(LocalImages, { key: props.sessionId + ":" + replySeq + ":" + props.text, readImage, replySeq, ...props });
+}
+function LocalImages({ readImage, replySeq, ...props }) {
   const [files] = (0, import_react16.useState)(() => fileReferences(props.text, { images: true }).filter((f) => f.kind === "image"));
   const [sources, setSources] = (0, import_react16.useState)(/* @__PURE__ */ new Map());
   const pending2 = (0, import_react16.useRef)(/* @__PURE__ */ new Map());
@@ -49606,22 +49664,42 @@ function LocalImages({ readImage, ...props }) {
     const job = { controller };
     pending2.current.set(file.path, job);
     try {
-      const bytes = await readImage(props.sessionId, file.path, controller.signal);
+      const bytes = await readImage(props.sessionId, file.path, controller.signal, replySeq, props.botId);
       if (controller.signal.aborted) return;
       const ext = file.name.split(".").pop().toLowerCase();
-      job.url = URL.createObjectURL(new Blob([bytes], { type: "image/" + (ext === "jpg" ? "jpeg" : ext) }));
-      update(file.path, job.url);
-    } catch {
+      const blob = bytes.slice(0, bytes.size, "image/" + (ext === "jpg" ? "jpeg" : ext));
+      if (blob.size <= 8 * 1024 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (!controller.signal.aborted) update(file.path, reader.result);
+        };
+        reader.onerror = () => {
+          if (!controller.signal.aborted) update(file.path, null);
+        };
+        controller.signal.addEventListener("abort", () => reader.abort(), { once: true });
+        reader.readAsDataURL(blob);
+      } else {
+        job.url = URL.createObjectURL(blob);
+        update(file.path, job.url);
+      }
+    } catch (error) {
+      job.error = error?.code;
       if (!controller.signal.aborted) update(file.path, null);
     }
   };
   const onErrorCapture = (e) => {
     if (e.target.tagName !== "IMG") return;
-    const url = new URL(e.target.src, document.baseURI);
-    if (url.protocol === "blob:") {
-      for (const [path3, src] of sources) if (src === url.href) update(path3, null);
+    const src = e.target.src;
+    if (/^(blob:|data:)/.test(src)) {
+      for (const [path3, value] of sources) {
+        if (value !== src) continue;
+        const job = pending2.current.get(path3);
+        if (job) job.error = "decode";
+        update(path3, null);
+      }
       return;
     }
+    const url = new URL(src, document.baseURI);
     if (!url.pathname.endsWith("/api/file") || url.host !== new URL(document.baseURI).host) return;
     const path2 = url.searchParams.get("path")?.replace(/\\/g, "/");
     if (!path2) return;
@@ -49647,17 +49725,22 @@ function LocalImages({ readImage, ...props }) {
     "div",
     { style: { display: "contents" }, onErrorCapture },
     (0, import_react16.createElement)(import_dsh_client_ui_primitives.MarkdownText, { ...props, text, pathImages: { resolve: (id) => urls.get(id) } }),
-    [...failed.values()].map((file) => (0, import_react16.createElement)("button", {
-      key: file.path,
-      type: "button",
-      title: file.path,
-      onClick: () => {
-        const job = pending2.current.get(file.path);
-        if (job?.url) URL.revokeObjectURL(job.url);
-        pending2.current.delete(file.path);
-        void load(file);
-      }
-    }, t("Retry") + " · " + file.name))
+    [...failed.values()].map((file) => (0, import_react16.createElement)(
+      "div",
+      { key: file.path, role: "status", style: { overflowWrap: "anywhere" } },
+      (0, import_react16.createElement)("small", null, failureText(pending2.current.get(file.path)?.error ?? "") + " · ", file.path),
+      (0, import_react16.createElement)("button", { type: "button", onClick: () => (0, import_dsh_client_ui_primitives.writeClipboard)(file.path) }, t("Copy path")),
+      (0, import_react16.createElement)("button", {
+        type: "button",
+        title: file.path,
+        onClick: () => {
+          const job = pending2.current.get(file.path);
+          if (job?.url) URL.revokeObjectURL(job.url);
+          pending2.current.delete(file.path);
+          void load(file);
+        }
+      }, t("Retry"))
+    ))
   );
 }
 
@@ -75737,7 +75820,7 @@ var PAUSED_CODES = /* @__PURE__ */ new Set(["TURN_PAUSED_LOOP", "TURN_PAUSED_SWI
 var INPUT_CONTENT_BLOCKED = "INPUT_CONTENT_BLOCKED";
 var REQUEST_TOO_LARGE = "REQUEST_TOO_LARGE";
 var TOOL_HISTORY_INVALID = "TOOL_HISTORY_INVALID";
-function failureText(code, { name, provider, status }) {
+function failureText2(code, { name, provider, status }) {
   switch (code) {
     case "MISSING_CREDENTIAL":
       return t("{name}'s model has no API key yet.", { name });
@@ -75969,7 +76052,7 @@ function FailureCell({ node, sessionId, useRoster, useTurnClock, actions }) {
   const blocked = blockedForFailure(bot, data.code, sessionId);
   const provider = blocked?.provider ?? host?.provider ?? providerOf(bot, roster);
   const status = data.status ?? blocked?.status;
-  const text = failureText(data.code, { name: bot?.name ?? t("This Bot"), provider: providerName(roster, provider), status });
+  const text = failureText2(data.code, { name: bot?.name ?? t("This Bot"), provider: providerName(roster, provider), status });
   const reason = shouldShowProviderReason(data.code, status) ? extractProviderReason(data.message, data.code, status) : "";
   const facts2 = failureFacts(data, blocked);
   const current2 = bot !== void 0 && (currentPart(bot) === sessionId || groupOwner !== void 0) && !later;
@@ -77502,7 +77585,7 @@ init_i18n();
 init_text();
 var EMPTY_TURN_FACTS2 = { turns: void 0, openTurn: void 0 };
 var EMPTY_CARDS = [];
-function failureText2(card) {
+function failureText3(card) {
   const raw = typeof card.error === "string" ? card.error : card.error?.message;
   const text = typeof raw === "string" ? raw.trim() : "";
   return text !== "" ? hostText(text) : t("Could not answer.");
@@ -77566,7 +77649,7 @@ function BtwCardView({ card, compact: compact2 = false, sessionId, actions, onDe
       badge: metaParts.length > 0 ? (0, import_react62.createElement)("span", { className: "bt-btw-meta" }, ...metaParts) : null,
       headerAction: deleteBtn
     },
-    card.status === "failed" ? (0, import_react62.createElement)("p", { className: "bt-btw-fail" }, failureText2(card)) : null,
+    card.status === "failed" ? (0, import_react62.createElement)("p", { className: "bt-btw-fail" }, failureText3(card)) : null,
     answer !== "" ? (0, import_react62.createElement)("div", { className: "bt-btw-answer" }, (0, import_react62.createElement)(import_dsh_client_ui_primitives.MarkdownText, { text: answer, labels: mdLabels(), variant: "compact", ...mediaSessionId ? { sessionId: mediaSessionId } : {} })) : null
   );
 }
@@ -78370,6 +78453,7 @@ var Bubbles = memo(function Bubbles2({ texts: texts2, roster, selfId, actions, s
         actions,
         sessionId,
         imageSessionId: anchorSessionId ?? sessionId,
+        messageId,
         msgKey,
         legacyMsgKeys,
         mentions,
@@ -78413,8 +78497,8 @@ var foldArea = (body, code, codeHead, actions) => code === void 0 ? body : (0, i
   (0, import_react64.createElement)("pre", { className: "bt-fold-pre" }, (0, import_react64.createElement)("code", null, codeHead)),
   (0, import_react64.createElement)(FoldCodeCopy, { code, actions })
 );
-var sameBubble = (a, b2) => a.text === b2.text && a.index === b2.index && a.first === b2.first && a.last === b2.last && a.selfId === b2.selfId && a.lang === b2.lang && a.actions === b2.actions && a.sessionId === b2.sessionId && a.imageSessionId === b2.imageSessionId && a.msgKey === b2.msgKey && sameLegacyList(a.legacyMsgKeys, b2.legacyMsgKeys) && a.mentions === b2.mentions && a.mentionTime === b2.mentionTime && a.mentionRefs === b2.mentionRefs && a.fold === b2.fold && sameStringList(a.picked, b2.picked) && a.live === b2.live && a.lead === b2.lead && a.whole === b2.whole && a.textInteractionSource === b2.textInteractionSource && sameMentionBots(a.roster?.bots, b2.roster?.bots) && a.roster?.byId?.[a.selfId]?.name === b2.roster?.byId?.[b2.selfId]?.name;
-var Bubble = memo(function Bubble2({ text, index, first = true, last = true, roster, selfId, actions, sessionId, imageSessionId, msgKey, legacyMsgKeys, mentions, fold, picked, live: live2, lead, whole: whole2, mentionTime, mentionRefs, textInteractionSource }) {
+var sameBubble = (a, b2) => a.text === b2.text && a.index === b2.index && a.first === b2.first && a.last === b2.last && a.selfId === b2.selfId && a.lang === b2.lang && a.actions === b2.actions && a.sessionId === b2.sessionId && a.imageSessionId === b2.imageSessionId && a.messageId === b2.messageId && a.msgKey === b2.msgKey && sameLegacyList(a.legacyMsgKeys, b2.legacyMsgKeys) && a.mentions === b2.mentions && a.mentionTime === b2.mentionTime && a.mentionRefs === b2.mentionRefs && a.fold === b2.fold && sameStringList(a.picked, b2.picked) && a.live === b2.live && a.lead === b2.lead && a.whole === b2.whole && a.textInteractionSource === b2.textInteractionSource && sameMentionBots(a.roster?.bots, b2.roster?.bots) && a.roster?.byId?.[a.selfId]?.name === b2.roster?.byId?.[b2.selfId]?.name;
+var Bubble = memo(function Bubble2({ text, index, first = true, last = true, roster, selfId, actions, sessionId, imageSessionId, messageId, msgKey, legacyMsgKeys, mentions, fold, picked, live: live2, lead, whole: whole2, mentionTime, mentionRefs, textInteractionSource }) {
   const { shown, folded, control, code, codeHead, shownMentionRefs } = useFold(text, { limit: fold, whole: whole2, live: live2, mentionRefs });
   const key = msgKey ? `${msgKey}:${index}` : void 0;
   const labels2 = mdLabels();
@@ -78426,6 +78510,7 @@ var Bubble = memo(function Bubble2({ text, index, first = true, last = true, ros
   const body = (0, import_react64.useMemo)(
     () => linked === "" ? null : (0, import_react64.createElement)(ReplyMarkdown, {
       readImage: actions?.readReplyImage,
+      replySeq: messageId?.startsWith?.("event:") ? Number(messageId.slice(6)) : void 0,
       text: live2 || openFile ? linked : linkReplyFiles(linked, mentions),
       streaming: live2,
       labels: labels2,
@@ -78437,7 +78522,7 @@ var Bubble = memo(function Bubble2({ text, index, first = true, last = true, ros
       ...revealFolder ? { onRevealFolder: revealFolder } : {},
       ...openPreviewUrl ? { onOpenPreview: openPreviewUrl } : {}
     }),
-    [linked, live2, labels2, mentions, actions, mediaSessionId, selfId, openFile, revealFolder, openPreviewUrl]
+    [linked, live2, labels2, mentions, actions, messageId, mediaSessionId, selfId, openFile, revealFolder, openPreviewUrl]
   );
   const row2 = (0, import_react64.useRef)(null);
   const [toolsOpen, setToolsOpen] = (0, import_react64.useState)(false);
@@ -84325,7 +84410,7 @@ var TEAM_CSS = `
 `;
 
 // package.json
-var version2 = "0.5.3";
+var version2 = "0.5.4";
 
 // src/client/native-sidebar.js
 var import_react70 = require("react");
@@ -88243,7 +88328,7 @@ function SideEntry({ chatId, sessionId, entry, actions }) {
       "div",
       { className: "bt-side-a" },
       entry.status === "cancelled" ? (0, import_react79.createElement)("p", { className: "bt-side-status" }, t("Cancelled")) : null,
-      entry.status === "failed" ? (0, import_react79.createElement)("p", { className: "bt-side-fail" }, failureText2(entry)) : null,
+      entry.status === "failed" ? (0, import_react79.createElement)("p", { className: "bt-side-fail" }, failureText3(entry)) : null,
       answer !== "" ? (0, import_react79.createElement)(import_dsh_client_ui_primitives.MarkdownText, { text: answer, labels: mdLabels(), variant: "compact", ...sessionId ? { sessionId } : {} }) : null
     )
   );
@@ -124058,11 +124143,7 @@ ${rules.join("\n")}` : rules.join("\n");
     extra: {
       nativeSidebar: true,
       lowPower,
-      async readReplyImage(id, path2, signal) {
-        const result = await ctx.get("remote").workspaceFiles.readBytes(id, path2, {}, signal);
-        if (!result.ok) throw new Error("Cannot load reply image");
-        return result.value.data;
-      }
+      readReplyImage: (id, path2, signal, seq, botId) => readReplyImage(ctx.get("remote").workspaceFiles, call, id, path2, signal, seq, botId)
     }
   });
   bindNativeSettings(actions);

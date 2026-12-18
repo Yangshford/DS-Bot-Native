@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { open, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { extname, isAbsolute, resolve } from 'node:path'
+import { replyPreview } from './reply-previews.js'
 import { openTurnAt } from './btw.js'
 import { HANDOFF_ACK, HISTORY_TIMEOUT_MS, shouldHideSilentText, SOURCE_KIND } from './constants.js'
 import { within } from './folders.js'
@@ -1732,14 +1733,21 @@ export function install(rt) {
     for (const dir of [resolve(home, '.dsh'), resolve(home, '.ds-bot')]) {
       if (await hitsSensitive(dir)) { sensitive = true; break }
     }
-    if (!allowed || authorizedRoot === undefined || openPath === undefined || privateOwner !== undefined || sensitive || await rt.inData?.(realPath)) {
+    // Only local desktop/web callers can resolve a temporary preview from an
+    // exact Bot reply. Mobile and remote readers keep their original grants.
+    let snapshot
+    if (!remote && allowAgentArtifacts && Number.isSafeInteger(body.replySeq) && cleanPath.startsWith('/tmp/')
+      && privateOwner === undefined && !sensitive && !await rt.inData?.(realPath)) {
+      snapshot = await replyPreview(rt, targetSessionId, body.replySeq, cleanPath).catch(() => undefined)
+    }
+    if (!snapshot && (!allowed || authorizedRoot === undefined || openPath === undefined || privateOwner !== undefined || sensitive || await rt.inData?.(realPath))) {
       throw Object.assign(new Error('Image outside workspace'), { code: 'bot/forbidden' })
     }
     const mime = MARKDOWN_IMAGE_MIMES.get(extname(realPath).toLowerCase())
     if (mime === undefined) throw Object.assign(new Error('Unsupported image format'), { code: 'bot/invalid' })
     let bytes
     try {
-      bytes = await readFileWithinRoot(authorizedRoot, openPath, MARKDOWN_IMAGE_MAX)
+      bytes = snapshot ?? await readFileWithinRoot(authorizedRoot, openPath, MARKDOWN_IMAGE_MAX)
     } catch (error) {
       if (error?.safeFileReason === 'too-large') throw Object.assign(new Error('Image too large'), { code: 'bot/refused' })
       if (error?.safeFileReason === 'outside') throw Object.assign(new Error('Image outside workspace'), { code: 'bot/forbidden' })
