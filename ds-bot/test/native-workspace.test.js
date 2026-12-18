@@ -6,7 +6,7 @@ test('bootstrap restores unregistered main chats by cwd and skips archived, priv
   const calls = []
   const folders = [{ path: '/team', sessionIds: ['registered'], attachSession: id => calls.push(['team', id]) }]
   const registry = {
-    list: () => folders,
+    list: async () => folders,
     archivedSessionIds: ['archived'],
     resolveByPath: async path => folders.find(f => f.path === path),
     create: async path => ({ attachSession: id => calls.push([path, id]) }),
@@ -23,4 +23,20 @@ test('bootstrap restores unregistered main chats by cwd and skips archived, priv
   install(rt)
   await rt.bootstrap()
   assert.deepEqual(calls, [['/custom', 'current'], ['team', 'room']])
+})
+
+test('unavailable workspace registration cannot break startup or wake a dormant Bot', async () => {
+  for (const list of [() => [{ path: '/team' }], async () => { throw new Error('registry offline') }]) {
+    const calls = []
+    const rt = {
+      ctx: { workspaceRegistry: { list, create: () => calls.push('create') } },
+      state: { bots: { chief: { id: 'chief' } }, rooms: {}, mainBotIds: ['chief'] },
+      load: async () => {}, syncModels() {}, readOnly: () => undefined, warn() {},
+      chatOf: id => id, botOf: id => rt.state.bots[id],
+      readSessionHeader: async () => { calls.push('read'); return { cwd: '/team' } },
+    }
+    install(rt)
+    await rt.bootstrap()
+    assert.deepEqual(calls, [])
+  }
 })

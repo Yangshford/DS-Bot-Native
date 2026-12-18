@@ -2230,7 +2230,17 @@ export function install(rt) {
   async function registerChats(ids) {
     const registry = ctx.workspaceRegistry
     if (!registry?.list || !rt.readSessionHeader || rt.readOnly() !== undefined) return
-    const known = new Set([...registry.list().flatMap(w => w.sessionIds), ...(registry.archivedSessionIds ?? [])])
+    // Older hosts may expose only workspace metadata. Do not resolve dormant
+    // agents or create folders if this registry cannot attach their sessions.
+    let folders
+    try {
+      folders = await registry.list()
+    } catch (error) {
+      rt.warn('ds-bot: unable to list workspaces for chat recovery: %s', error)
+      return
+    }
+    if (!Array.isArray(folders) || (folders.length && !folders.some(w => typeof w?.attachSession === 'function'))) return
+    const known = new Set([...folders.flatMap(w => w.sessionIds ?? []), ...(registry.archivedSessionIds ?? [])])
     for (const id of new Set(ids)) {
       if (!id || known.has(id)) continue
       try {
@@ -2239,7 +2249,7 @@ export function install(rt) {
         // A workspace may only own a session whose immutable cwd matches its path.
         const folder = await registry.resolveByPath(header.cwd) ?? await registry.create(header.cwd,
           header.cwd === rt.defaultTeamFolder() ? 'DS Bot' : undefined)
-        await folder.attachSession(id)
+        await folder?.attachSession?.(id)
       } catch (error) {
         rt.warn('ds-bot: unable to register chat %s in its workspace: %s', id, error)
       }

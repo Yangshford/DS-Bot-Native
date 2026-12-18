@@ -2,7 +2,9 @@
 
 这是供个人跨设备使用的 DSH 插件定制版，基于 [Fei-Craft/DS-Bot 835ccab](https://github.com/Fei-Craft/DS-Bot/tree/835ccabe83450d7b54b780d928442abbf46f1a7e)。沿用 Apache-2.0 许可，保留 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。仓库从上游源码快照开始，未启用上游的发布工作流。可查看 [原项目说明](README.upstream.md)。
 
-**[下载 DS Bot Native 0.5.6 · Linux x64 离线安装包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.6/yangyuchen-ds-bot-native-0.5.6.tgz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.5.6) · [设置对照和 CPU 测试](docs/native-settings.zh.md)
+**[下载 DS Bot Native 0.5.7 · Linux x64 离线安装包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.7/yangyuchen-ds-bot-native-0.5.7.tgz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.5.7) · [设置对照和 CPU 测试](docs/native-settings.zh.md)
+
+**0.5.7 工作区兼容性**　支持异步列出工作区。宿主只提供工作区信息或暂时无法列出目录时，跳过会话补登记，保留 Bot 正常启动与原有会话。
 
 **show_view 图片卡片**　工作区内的图片使用相对路径，例如 `20261214_preview.png` 或 `reports/preview.png`。不要传入绝对路径或 `../`。卡片按会话读取并缩放图片，文件恢复后可点「重试」。工具返回提交成功时，客户端可能仍在加载图片。
 
@@ -10,7 +12,7 @@
 
 **从 Bot 回复打开文件**　定时任务、单聊和群聊回复里的文件路径会显示为带图标的链接。点击后由 DSH 在当前会话的右侧栏打开，鼠标悬停可查看路径。支持反引号内的路径和正文中的绝对路径。路径含空格时建议加反引号。代码块和普通目录保持原样。相对路径以当前会话工作区为准，跨工作区建议使用绝对路径。能否预览取决于 DSH 的文件权限与已安装的预览组件。
 
-侧栏只增加「Bots」和「群聊」两个分组，保留 DSH 工作区和普通会话。Chief 仍是本地主管 Bot。需要同事通讯、数字分身初始化或代答时，请单独安装 [ChiefChat](https://github.com/Yangshford/ChiefChat)。两个插件独立运行。
+侧栏只增加「Bots」和「群聊」两个分组，保留 DSH 工作区和普通会话。Chief 仍是本地主管 Bot。当前推荐只安装 Native。团队通讯与数字分身在 [ChiefChat](https://github.com/Yangshford/ChiefChat) 独立开发，使用本版不需要部署消息服务。
 
 ## Linux x64 安装与升级
 
@@ -20,7 +22,7 @@
 
 **从未改名的版本升级** 先停用旧包 `ds-bot`，保留数据并完全重启 DSH。新包名是 `@yangyuchen/ds-bot-native`，仍使用原来的 `~/.dsh/bot` 数据目录。DSH 会将它们视为两个插件，不能同时启用。源码目录名仍为 `ds-bot`。
 
-在运行 DSH 的电脑上保存安装包，安装时填入本地绝对路径，例如 `/home/alice/Downloads/yangyuchen-ds-bot-native-0.5.6.tgz`。无需解压或执行 npm 命令。请保留本地文件，供 DSH 后续重装依赖。
+在运行 DSH 的电脑上保存安装包，安装时填入本地绝对路径，例如 `/home/alice/Downloads/yangyuchen-ds-bot-native-0.5.7.tgz`。无需解压或执行 npm 命令。请保留本地文件，供 DSH 后续重装依赖。
 
 「设置 → DS Bot → 性能」默认开启「在此设备上减少动画和背景模糊」。本版恢复 DSH 原生菜单的背景模糊，省电开关只调整 Bot 的视觉效果。已移除独立的「高级设置」入口，改从这里直接打开 Bot 默认配置与记忆、模型分配、定时任务和集成。服务商与模型密钥请在 DSH「设置 → 模型」管理。
 
@@ -48,11 +50,11 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 1. 在实际运行 DSH 的电脑上操作。若依赖 Agents Anywhere 远程连接，请先确保有本机操作途径，以免远程桥接中断。
 2. 在 DSH 的「插件」中停用旧版 ds-bot，保留原有 Bot 数据。完全退出并重启宿主，确保旧版进程已退出。用 DSH 重新启用之前被关闭的插件，包括远程桥接和插件市场。
 3. 打开「插件 → 添加插件 → 安装第三方插件」，粘贴 `.tgz` 的绝对路径，点击「安装 → 立即启用」。也可以选择已解压或已安装依赖的 `ds-bot` 目录。若 DSH 提示同名插件已安装，请先保留 Bot 数据并移除旧插件，再安装新包。
-4. 在「插件 → @yangyuchen/ds-bot-native → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本，应显示 `0.5.6`。
+4. 在「插件 → @yangyuchen/ds-bot-native → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本，应显示 `0.5.7`。
 
 共享 DSH 环境中，DS Bot 不再枚举和扫描宿主插件，也不接管其安装、启停或更新。请在 DSH 中管理其他插件。DS Bot 仍检查主动接入 Bot 的扩展及自身 MCP 服务。独立应用在专用配置中保留原有管理功能。此定制版关闭内置自动更新，避免被上游版本覆盖。
 
-0.5.6 在 WSL Ubuntu x64 关闭 GPU 加速后，分别通过 Agents Anywhere DSH NEXT 2.0.29-next Linux 桌面端和官方 DSH Web 0.3.0-rc.3 的离线包安装、侧栏分组、工作区图片显示、切换会话回看和缺图重试测试。测试使用隔离配置和本地模拟模型。
+0.5.7 在 WSL Ubuntu x64 关闭 GPU 加速后，分别通过 Agents Anywhere DSH NEXT 2.0.29-next Linux 桌面端和官方 DSH Web 0.3.0-rc.3 的离线包安装、侧栏分组、工作区图片显示、切换会话回看和缺图重试测试。测试使用隔离配置和本地模拟模型。
 
 ### 旧版兼容性记录与启用排查
 
@@ -63,7 +65,7 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 | Agents Anywhere [2.0.25-beta.1](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.1/dsh-plugin-desktop-beta/package.json) | `0.2.3-alpha.4` | 可安装和启用，菜单与设置验证通过 |
 | Agents Anywhere [2.0.25-beta.2](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.2/dsh-plugin-desktop-beta/package.json) 和 [beta.3](https://github.com/anywhere-labs/dsh-desktop/blob/v2.0.25-beta.3/dsh-plugin-desktop-beta/package.json) | `0.3.0-alpha.1` | 可安装和启用，菜单与设置验证通过 |
 
-上表是 0.4.13 离线包在 Linux x64、Node.js 24.22.3 和隔离 DSH Web 环境中的历史测试结果。桌面端版本按各标签的依赖清单对应。0.5.6 尚未在表中旧内核上复测。
+上表是 0.4.13 离线包在 Linux x64、Node.js 24.22.3 和隔离 DSH Web 环境中的历史测试结果。桌面端版本按各标签的依赖清单对应。0.5.7 尚未在表中旧内核上复测。
 
 **已安装但显示「异常」** 时，打开「插件 → @yangyuchen/ds-bot-native → 包含的组件」查看第一条异常原因。安装成功后，启用时仍需要加载运行依赖。
 

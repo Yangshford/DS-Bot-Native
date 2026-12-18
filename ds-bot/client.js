@@ -83676,7 +83676,7 @@ function createSessionStatusSource(ctx) {
 }
 
 // package.json
-var version2 = "0.5.6";
+var version2 = "0.5.7";
 
 // src/client/native-sidebar.js
 var import_react69 = require("react");
