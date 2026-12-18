@@ -156,3 +156,16 @@ test('a running subagent step updates text live-note length in place without fla
   const afterUnmount = notes.filter(note => note.id.startsWith('text:'))
   assert.equal(afterUnmount.at(-1)?.entry, null)
 })
+
+test('an image-only assistant response retains the DSH gallery and its session loader', () => {
+  const blocks = ['a.png', 'b.jpg'].map(path => ({ kind: 'image', attachment: { path } }))
+  const calls = []
+  const props = { ...propsFor(thinkStep({ blocks })), loadImage: () => {}, renderSlot: (...args) => calls.push(args) }
+  AssistantCell({ ...props, groupPart: 'reasoning' })
+  assert.equal(calls.length, 0)
+  AssistantCell({ ...props, groupPart: 'response' })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'conversation.chat.message.images')
+  assert.equal(calls[0][1].loadImage, props.loadImage)
+  assert.deepEqual(Array.from(calls[0][1].images, image => image.attachment.path), ['a.png', 'b.jpg'])
+})

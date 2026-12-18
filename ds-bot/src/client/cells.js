@@ -1,6 +1,7 @@
 import { createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MarkdownText, writeClipboard } from './dsh-primitives.js'
+import { ReplyMarkdown } from './reply-markdown.js'
 import { linkReplyFiles } from './reply-files.js'
 import { inkText } from './inks.js'
 import { linkMentions, normalizeFileLinks, mentionTarget, dayLabel, contentText, stripHeader, stripToolCallTags, isHiddenTurn, isRelayContext, relaysBefore, relayPart, commRunOf, toolName, toolArgs, reminderPrompts, isScheduleChangeText, elapsedLabel, clockLabel, messageClock } from './text.js'
@@ -236,7 +237,8 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
     : undefined), [actions, sessionId])
   const mediaSessionId = imageSessionId ?? sessionId
   const body = useMemo(
-    () => (linked === '' ? null : h(MarkdownText, {
+    () => (linked === '' ? null : h(ReplyMarkdown, {
+      readImage: actions?.readReplyImage,
       text: live || openFile ? linked : linkReplyFiles(linked, mentions),
       streaming: live,
       labels,
@@ -248,7 +250,7 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
       ...(revealFolder ? { onRevealFolder: revealFolder } : {}),
       ...(openPreviewUrl ? { onOpenPreview: openPreviewUrl } : {}),
     })),
-    [linked, live, labels, mentions, mediaSessionId, selfId, openFile, revealFolder, openPreviewUrl],
+    [linked, live, labels, mentions, actions, mediaSessionId, selfId, openFile, revealFolder, openPreviewUrl],
   )
   const row = useRef(null)
   // Touch has no hover: a tap on the bubble opens its tools, a tap elsewhere
@@ -517,7 +519,7 @@ export function liveThinkingAt({ thinking, ms, turnAt }) {
   return typeof turnAt === 'number' && Number.isFinite(turnAt) && turnAt > 0 ? turnAt : undefined
 }
 
-export function AssistantCell({ node, groupPart, sessionId, openFile, fileMentions, useTurnData, useRoster, useUi, useWork, useTurnSteps, useTurnContext, actions }) {
+export function AssistantCell({ node, groupPart, renderSlot, renderMessageImages, loadImage, sessionId, openFile, fileMentions, useTurnData, useRoster, useUi, useWork, useTurnSteps, useTurnContext, actions }) {
   const roster = useRosterPick(useRoster, ASSISTANT_ROSTER_FIELDS)
   const data = node.data
   const steps = useTurnSteps(String(data.turn))
@@ -554,7 +556,11 @@ export function AssistantCell({ node, groupPart, sessionId, openFile, fileMentio
   // DSH 0.2; the step that answers it shows the event line where it was read,
   // once, in the step's first cell.
   const relays = relayPart(data, groupPart) ? relaysBefore(contexts, steps, data) : []
-  if (texts.length === 0 && !reasoning && relays.length === 0 && activity.length === 0) return h(CellEmpty)
+  const images = groupPart === 'reasoning' ? [] : data.blocks
+    .filter(block => block.kind === 'image' && block.attachment)
+    .map(({ attachment }) => ({ attachment }))
+  const gallery = images.length ? { images, loadImage, align: 'start' } : undefined
+  if (!gallery && texts.length === 0 && !reasoning && relays.length === 0 && activity.length === 0) return h(CellEmpty)
   const selfId = roster.byId[sessionId]?.id ?? sessionId
   // The flat layout heads a reply with who speaks, once per Turn: in the step that opens
   // it, in that step's reasoning part when the reasoning or collapsed actions show there.
@@ -587,6 +593,7 @@ export function AssistantCell({ node, groupPart, sessionId, openFile, fileMentio
       // time makes one Elapsed show settled + running.
       ...(thinking !== undefined ? { at: liveThinkingAt({ thinking, ms, turnAt: serverTurnAt }) } : { ms }),
     }) : null,
+    gallery ? (renderMessageImages?.(gallery) ?? renderSlot?.('conversation.chat.message.images', gallery)) : null,
     texts.length ? (() => {
       const eventSeq = data.finalNode?.seq ?? data.seq
       const reactionId = running

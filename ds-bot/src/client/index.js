@@ -114,7 +114,7 @@ import { installAgentForks } from './agent-fork.js'
 import { watchBotCompletions } from './bot-completions.js'
 import { callServiceMethod, createSessionStatusSource, hasContextProperty, readServiceMember } from './host-service.js'
 
-export const inject = ['sessions', 'uiWorkspace', 'uiConversation', 'uiSession', 'slots', 'theme', 'layout']
+export const inject = ['remote', 'remote.workspaceFiles', 'sessions', 'uiWorkspace', 'uiConversation', 'uiSession', 'slots', 'theme', 'layout']
 
 const WINDOWS = globalThis.navigator?.userAgentData?.platform === 'Windows' || String(globalThis.navigator?.platform ?? '').startsWith('Win')
 const SuppressTakeover = () => h('span', { 'data-bt-suppress-takeover': '', hidden: true })
@@ -787,7 +787,14 @@ export function apply(ctx) {
         accountT: () => ctx.get('locale')?.bind?.('settings.account') ?? (key => key),
       },
     },
-    extra: { nativeSidebar: true, lowPower },
+    extra: {
+      nativeSidebar: true, lowPower,
+      async readReplyImage(id, path, signal) {
+        const result = await ctx.get('remote').workspaceFiles.readBytes(id, path, {}, signal)
+        if (!result.ok) throw new Error('Cannot load reply image')
+        return result.value.data
+      },
+    },
   })
   bindNativeSettings(actions)
 

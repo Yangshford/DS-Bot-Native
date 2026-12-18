@@ -720,6 +720,7 @@ export function install(rt) {
               : 'The user just created you. Greet the user in one short message, then ask in one short question what you should focus on.'
       const opener = `${kickoff}\n${OWN_RULES}`
       const text = !main && language ? `${opener}\nWrite in ${language}.` : opener
+      if (dir) await registerChats([id])
       const bot = state.bots[id]
       const greeting = { text, from: createdBy ?? null, ...(main ? { main: true } : {}) }
       // The Bot is saved by now; a failure here must not archive it in the catch below.
@@ -2226,9 +2227,32 @@ export function install(rt) {
     }
   }
 
+  async function registerChats(ids) {
+    const registry = ctx.workspaceRegistry
+    if (!registry?.list || !rt.readSessionHeader || rt.readOnly() !== undefined) return
+    const known = new Set([...registry.list().flatMap(w => w.sessionIds), ...(registry.archivedSessionIds ?? [])])
+    for (const id of new Set(ids)) {
+      if (!id || known.has(id)) continue
+      try {
+        const header = await rt.readSessionHeader(id)
+        if (!header?.cwd || header.origin === 'side' || header.origin === 'subagent') continue
+        // A workspace may only own a session whose immutable cwd matches its path.
+        const folder = await registry.resolveByPath(header.cwd) ?? await registry.create(header.cwd,
+          header.cwd === rt.defaultTeamFolder() ? 'DS Bot' : undefined)
+        await folder.attachSession(id)
+      } catch (error) {
+        rt.warn('ds-bot: unable to register chat %s in its workspace: %s', id, error)
+      }
+    }
+  }
+
   async function bootstrap() {
     await rt.load()
     void rt.syncModels()
+    await registerChats([
+      ...Object.values(state.bots).map(bot => rt.chatOf(bot.id)),
+      ...Object.values(state.rooms).map(room => rt.sessionOfRoom(room)),
+    ])
     if (state.mainBotIds.some(id => rt.botOf(id))) return
     // Brand-new installs with no persisted team record the current version silently
     // so first-run onboarding is not interrupted by an upgrade release-notes dialog.

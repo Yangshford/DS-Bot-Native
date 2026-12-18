@@ -60,16 +60,6 @@ function protectNewSession(ctx, env) {
   }
 }
 
-// Hide only duplicate rows belonging to visible team entries, never a workspace,
-// a normal session, or a separate Agent. Other sidebar implementations may not
-// expose these row keys, in which case their original tree remains intact.
-function duplicates(roster) {
-  const entries = [...roster.bots, ...roster.rooms]
-  const selectors = entries.map(currentPart).filter(id => /^[a-zA-Z0-9_:-]+$/.test(id))
-    .map(id => '[data-slot="sidebar.workspaces"] [data-row-key="session:' + id + '"]')
-  return selectors.length ? h('style', null, selectors.join(',') + '{display:none}') : null
-}
-
 export function nativePreferences() {
   const defaults = { personal: true, bots: true, groups: true, previews: true, lowPower: true }
   const state = createSource(defaults)
@@ -144,7 +134,6 @@ function NativeTeam({ env }) {
       expanded ? entries.map(item => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null)
   }
   return h('div', { className: 'bt-native-team' },
-    duplicates(roster),
     h('div', { className: 'bt-native-head bt-tw-area' },
       h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': options.personal,
         onClick: () => prefs.change('personal', !options.personal) }, h(ChevronRightIcon), '私人空间')),
