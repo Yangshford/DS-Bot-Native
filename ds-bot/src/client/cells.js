@@ -1,6 +1,7 @@
 import { createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MarkdownText, writeClipboard } from './dsh-primitives.js'
+import { linkReplyFiles } from './reply-files.js'
 import { inkText } from './inks.js'
 import { linkMentions, normalizeFileLinks, mentionTarget, dayLabel, contentText, stripHeader, stripToolCallTags, isHiddenTurn, isRelayContext, relaysBefore, relayPart, commRunOf, toolName, toolArgs, reminderPrompts, isScheduleChangeText, elapsedLabel, clockLabel, messageClock } from './text.js'
 import { messageAnchor, sessionEventMessageId } from './message-jump.js'
@@ -236,7 +237,7 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
   const mediaSessionId = imageSessionId ?? sessionId
   const body = useMemo(
     () => (linked === '' ? null : h(MarkdownText, {
-      text: linked,
+      text: live || openFile ? linked : linkReplyFiles(linked, mentions),
       streaming: live,
       labels,
       variant: 'compact',

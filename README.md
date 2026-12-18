@@ -2,7 +2,9 @@
 
 这是供个人跨设备使用的 DSH 插件定制版，基于 [Fei-Craft/DS-Bot 835ccab](https://github.com/Fei-Craft/DS-Bot/tree/835ccabe83450d7b54b780d928442abbf46f1a7e)。沿用 Apache-2.0 许可，保留 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。仓库从上游源码快照开始，未启用上游的发布工作流。可查看 [原项目说明](README.upstream.md)。
 
-**[团队分身试用版 0.5.1 · Linux x64 离线安装包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.1/yangyuchen-ds-bot-native-0.5.1.tgz)** · [试用步骤与截图](docs/team-preview.zh.md) · [后端接口草案](docs/team-transport.zh.md)
+**[团队分身试用版 0.5.2 · Linux x64 离线安装包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.2/yangyuchen-ds-bot-native-0.5.2.tgz)** · [试用步骤与截图](docs/team-preview.zh.md) · [后端接口草案](docs/team-transport.zh.md)
+
+**从 Bot 回复打开文件**　定时任务、单聊和群聊回复里的文件路径会显示为带图标的链接。点击后由 DSH 在当前会话的右侧栏打开，鼠标悬停可查看路径。支持反引号内的路径和正文中的绝对路径。路径含空格时建议加反引号。代码块和普通目录保持原样。相对路径以当前会话工作区为准，跨工作区建议使用绝对路径。能否预览取决于 DSH 的文件权限与已安装的预览组件。
 
 安装后展开「同事聊天」，单聊和群聊均与「私人空间」分开。Chief 是唯一的模拟接待身份，没有设备操作权限。单聊、群聊、本人接管、私下问与分身档案均使用本机模拟数据，不能跨机器收发，不读取真实记录。
 
@@ -14,7 +16,7 @@
 
 **从未改名的版本升级** 先停用旧包 `ds-bot`，保留数据并完全重启 DSH。新包名是 `@yangyuchen/ds-bot-native`，仍使用原来的 `~/.dsh/bot` 数据目录。DSH 会将它们视为两个插件，不能同时启用。源码目录名仍为 `ds-bot`。
 
-在运行 DSH 的电脑上保存安装包，安装时填入本地绝对路径，例如 `/home/alice/Downloads/yangyuchen-ds-bot-native-0.5.1.tgz`。无需解压或执行 npm 命令。请保留本地文件，供 DSH 后续重装依赖。
+在运行 DSH 的电脑上保存安装包，安装时填入本地绝对路径，例如 `/home/alice/Downloads/yangyuchen-ds-bot-native-0.5.2.tgz`。无需解压或执行 npm 命令。请保留本地文件，供 DSH 后续重装依赖。
 
 「设置 → DS Bot → 性能」默认开启「在此设备上减少动画和背景模糊」。本版恢复 DSH 原生菜单的背景模糊，省电开关只调整 Bot 的视觉效果。已移除独立的「高级设置」入口，改从这里直接打开 Bot 默认配置与记忆、模型分配、定时任务和集成。服务商与模型密钥请在 DSH「设置 → 模型」管理。
 
@@ -42,7 +44,7 @@ npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 1. 在实际运行 DSH 的电脑上操作。若依赖 Agents Anywhere 远程连接，请先确保有本机操作途径，以免远程桥接中断。
 2. 在 DSH 的「插件」中停用旧版 ds-bot，保留原有 Bot 数据。完全退出并重启宿主，确保旧版进程已退出。用 DSH 重新启用之前被关闭的插件，包括远程桥接和插件市场。
 3. 打开「插件 → 添加插件 → 安装第三方插件」，粘贴 `.tgz` 的绝对路径，点击「安装 → 立即启用」。也可以选择已解压或已安装依赖的 `ds-bot` 目录。若 DSH 提示同名插件已安装，请先保留 Bot 数据并移除旧插件，再安装新包。
-4. 在「插件 → @yangyuchen/ds-bot-native → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本，试用版为 `0.5.1`，稳定版为 `0.4.13`。
+4. 在「插件 → @yangyuchen/ds-bot-native → 包含的组件」确认三个组件都在运行，再打开 Bot 会话。重启后到「设置 → DS Bot」核对版本，试用版为 `0.5.2`，稳定版为 `0.4.13`。
 
 共享 DSH 环境中，DS Bot 不再枚举和扫描宿主插件，也不接管其安装、启停或更新。请在 DSH 中管理其他插件。DS Bot 仍检查主动接入 Bot 的扩展及自身 MCP 服务。独立应用在专用配置中保留原有管理功能。此定制版关闭内置自动更新，避免被上游版本覆盖。
 
