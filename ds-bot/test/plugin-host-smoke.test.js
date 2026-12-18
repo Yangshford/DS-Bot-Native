@@ -722,6 +722,7 @@ async function createStrictClientHost(t, {
   await root.plugin({
     name: 'host:remote-subservices',
     apply(c) {
+      c.provide('remote.workspaceFiles', { readBytes: async () => ({ ok: false, error: 'No fixture file' }) })
       c.provide('remote.settings', { openSettingsDocument: async () => ({ ok: true }) })
       c.provide('remote.permissionPresets', { catalog: async () => ({ ok: true, value: { defaultPreset: 'workspace-write', defaultOptions: [] } }) })
     },
@@ -1340,6 +1341,9 @@ test('a native session, a Bot and a room share one stable sidebar without auto-n
       h('div', { id: 'workspace-column' }, h('div', { 'data-slot': 'sidebar.workspaces' }, 'Workspaces')))))
     const team = container.querySelector('#workspace-column > .bt-native-team')
     assert.ok(team, 'Bot and room rows share the column beneath the plugin menu')
+    assert.equal(team.querySelectorAll('.bt-native-fold').length, 2, 'Native only owns the Bot and group sections')
+    assert.doesNotMatch(team.textContent, /同事聊天|私人空间|团队分身/)
+    assert.ok(!host.slots.entries('main').some(e => e.options.key === 'ds-bot-native-colleagues'))
     assert.equal(domEnv.window.getComputedStyle(team).order, '-1', 'team rows precede the workspace browser')
     const originalButton = container.querySelector('#new-session')
     assert.ok(originalButton)
