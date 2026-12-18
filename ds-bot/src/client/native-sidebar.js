@@ -7,9 +7,6 @@ import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
 import { SwitchRow } from './ui/controls.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
-import { TeamLinks, TeamPanel } from './team-panel.js'
-import { createTeamPreview, PANEL } from './team-preview.js'
-import { TEAM_CSS } from './team-styles.js'
 import { nativePages } from './native-settings.js'
 import { version } from '../../package.json'
 import { t } from './i18n.js'
@@ -61,7 +58,7 @@ function protectNewSession(ctx, env) {
 }
 
 export function nativePreferences() {
-  const defaults = { personal: true, bots: true, groups: true, previews: true, lowPower: true }
+  const defaults = { bots: true, groups: true, previews: true, lowPower: true }
   const state = createSource(defaults)
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
@@ -114,8 +111,7 @@ function NativeTeam({ env }) {
   const { actions, prefs } = env
   const roster = useSource(env.roster)
   const list = useSource(env.sessions)
-  const surface = useSource(env.surface)
-  const inChat = useSource(env.panels).activePanelId == null && surface.mode === 'bot'
+  const inChat = useSource(env.surface).mode === 'bot'
   const status = useSource(env.status)
   const options = useSource(prefs)
   const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
@@ -134,14 +130,9 @@ function NativeTeam({ env }) {
       expanded ? entries.map(item => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null)
   }
   return h('div', { className: 'bt-native-team' },
-    h('div', { className: 'bt-native-head bt-tw-area' },
-      h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': options.personal,
-        onClick: () => prefs.change('personal', !options.personal) }, h(ChevronRightIcon), '私人空间')),
-    options.personal && h(Fragment, null,
-    section('bots', 'Bot 单聊', roster.bots, false),
+    section('bots', 'Bots', roster.bots, false),
     !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
-    section('groups', 'Bot 群聊', roster.rooms, true)),
-    h(TeamLinks, { env }))
+    section('groups', t('Group chats'), roster.rooms, true))
 }
 
 function NativeSettings({ env, close }) {
@@ -178,13 +169,7 @@ function NativeSettings({ env, close }) {
       page('general'), page('bot-models'), page('schedules')),
     h('h3', null, t('Bot integrations')),
     h('div', { className: 'bt-native-prefs' },
-      page('connectors'), page('im'), page('api'), page('secrets')),
-    h('h3', null, '团队分身 · 试用'),
-    h('div', { className: 'bt-native-prefs' },
-      h('button', { className: 'bt-native-link', type: 'button', onClick: () => {
-        close?.()
-        env.openTeam(env.preview.getSnapshot().current, 'config')
-      } }, 'Chief 接待与权限（本机模拟）', h(ChevronRightIcon))))
+      page('connectors'), page('im'), page('api'), page('secrets')))
 }
 
 // The workspace slot is single-owner. Put our section in the same column, ahead
@@ -214,18 +199,7 @@ function SidebarLayer({ env, protect, wide, children }) {
 }
 
 export function installNativeSidebar(ctx, sources) {
-  let storage
-  try { storage = window.localStorage } catch { /* Memory-only webview. */ }
-  const preview = createTeamPreview({ storage })
-  const pane = createSource('')
-  const panels = ctx.layout.panelInfo
-  const leave = () => ctx.layout.selectPanel(null)
-  const openTeam = (id, side) => {
-    preview.open(id)
-    pane.set(side)
-    ctx.layout.selectPanel(PANEL)
-  }
-  const env = { ...sources, preview, panels, pane, openTeam, leave, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() }
+  const env = { ...sources, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() }
   // The HOC keeps New session, Import and any other plugin's children intact.
   const protect = protectNewSession(ctx, env)
   const layer = ({ wide, children }) => h(SidebarLayer, { env, protect, wide }, children)
@@ -233,17 +207,10 @@ export function installNativeSidebar(ctx, sources) {
   const add = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({
     name, id: 'ds-bot', registrant: 'ds-bot', ...options,
   }, component))
-  const offStyle = installCompiledStyles(NATIVE_CSS + TEAM_CSS, 'native')
-  const offPanel = ctx.slots.inject('main', () => ctx.slots.register({
-    name: 'main', key: PANEL, priority: 0,
-  }, () => h(TeamPanel, { env })))
+  const offStyle = installCompiledStyles(NATIVE_CSS, 'native')
   const offSettings = add('settings.section', { label: 'DS Bot', order: 55 }, section)
   const offLayer = add('sidebar.session.action', {}, layer)
-  return () => {
-    if (panels.getSnapshot().activePanelId === PANEL) leave()
-    offLayer(); offSettings(); offPanel(); offStyle()
-    preview.dispose()
-  }
+  return () => { offLayer(); offSettings(); offStyle() }
 }
 
 const NATIVE_CSS = `
@@ -259,7 +226,7 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 
 :has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
 [data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
-.bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(42vh,420px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
+.bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
 .bt-native-team button,.bt-native-link{appearance:none;display:flex;align-items:center;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
 .bt-native-team button:disabled{opacity:.4;cursor:default}
 .bt-native-head,.bt-native-row{display:flex;align-items:center;gap:2px;border-radius:8px}
