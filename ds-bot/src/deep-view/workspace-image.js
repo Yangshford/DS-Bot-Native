@@ -81,7 +81,27 @@ function createWorkspaceImageResolver(getRead, sessionId) {
     urlsByPath.clear();
     live.delete(resolver);
   };
-  const resolver = Object.assign(resolve, { dispose });
+  // A browser can reject a blob: image even though the file read succeeded.
+  // Read once more on this exceptional path, without reusing a failed URL.
+  const inline = async (src) => {
+    if (disposed || !isWorkspaceImagePath(src) || typeof FileReader !== "function") return;
+    const read = getRead();
+    if (!read) return;
+    const result = await read(sessionId, src, {}, controller?.signal);
+    if (disposed || !result?.ok || result.value.data.byteLength > 12 * 1024 * 1024) return;
+    const type = IMAGE_TYPES[src.slice(src.lastIndexOf(".") + 1).toLowerCase()];
+    return new Promise((done) => {
+      const reader = new FileReader();
+      const abort = () => reader.abort();
+      controller?.signal.addEventListener("abort", abort, { once: true });
+      reader.onloadend = () => {
+        controller?.signal.removeEventListener("abort", abort);
+        done(disposed ? undefined : reader.result ?? undefined);
+      };
+      reader.readAsDataURL(new Blob([result.value.data], { type }));
+    });
+  };
+  const resolver = Object.assign(resolve, { dispose, inline });
   live.add(resolver);
   return resolver;
 }

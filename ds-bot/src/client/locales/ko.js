@@ -1,6 +1,10 @@
 // Korean (ko) localization for DS Bot client and DSH settings namespaces.
 
 export const KO = {
+  'Image file missing on the DSH host': 'DSH 호스트에서 이미지 파일을 찾을 수 없습니다',
+  'Image access denied': '이미지 접근이 거부되었습니다',
+  'Image could not be decoded or displayed': '이미지를 디코딩하거나 표시할 수 없습니다',
+  'Image read failed': '이미지를 읽을 수 없습니다',
   'Bot defaults and memory': '봇 기본 설정 및 메모리',
   'Bot model assignments': '봇 모델 할당',
   'Bot schedules': '봇 예약 작업',

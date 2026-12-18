@@ -1,6 +1,10 @@
 // French (fr) localization for DS Bot client and DSH settings namespaces.
 
 export const FR = {
+  'Image file missing on the DSH host': 'Image introuvable sur l’hôte DSH',
+  'Image access denied': 'Accès à l’image refusé',
+  'Image could not be decoded or displayed': 'Impossible de décoder ou d’afficher l’image',
+  'Image read failed': 'Échec de la lecture de l’image',
   'Bot defaults and memory': 'Réglages par défaut et mémoire des bots',
   'Bot model assignments': 'Attribution des modèles aux bots',
   'Bot schedules': 'Tâches planifiées des bots',

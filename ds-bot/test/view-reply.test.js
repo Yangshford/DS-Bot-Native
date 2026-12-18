@@ -367,6 +367,11 @@ test('show_view permits display, choice and typed views in IM-origin groups', as
   assert.equal(protoField.text, 'view.fields[0].id: "__proto__" cannot be an id')
   assert.equal((await team()).views['writer-now'], undefined)
 
+  const chart = { type: 'image', src: '20261214_preview.png', alt: 'Preview' }
+  const preview = await show('writer-now', { title: 'Report', view: { type: 'stack', children: [chart] } })
+  assert.match(preview.text, /^View submitted.*not been confirmed/)
+  const outside = await show('writer-now', { title: 'Report', view: { ...chart, src: '/tmp/preview.png' } })
+  assert.match(outside.text, /workspace-relative/)
   const shown = await show('writer-now', { title: 'Meter', view: METER })
   assert.equal(shown.text, 'The view is on screen.')
   assert.equal(shown.concluded, false)

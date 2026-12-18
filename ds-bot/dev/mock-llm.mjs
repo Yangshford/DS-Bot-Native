@@ -271,7 +271,7 @@ function decide(body) {
       // The user's answer can ride in the same message as the card's tool result.
       case 'ask_user': if (textOf(last.content).trim() === '') return [text('')]
         break
-      case 'show_view': return [text(resultText.startsWith('The view is on screen') ? '这些都是示例数据，换成你的数据我再画一次。' : `没画成：${resultText}`)]
+      case 'show_view': return [text((resultText.startsWith('The view is on screen') || resultText.startsWith('View submitted')) ? '这些都是示例数据，换成你的数据我再画一次。' : `没画成：${resultText}`)]
       case 'ask_user_question': {
         let picked = ''
         try { picked = JSON.parse(resultText).answers?.[0]?.selected?.[0] ?? '' } catch {}
@@ -590,6 +590,13 @@ function decide(body) {
   }
   // View cards: 视图选项 and 视图表单 wait for an answer; 视图展示 and 大视图 are
   // display-only — the latter sits just under the view byte limit.
+  if (/^\s*视图(图片|缺图)/.test(userText) && tools.has('show_view')) {
+    const missing = userText.includes('缺图')
+    return [tool('show_view', {
+      title: '周报预览', await_reply: false,
+      view: { type: 'image', src: missing ? 'missing.png' : '20261214_preview.png', alt: missing ? 'missing' : '20261214 周报预览', caption: '20261214 周报预览（12.14-12.20）' },
+    })]
+  }
   if (/^\s*视图选项/.test(userText) && tools.has('show_view')) {
     return [tool('show_view', { title: 'Pick a lane', view: { type: 'options', id: 'lane', options: [{ label: 'Ship now' }, { label: 'One more pass' }] } })]
   }

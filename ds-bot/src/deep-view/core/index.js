@@ -1,7 +1,7 @@
 export {
   CHART_KINDS, VIEW_BYTE_LIMIT, answersSummary, asText, checkShownView, choiceValue, hasInputs,
   inputDefault, inputsSummary, isFormula, mathDefaults, normalizeView, resolve, setDagre, validateView,
-  validateViewAnswer, viewBindings, viewBytes, viewInputs, viewScope, viewSummary,
+  validateViewAnswer, viewBindings, viewBytes, viewHasImages, viewInputs, viewScope, viewSummary,
 } from './views.js'
 export {
   ANSWER_TYPES, CANONICAL_TYPE, COMPONENT_REGISTRY, COMPONENTS, CONTAINER_TYPES, DSL_COMPONENTS,

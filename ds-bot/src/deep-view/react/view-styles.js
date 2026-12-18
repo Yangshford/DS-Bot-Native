@@ -347,8 +347,9 @@ const viewStyles = `
 .dvui-root .dvui-badge[data-tone=bad] { border-color: var(--dvui-bad-border); background: color-mix(in srgb, var(--dvui-bad-bg) 72%, transparent); color: var(--dvui-bad-fg); }
 .dvui-root .dvui-badge[data-tone=accent] { border-color: var(--dvui-accent-border); background: color-mix(in srgb, var(--dvui-accent-bg) 72%, transparent); color: var(--dvui-accent-fg); }
 .dvui-root .dvui-image { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
-.dvui-root .dvui-image-img { display: block; max-width: 100%; height: auto; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
-.dvui-root .dvui-image-fallback { display: flex; align-items: center; justify-content: center; min-height: 96px; padding: 12px; border: .5px dashed var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.dvui-root .dvui-image-img { display: block; align-self: flex-start; min-width: 0; max-width: 100%; height: auto; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
+.dvui-root .dvui-image-fallback button { color: var(--dvui-accent-fg); background: transparent; border: 0; cursor: pointer; font: inherit; }
+.dvui-root .dvui-image-fallback { display: flex; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; align-items: center; justify-content: center; min-height: 96px; padding: 12px; border: .5px dashed var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px; text-align: center; overflow-wrap: anywhere; }
 .dvui-root .dvui-tabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .dvui-root .dvui-tablist { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
 .dvui-root .dvui-tab { flex: 0 1 auto; min-height: 28px; padding: 4px 12px; border: 0; border-radius: var(--dsw-radius-sm); background: none; font: inherit; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); cursor: pointer; overflow-wrap: anywhere; }

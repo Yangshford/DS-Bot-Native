@@ -339,7 +339,9 @@ export function AnsweredReply({ node }) {
 
 // The core styles, with the --dv-* tokens rebound to ds-bot's --bt-* palette so
 // a view card keeps the Bot theme.
-export const WIDGET_CSS = `${DEEP_VIEW_CSS}
+// Keep Deep View layout inside DS Bot's own roots. The DSH plugin's CSS
+// filter strips unowned selectors, including otherwise valid image sizing.
+export const WIDGET_CSS = `${DEEP_VIEW_CSS.replaceAll('.dvui-root', '.bt-dvui.dvui-root')}
 body{
 --dv-ink:var(--bt-ink);--dv-ink-2:var(--bt-ink-2);--dv-ink-3:var(--bt-ink-3);
 --dv-line:var(--bt-line);--dv-line-2:var(--bt-line-2);

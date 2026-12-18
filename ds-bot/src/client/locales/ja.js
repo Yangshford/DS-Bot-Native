@@ -1,6 +1,10 @@
 // Japanese (ja) localization for DS Bot client and DSH settings namespaces.
 
 export const JA = {
+  'Image file missing on the DSH host': 'DSH ホストに画像ファイルがありません',
+  'Image access denied': '画像へのアクセスが拒否されました',
+  'Image could not be decoded or displayed': '画像をデコードまたは表示できませんでした',
+  'Image read failed': '画像を読み込めませんでした',
   'Bot defaults and memory': 'Bot の初期設定とメモリ',
   'Bot model assignments': 'Bot のモデル割り当て',
   'Bot schedules': 'Bot のスケジュール',

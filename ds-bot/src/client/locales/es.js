@@ -1,6 +1,10 @@
 // Spanish (es) localization for DS Bot client and DSH settings namespaces.
 
 export const ES = {
+  'Image file missing on the DSH host': 'No se encontró la imagen en el equipo de DSH',
+  'Image access denied': 'Acceso a la imagen denegado',
+  'Image could not be decoded or displayed': 'No se pudo decodificar o mostrar la imagen',
+  'Image read failed': 'No se pudo leer la imagen',
   'Bot defaults and memory': 'Valores predeterminados y memoria de los bots',
   'Bot model assignments': 'Asignación de modelos a bots',
   'Bot schedules': 'Tareas programadas de bots',

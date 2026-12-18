@@ -4211,6 +4211,10 @@ var JA, HOST_ERRORS_JA, DSH_JA;
 var init_ja = __esm({
   "src/client/locales/ja.js"() {
     JA = {
+      "Image file missing on the DSH host": "DSH ホストに画像ファイルがありません",
+      "Image access denied": "画像へのアクセスが拒否されました",
+      "Image could not be decoded or displayed": "画像をデコードまたは表示できませんでした",
+      "Image read failed": "画像を読み込めませんでした",
       "Bot defaults and memory": "Bot の初期設定とメモリ",
       "Bot model assignments": "Bot のモデル割り当て",
       "Bot schedules": "Bot のスケジュール",
@@ -8806,6 +8810,10 @@ var KO, HOST_ERRORS_KO, DSH_KO;
 var init_ko = __esm({
   "src/client/locales/ko.js"() {
     KO = {
+      "Image file missing on the DSH host": "DSH 호스트에서 이미지 파일을 찾을 수 없습니다",
+      "Image access denied": "이미지 접근이 거부되었습니다",
+      "Image could not be decoded or displayed": "이미지를 디코딩하거나 표시할 수 없습니다",
+      "Image read failed": "이미지를 읽을 수 없습니다",
       "Bot defaults and memory": "봇 기본 설정 및 메모리",
       "Bot model assignments": "봇 모델 할당",
       "Bot schedules": "봇 예약 작업",
@@ -13446,6 +13454,10 @@ var ES, HOST_ERRORS_ES, DSH_ES;
 var init_es = __esm({
   "src/client/locales/es.js"() {
     ES = {
+      "Image file missing on the DSH host": "No se encontró la imagen en el equipo de DSH",
+      "Image access denied": "Acceso a la imagen denegado",
+      "Image could not be decoded or displayed": "No se pudo decodificar o mostrar la imagen",
+      "Image read failed": "No se pudo leer la imagen",
       "Bot defaults and memory": "Valores predeterminados y memoria de los bots",
       "Bot model assignments": "Asignación de modelos a bots",
       "Bot schedules": "Tareas programadas de bots",
@@ -18086,6 +18098,10 @@ var FR, HOST_ERRORS_FR, DSH_FR;
 var init_fr = __esm({
   "src/client/locales/fr.js"() {
     FR = {
+      "Image file missing on the DSH host": "Image introuvable sur l’hôte DSH",
+      "Image access denied": "Accès à l’image refusé",
+      "Image could not be decoded or displayed": "Impossible de décoder ou d’afficher l’image",
+      "Image read failed": "Échec de la lecture de l’image",
       "Bot defaults and memory": "Réglages par défaut et mémoire des bots",
       "Bot model assignments": "Attribution des modèles aux bots",
       "Bot schedules": "Tâches planifiées des bots",
@@ -22681,6 +22697,10 @@ var DE, HOST_ERRORS_DE, DSH_DE;
 var init_de = __esm({
   "src/client/locales/de.js"() {
     DE = {
+      "Image file missing on the DSH host": "Bilddatei auf dem DSH-Host nicht gefunden",
+      "Image access denied": "Zugriff auf das Bild verweigert",
+      "Image could not be decoded or displayed": "Das Bild konnte nicht dekodiert oder angezeigt werden",
+      "Image read failed": "Das Bild konnte nicht gelesen werden",
       "Bot defaults and memory": "Bot-Standardwerte und Gedächtnis",
       "Bot model assignments": "Modellzuweisung für Bots",
       "Bot schedules": "Geplante Bot-Aufgaben",
@@ -52145,8 +52165,9 @@ var viewStyles = `
 .dvui-root .dvui-badge[data-tone=bad] { border-color: var(--dvui-bad-border); background: color-mix(in srgb, var(--dvui-bad-bg) 72%, transparent); color: var(--dvui-bad-fg); }
 .dvui-root .dvui-badge[data-tone=accent] { border-color: var(--dvui-accent-border); background: color-mix(in srgb, var(--dvui-accent-bg) 72%, transparent); color: var(--dvui-accent-fg); }
 .dvui-root .dvui-image { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
-.dvui-root .dvui-image-img { display: block; max-width: 100%; height: auto; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
-.dvui-root .dvui-image-fallback { display: flex; align-items: center; justify-content: center; min-height: 96px; padding: 12px; border: .5px dashed var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.dvui-root .dvui-image-img { display: block; align-self: flex-start; min-width: 0; max-width: 100%; height: auto; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
+.dvui-root .dvui-image-fallback button { color: var(--dvui-accent-fg); background: transparent; border: 0; cursor: pointer; font: inherit; }
+.dvui-root .dvui-image-fallback { display: flex; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; align-items: center; justify-content: center; min-height: 96px; padding: 12px; border: .5px dashed var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px; text-align: center; overflow-wrap: anywhere; }
 .dvui-root .dvui-tabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .dvui-root .dvui-tablist { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2); }
 .dvui-root .dvui-tab { flex: 0 1 auto; min-height: 28px; padding: 4px 12px; border: 0; border-radius: var(--dsw-radius-sm); background: none; font: inherit; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-secondary); cursor: pointer; overflow-wrap: anywhere; }
@@ -56539,7 +56560,7 @@ function checkSteps(node, path2, ctx) {
   return void 0;
 }
 function checkImage(node, path2, ctx) {
-  if (!isImageSource(node.src)) return `${path2}.src: expected an https address or a workspace image path`;
+  if (!isImageSource(node.src)) return `${path2}.src: expected an https address or a workspace-relative image path (e.g. reports/preview.png). Do not use absolute paths or ../`;
   if (typeof node.alt !== "string" || node.alt.trim() === "") return `${path2}.alt: expected a non-empty string`;
   return checkValue(node, "caption", path2, ctx, "string");
 }
@@ -56938,6 +56959,13 @@ function walk(node, visit) {
   if (!isRecord(node)) return;
   visit(node);
   if (isContainerNode(node) && Array.isArray(node.children)) for (const child of node.children) walk(child, visit);
+}
+function viewHasImages(view) {
+  let found = false;
+  walk(view, (node) => {
+    if (node.type === "image") found = true;
+  });
+  return found;
 }
 function viewInputs(view) {
   const found = [];
@@ -59799,7 +59827,25 @@ function createWorkspaceImageResolver(getRead, sessionId) {
     urlsByPath.clear();
     live.delete(resolver);
   };
-  const resolver = Object.assign(resolve2, { dispose });
+  const inline = async (src) => {
+    if (disposed || !isWorkspaceImagePath(src) || typeof FileReader !== "function") return;
+    const read = getRead();
+    if (!read) return;
+    const result = await read(sessionId, src, {}, controller?.signal);
+    if (disposed || !result?.ok || result.value.data.byteLength > 12 * 1024 * 1024) return;
+    const type = IMAGE_TYPES2[src.slice(src.lastIndexOf(".") + 1).toLowerCase()];
+    return new Promise((done) => {
+      const reader = new FileReader();
+      const abort = () => reader.abort();
+      controller?.signal.addEventListener("abort", abort, { once: true });
+      reader.onloadend = () => {
+        controller?.signal.removeEventListener("abort", abort);
+        done(disposed ? void 0 : reader.result ?? void 0);
+      };
+      reader.readAsDataURL(new Blob([result.value.data], { type }));
+    });
+  };
+  const resolver = Object.assign(resolve2, { dispose, inline });
   live.add(resolver);
   return resolver;
 }
@@ -60173,7 +60219,7 @@ var safeForwardRef = import_react28.default?.forwardRef ?? ((render) => (props) 
 var DvuiRoot = safeForwardRef(function DvuiRoot2({ className, style, children, ...rest }, ref) {
   const scheme = useDvuiColorScheme();
   const classes = className ? `dvui-root ${className}` : "dvui-root";
-  return /* @__PURE__ */ import_react28.default.createElement("div", { ref, ...rest, className: classes, "data-dvui-scheme": scheme, style: { colorScheme: scheme, ...style } }, children);
+  return /* @__PURE__ */ import_react28.default.createElement("div", { ref, ...rest, className: "bt-dvui " + classes, "data-dvui-scheme": scheme, style: { colorScheme: scheme, ...style } }, children);
 });
 function LineIcon({ paths }) {
   return /* @__PURE__ */ import_react28.default.createElement("svg", { width: "15", height: "15", viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, paths.map((d, index) => /* @__PURE__ */ import_react28.default.createElement("path", { key: index, d })));
@@ -63887,6 +63933,10 @@ function CardImage({ src, alt, caption, t: t2, resolveImage }) {
   const [url, setUrl] = (0, import_react35.useState)(remote ? src : void 0);
   const [failed, setFailed] = (0, import_react35.useState)(false);
   const [readerTick, setReaderTick] = (0, import_react35.useState)(0);
+  const [inline, setInline] = (0, import_react35.useState)(false);
+  (0, import_react35.useEffect)(() => {
+    setInline(false);
+  }, [src, resolveImage]);
   (0, import_react35.useEffect)(() => subscribeWorkspaceImageReader(() => setReaderTick((tick) => tick + 1)), []);
   (0, import_react35.useEffect)(() => {
     setFailed(false);
@@ -63900,7 +63950,8 @@ function CardImage({ src, alt, caption, t: t2, resolveImage }) {
       return void 0;
     }
     let live2 = true;
-    void Promise.resolve(resolveImage(src)).then(
+    const read = inline && resolveImage.inline ? resolveImage.inline : resolveImage;
+    void Promise.resolve(read(src)).then(
       (next) => {
         if (live2) {
           setUrl(next);
@@ -63914,8 +63965,11 @@ function CardImage({ src, alt, caption, t: t2, resolveImage }) {
     return () => {
       live2 = false;
     };
-  }, [src, remote, resolveImage, readerTick]);
-  return /* @__PURE__ */ import_react35.default.createElement("figure", { className: "dvui-image" }, failed ? /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-image-fallback", role: "img", "aria-label": alt }, alt || t2("Image unavailable")) : url === void 0 ? null : /* @__PURE__ */ import_react35.default.createElement("img", { className: "dvui-image-img", src: url, alt, loading: "lazy", onError: () => setFailed(true) }), caption ? /* @__PURE__ */ import_react35.default.createElement("figcaption", { className: "dvui-caption" }, caption) : null);
+  }, [src, remote, resolveImage, readerTick, inline]);
+  return /* @__PURE__ */ import_react35.default.createElement("figure", { className: "dvui-image" }, failed ? /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-image-fallback" }, /* @__PURE__ */ import_react35.default.createElement("span", { role: "img", "aria-label": alt }, t2("Image unavailable"), " · ", remote ? alt : src), !remote && /* @__PURE__ */ import_react35.default.createElement("button", { type: "button", onClick: () => setReaderTick((tick) => tick + 1) }, t2("Retry"))) : url === void 0 ? null : /* @__PURE__ */ import_react35.default.createElement("img", { className: "dvui-image-img", src: url, alt, loading: "lazy", onError: () => {
+    if (!remote && !inline && resolveImage?.inline) setInline(true);
+    else setFailed(true);
+  } }), caption ? /* @__PURE__ */ import_react35.default.createElement("figcaption", { className: "dvui-caption" }, caption) : null);
 }
 function ImageNode({ node, lookup, t: t2, resolveImage }) {
   const caption = node.caption === void 0 ? "" : asText(resolve(node.caption, lookup, ""));
@@ -65326,6 +65380,7 @@ var uiZh = {
   canvasReload: "重新加载",
   dvRefused: "这次操作被宿主拒绝。",
   dvSidebarUnavailable: "这张卡片不能在右侧栏展开。",
+  retryImage: "重试",
   imageUnavailable: "图片无法显示",
   tabs: "标签页",
   details: "详情",
@@ -65446,6 +65501,7 @@ var uiEn = {
   canvasReload: "Reload",
   dvRefused: "The host refused this action.",
   dvSidebarUnavailable: "This card cannot open in the sidebar.",
+  retryImage: "Retry",
   imageUnavailable: "Image unavailable",
   tabs: "Tabs",
   details: "Details",
@@ -65664,6 +65720,7 @@ var VIEW_KEYS = {
   "Map failed to load.": "mapFailed",
   "You can still pick a location below.": "mapFallback",
   Locations: "locations",
+  Retry: "retryImage",
   "Image unavailable": "imageUnavailable",
   Tabs: "tabs",
   Details: "details",
@@ -66462,7 +66519,7 @@ function AnsweredReply({ node }) {
   }
   return (0, import_react41.createElement)(AnsweredCell, { node });
 }
-var WIDGET_CSS = `${DEEP_VIEW_CSS2}
+var WIDGET_CSS = `${DEEP_VIEW_CSS2.replaceAll(".dvui-root", ".bt-dvui.dvui-root")}
 body{
 --dv-ink:var(--bt-ink);--dv-ink-2:var(--bt-ink-2);--dv-ink-3:var(--bt-ink-3);
 --dv-line:var(--bt-line);--dv-line-2:var(--bt-line-2);
@@ -84410,7 +84467,7 @@ var TEAM_CSS = `
 `;
 
 // package.json
-var version2 = "0.5.4";
+var version2 = "0.5.5";
 
 // src/client/native-sidebar.js
 var import_react70 = require("react");
@@ -124148,18 +124205,7 @@ ${rules.join("\n")}` : rules.join("\n");
   });
   bindNativeSettings(actions);
   ctx.effect(() => {
-    const reader = async (sessionId, src, _opts, signal) => {
-      try {
-        const url = await ctx.uiConversation.imageUrl(sessionId, { path: src });
-        if (!url) return { ok: false };
-        const res = await fetch(url, signal ? { signal } : void 0);
-        if (!res.ok) return { ok: false };
-        const buf = await res.arrayBuffer();
-        return { ok: true, value: { data: new Uint8Array(buf) } };
-      } catch {
-        return { ok: false };
-      }
-    };
+    const reader = (sessionId, src, opts, signal) => ctx.get("remote").workspaceFiles.readBytes(sessionId, src, opts, signal);
     setWorkspaceImageReader(reader);
     return () => {
       if (getWorkspaceImageReader() === reader) setWorkspaceImageReader(void 0);

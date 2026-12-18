@@ -29,7 +29,7 @@ const safeForwardRef = React?.forwardRef ?? (render => props => render(props, pr
 export const DvuiRoot = safeForwardRef(function DvuiRoot({ className, style, children, ...rest }, ref) {
   const scheme = useDvuiColorScheme()
   const classes = className ? `dvui-root ${className}` : 'dvui-root'
-  return <div ref={ref} {...rest} className={classes} data-dvui-scheme={scheme} style={{ colorScheme: scheme, ...style }}>{children}</div>
+  return <div ref={ref} {...rest} className={"bt-dvui " + classes} data-dvui-scheme={scheme} style={{ colorScheme: scheme, ...style }}>{children}</div>
 })
 
 export function LineIcon({ paths }) {

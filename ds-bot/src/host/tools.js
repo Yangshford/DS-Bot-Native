@@ -29,7 +29,7 @@ import { foregroundAddress, ownChatSessions } from './threads.js'
 import { captureMentionRefs, mentionSpans } from '../shared/mentions.js'
 import { stripToolCallTags } from '../shared/assistant-text.js'
 import { inlineToolSchemaRefs, plainToolSchema } from './tool-schema.js'
-import { resolveViewInput, showViewDescription, showViewParameters, viewCardText } from '../deep-view/core.js'
+import { resolveViewInput, showViewDescription, showViewParameters, viewHasImages, viewCardText } from '../deep-view/core.js'
 import { viewCardImText } from '../deep-view/im-format.js'
 import { BUILTIN_PACKS, install as installBuiltinPacks } from './builtin-packs.js'
 
@@ -2139,6 +2139,9 @@ export function install(rt) {
         recordedPatch = true
       }
       const revisionNote = viewId !== undefined ? ` (view_id: ${viewId}, revision: ${revision})` : ''
+      const imageStatus = viewHasImages(view)
+        ? 'View submitted. Image loading is asynchronous and has not been confirmed by the client.'
+        : undefined
       const awaitReply = args.await_reply ?? checked.interactive
       if (!awaitReply) {
         if (owner !== undefined) {
@@ -2150,7 +2153,7 @@ export function install(rt) {
         } else if (recordedPatch) {
           await rt.save()
         }
-        return `The view is on screen.${revisionNote}`
+        return (imageStatus ?? 'The view is on screen.') + revisionNote
       }
       const imOrigin = rt.captureImOrigin?.(owner === undefined ? id : rt.roomOf(owner.roomId)?.sessionId ?? owner.roomId)
       const prevView = rt.own(state.views, id)
@@ -2197,6 +2200,7 @@ export function install(rt) {
       }
       await rt.save()
       yieldTurn(exec, 'waiting_user_view')
+      if (imageStatus) return imageStatus + ' Wait for the user to submit their answer.'
       return 'The view is on screen; the user\'s answer arrives as their next message.'
     },
   }))

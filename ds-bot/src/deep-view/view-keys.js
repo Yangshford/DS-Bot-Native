@@ -61,6 +61,7 @@ const VIEW_KEYS = {
   "Map failed to load.": "mapFailed",
   "You can still pick a location below.": "mapFallback",
   Locations: "locations",
+  Retry: "retryImage",
   "Image unavailable": "imageUnavailable",
   Tabs: "tabs",
   Details: "details",

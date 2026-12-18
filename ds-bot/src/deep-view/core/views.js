@@ -1018,7 +1018,7 @@ function checkSteps(node, path, ctx) {
 }
 
 function checkImage(node, path, ctx) {
-  if (!isImageSource(node.src)) return `${path}.src: expected an https address or a workspace image path`
+  if (!isImageSource(node.src)) return `${path}.src: expected an https address or a workspace-relative image path (e.g. reports/preview.png). Do not use absolute paths or ../`
   if (typeof node.alt !== 'string' || node.alt.trim() === '') return `${path}.alt: expected a non-empty string`
   return checkValue(node, 'caption', path, ctx, 'string')
 }
@@ -1440,6 +1440,12 @@ function walk(node, visit) {
   if (!isRecord(node)) return
   visit(node)
   if (isContainerNode(node) && Array.isArray(node.children)) for (const child of node.children) walk(child, visit)
+}
+
+export function viewHasImages(view) {
+  let found = false
+  walk(view, node => { if (node.type === 'image') found = true })
+  return found
 }
 
 export function viewInputs(view) {

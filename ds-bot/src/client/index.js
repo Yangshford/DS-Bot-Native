@@ -796,20 +796,11 @@ export function apply(ctx) {
   })
   bindNativeSettings(actions)
 
-  // Workspace-relative Image() nodes in Deep View read session files through DSH's image URL.
+  // Deep View passes a workspace path, not an ImageAttachmentRef. Keep the
+  // session and abort signal intact so switching chats cancels old reads.
   ctx.effect(() => {
-    const reader = async (sessionId, src, _opts, signal) => {
-      try {
-        const url = await ctx.uiConversation.imageUrl(sessionId, { path: src })
-        if (!url) return { ok: false }
-        const res = await fetch(url, signal ? { signal } : undefined)
-        if (!res.ok) return { ok: false }
-        const buf = await res.arrayBuffer()
-        return { ok: true, value: { data: new Uint8Array(buf) } }
-      } catch {
-        return { ok: false }
-      }
-    }
+    const reader = (sessionId, src, opts, signal) =>
+      ctx.get('remote').workspaceFiles.readBytes(sessionId, src, opts, signal)
     setWorkspaceImageReader(reader)
     return () => {
       if (getWorkspaceImageReader() === reader) setWorkspaceImageReader(undefined)

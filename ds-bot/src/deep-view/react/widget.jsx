@@ -1032,6 +1032,8 @@ function CardImage({ src, alt, caption, t, resolveImage }) {
   const [url, setUrl] = useState(remote ? src : undefined)
   const [failed, setFailed] = useState(false)
   const [readerTick, setReaderTick] = useState(0)
+  const [inline, setInline] = useState(false)
+  useEffect(() => { setInline(false) }, [src, resolveImage])
   useEffect(() => subscribeWorkspaceImageReader(() => setReaderTick(tick => tick + 1)), [])
   useEffect(() => {
     setFailed(false)
@@ -1039,18 +1041,25 @@ function CardImage({ src, alt, caption, t, resolveImage }) {
     setUrl(undefined)
     if (resolveImage === undefined) { setFailed(true); return undefined }
     let live = true
-    void Promise.resolve(resolveImage(src)).then(
+    const read = inline && resolveImage.inline ? resolveImage.inline : resolveImage
+    void Promise.resolve(read(src)).then(
       (next) => { if (live) { setUrl(next); setFailed(next === undefined) } },
       () => { if (live) setFailed(true) },
     )
     return () => { live = false }
-  }, [src, remote, resolveImage, readerTick])
+  }, [src, remote, resolveImage, readerTick, inline])
   return (
     <figure className="dvui-image">
       {failed
-        ? <div className="dvui-image-fallback" role="img" aria-label={alt}>{alt || t('Image unavailable')}</div>
+        ? <div className="dvui-image-fallback">
+            <span role="img" aria-label={alt}>{t('Image unavailable')} · {remote ? alt : src}</span>
+            {!remote && <button type="button" onClick={() => setReaderTick(tick => tick + 1)}>{t('Retry')}</button>}
+          </div>
         : url === undefined ? null
-          : <img className="dvui-image-img" src={url} alt={alt} loading="lazy" onError={() => setFailed(true)} />}
+          : <img className="dvui-image-img" src={url} alt={alt} loading="lazy" onError={() => {
+            if (!remote && !inline && resolveImage?.inline) setInline(true)
+            else setFailed(true)
+          }} />}
       {caption ? <figcaption className="dvui-caption">{caption}</figcaption> : null}
     </figure>
   )
