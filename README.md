@@ -1,5 +1,19 @@
 # DS Bot 原生侧栏版
 
+## 0.5.8 团队看板试用分支
+
+在 Bots 上方点「DS Bot 看板」，或从 DSH 设置的 DS Bot 分区进入。点右上角关闭按钮返回原会话，也可以直接选左侧的其他会话。看板和会话共用配置，保留原有右侧详情栏。
+
+- 仪表盘展示 Bot 状态分布、近 7 天用量和即将执行的任务。选择 Bots 或群聊，按名称搜索。点成员卡的配置行打开详情，或直接编辑、进入会话。
+- 定时任务页可查看任务和下次执行时间，通过「管理日程」进入原有任务编辑器。用量只汇总本地 Bot 和群聊，不含普通 DSH 会话。
+- 设置收录 Bot 默认配置与记忆、模型分配、定时任务、连接器、消息渠道、本地 Agent、Bot API 和专用密钥。账号、主题、模型供应商与插件管理仍在 DSH。
+
+![Linux 桌面端看板，隔离环境和模拟模型](docs/native-board.png)
+
+从本分支根目录使用 Linux x64、Node 24.22.3、npm 11.9.0 和 pnpm 11.29.1 执行 `node scripts/pack-dsh-offline.mjs dist`，安装 `dist/yangyuchen-ds-bot-native-0.5.8.tgz`。与包含本地 Bot 的 ChiefChat 开发包二选一。
+
+## 已发布的稳定版
+
 这是供个人跨设备使用的 DSH 插件定制版，基于 [Fei-Craft/DS-Bot 835ccab](https://github.com/Fei-Craft/DS-Bot/tree/835ccabe83450d7b54b780d928442abbf46f1a7e)。沿用 Apache-2.0 许可，保留 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。仓库从上游源码快照开始，未启用上游的发布工作流。可查看 [原项目说明](README.upstream.md)。
 
 **[下载 DS Bot Native 0.5.7 · Linux x64 离线安装包](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.7/yangyuchen-ds-bot-native-0.5.7.tgz)** · [发布说明](https://github.com/Yangshford/DS-Bot-Native/releases/tag/v0.5.7) · [设置对照和 CPU 测试](docs/native-settings.zh.md)

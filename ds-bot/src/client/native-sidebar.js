@@ -1,3 +1,5 @@
+import { BoardLink, Dashboard } from './native-board.js'
+import { BOARD_CSS } from './native-board-css.js'
 import { createElement as h, Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { createSource, isMainOf } from './sources.js'
@@ -130,16 +132,27 @@ function NativeTeam({ env }) {
       expanded ? entries.map(item => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null)
   }
   return h('div', { className: 'bt-native-team' },
+    env.openBoard && h(BoardLink, { env }),
     section('bots', 'Bots', roster.bots, false),
     !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
     section('groups', t('Group chats'), roster.rooms, true))
 }
 
-function NativeSettings({ env, close }) {
-  const { prefs, actions } = env
+function Preferences({ env }) {
+  const { prefs } = env
   const options = useSource(prefs)
-  const roster = useSource(env.roster)
   const setting = (key, label) => h(SwitchRow, { label, on: options[key], onChange: value => prefs.change(key, value) })
+  return h(Fragment, null,
+    h('h3', null, t('Sidebar')),
+    h('div', { className: 'bt-native-prefs' },
+      setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews'))),
+    h('h3', null, t('Performance')),
+    h('div', { className: 'bt-native-prefs' }, setting('lowPower', t('Reduce animations and blur on this device'))))
+}
+
+function NativeSettings({ env, close }) {
+  const { actions } = env
+  const roster = useSource(env.roster)
   const team = (label, entries, group) => h('details', null,
     h('summary', { className: 'bt-native-link' }, label + ' · ' + entries.length, h(ChevronRightIcon)),
     entries.map(item => h('button', {
@@ -157,11 +170,8 @@ function NativeSettings({ env, close }) {
   }, t(nativePages.get(key)), h(ChevronRightIcon))
   return h('div', { className: 'bt-native-settings' },
     h('h2', null, 'DS Bot', h('small', { className: 'bt-native-build' }, version)),
-    h('h3', null, t('Sidebar')),
-    h('div', { className: 'bt-native-prefs' },
-      setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews'))),
-    h('h3', null, t('Performance')),
-    h('div', { className: 'bt-native-prefs' }, setting('lowPower', t('Reduce animations and blur on this device'))),
+    env.openBoard && h(BoardLink, { env, close }),
+    h(Preferences, { env }),
     h('h3', null, t('DS Bot settings')),
     h('div', { className: 'bt-native-prefs' },
       team(t('Bots'), roster.bots, false),
@@ -207,10 +217,21 @@ export function installNativeSidebar(ctx, sources) {
   const add = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({
     name, id: 'ds-bot', registrant: 'ds-bot', ...options,
   }, component))
-  const offStyle = installCompiledStyles(NATIVE_CSS, 'native')
+  const key = 'ds-bot-native-dashboard'
+  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS, 'native')
+  let offBoard
+  if (ctx.layout.selectPanel && ctx.layout.panelInfo) {
+    env.Preferences = Preferences
+    env.editChat = editChat
+    env.openBoard = () => ctx.layout.selectPanel(key)
+    env.closeBoard = () => {
+      if (ctx.layout.panelInfo.getSnapshot().activePanelId === key) ctx.layout.selectPanel(null)
+    }
+    offBoard = add('main', { key, priority: 0 }, () => h(Dashboard, { env }))
+  }
   const offSettings = add('settings.section', { label: 'DS Bot', order: 55 }, section)
   const offLayer = add('sidebar.session.action', {}, layer)
-  return () => { offLayer(); offSettings(); offStyle() }
+  return () => { env.closeBoard?.(); offBoard?.(); offLayer(); offSettings(); offStyle() }
 }
 
 const NATIVE_CSS = `

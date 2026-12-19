@@ -120,7 +120,7 @@ export const inject = ['remote', 'remote.workspaceFiles', 'sessions', 'uiWorkspa
 const WINDOWS = globalThis.navigator?.userAgentData?.platform === 'Windows' || String(globalThis.navigator?.platform ?? '').startsWith('Win')
 const SuppressTakeover = () => h('span', { 'data-bt-suppress-takeover': '', hidden: true })
 
-export function apply(ctx) {
+export function apply(ctx, options) {
   // Install synchronously when `locale` is already active so cold-start `state` pulls
   // and desktop tray labels use the user's language on the first tick, while the child
   // `ctx.inject(['locale'], ...)` fiber handles late arrival and reloads.
@@ -1072,7 +1072,7 @@ export function apply(ctx) {
   ]
   // Keep the additive rows and dialogs available from ordinary chats. Only our own
   // selectors and variables survive here. Session overrides have a shorter lifetime.
-  ctx.effect(() => installNativeSidebar(ctx, { prefs: nativePrefs, roster, actions, ui, surface, status: sessionStatus.source }), 'ds-bot: native sidebar')
+  ctx.effect(() => installNativeSidebar(ctx, { dashboard: options?.dashboard, pull, prefs: nativePrefs, roster, actions, ui, surface, status: sessionStatus.source }), 'ds-bot: native sidebar')
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), 'ds-bot: ' + tag)
   }
