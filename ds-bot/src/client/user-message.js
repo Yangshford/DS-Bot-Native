@@ -8,12 +8,12 @@ import { useSessionMentions } from './session-mentions.js'
 import { detectSecrets, maskSecrets, projectSecretsToSlice } from '../shared/secret-mask.js'
 import { call } from './api.js'
 import { BotMark } from './mark.js'
-import { CheckIcon, CloseIcon, CopyIcon, EyeIcon, FileIcon, HideIcon, ImageIcon } from './icons.js'
+import { CheckIcon, CopyIcon, EyeIcon, FileIcon, HideIcon, ImageIcon } from './icons.js'
 import { DeepViewFileRows } from './ui/deep-view.js'
 import { t } from './i18n.js'
 import { lruGet, lruSet } from './memo.js'
 import { noHover } from './motion.js'
-import { Dialog } from './ui/dialog.js'
+import { ImageLightbox } from './image-preview.js'
 import { messagePopupRoot } from './popup-ownership.js'
 import { clockLabel, clockTime, messageClock } from './text.js'
 import { messageAnchor, sessionEventMessageId } from './message-jump.js'
@@ -208,8 +208,6 @@ function loadEarlierImage(sessionId, attachmentId, preview = true) {
 function EarlierImageLightbox({ popupRoot, previewSrc, sessionId, attachmentId, alt, onClose }) {
   const [fullSrc, setFullSrc] = useState(null)
   const open = popupRoot !== null
-  const dialog = useRef(null)
-  const closeButton = useRef(null)
   useEffect(() => {
     if (!open || !sessionId || !attachmentId) {
       setFullSrc(null)
@@ -222,28 +220,7 @@ function EarlierImageLightbox({ popupRoot, previewSrc, sessionId, attachmentId, 
     return () => { alive = false }
   }, [open, sessionId, attachmentId])
   if (!open || !popupRoot) return null
-  const shown = fullSrc || previewSrc
-  return h(Dialog, {
-    variant: 'lightbox',
-    portalTarget: popupRoot,
-    dialogRef: dialog,
-    label: alt,
-    onClose,
-    focusTrap: popupRoot !== popupRoot.ownerDocument.body,
-    initialFocusRef: closeButton,
-    className: 'bt-lightbox',
-  },
-  h('button', {
-    ref: closeButton,
-    type: 'button',
-    className: 'bt-lightbox-close',
-    'aria-label': t('Close'),
-    title: t('Close'),
-    onClick: onClose,
-  }, h(CloseIcon)),
-  h('figure', { className: 'bt-lightbox-fig' },
-    h('img', { className: 'bt-lightbox-img', src: shown, alt }),
-    alt ? h('figcaption', { className: 'bt-lightbox-cap' }, alt) : null))
+  return h(ImageLightbox, { popupRoot, src: fullSrc || previewSrc, alt, onClose })
 }
 
 function EarlierUserImage({ sessionId, attachment }) {
@@ -551,12 +528,15 @@ export const USER_MESSAGE_CSS = `
 .bt-uimg-btn{padding:0;border:.5px solid var(--bt-line-2);border-radius:12px;overflow:hidden;background:var(--bt-card);cursor:zoom-in;display:block;max-width:240px;max-height:220px;line-height:0}
 .bt-uimg-btn:focus-visible{outline:2px solid var(--bt-accent);outline-offset:2px}
 .bt-uimg{display:block;max-width:240px;max-height:220px;width:auto;height:auto;object-fit:cover}
+.bt-dvui button.bt-image-open,.bt-lightbox-toggle{display:block;max-width:100%;border:0;padding:0;background:none;cursor:zoom-in;line-height:0;margin:auto}
 .bt-lightbox{display:grid;place-items:center}
 .bt-lightbox-close{position:fixed;top:16px;right:16px;width:36px;height:36px;padding:0;border:0;border-radius:50%;display:inline-grid;place-items:center;background:var(--bt-card);color:var(--bt-ink);cursor:pointer;box-shadow:var(--bt-glass-shadow)}
 .bt-lightbox-close:hover{background:var(--bt-hover)}
 .bt-lightbox-close:focus-visible{outline:2px solid var(--bt-accent);outline-offset:2px}
-.bt-lightbox-fig{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:min(92vw,1200px);max-height:90vh}
-.bt-lightbox-img{max-width:min(92vw,1200px);max-height:82vh;border-radius:12px;object-fit:contain;box-shadow:0 12px 36px rgba(0,0,0,.4)}
+.bt-lightbox-fig{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:92vw;max-height:90vh}
+.bt-lightbox-scroll{overflow:auto;max-width:92vw;max-height:82vh;overscroll-behavior:contain}
+.bt-lightbox-img{display:block;max-width:92vw;max-height:82vh;border-radius:8px;object-fit:contain}
+.bt-lightbox-toggle[data-actual],.bt-lightbox-toggle[data-actual] .bt-lightbox-img{cursor:zoom-out;max-width:none;max-height:none;width:auto;height:auto}
 .bt-lightbox-cap{padding:4px 12px;border-radius:999px;background:var(--bt-card);color:var(--bt-ink-2);font-size:12px;line-height:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:var(--bt-glass-shadow)}
 .bt-pfiles{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
 .bt-pfiles-row{display:flex;align-items:flex-end;gap:8px;max-width:100%}

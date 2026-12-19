@@ -14,7 +14,7 @@ export const BOARD_CSS = `
 }
 .bt-board :is(nav,header,.bt-board-body){padding-inline:clamp(14px,2.1cqw,38px)}
 .bt-board header.bt-board-line{padding-block:21px 12px;padding-inline-end:52px;gap:12px}
-.bt-board :is(button,input){display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:none;border:none;padding:0;font:inherit;color:inherit;min-width:0}
+.bt-board :is(button,input):not(:where(.bt-native-prefs *)){display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:none;border:none;padding:0;font:inherit;color:inherit;min-width:0}
 .bt-board button:disabled{opacity:.55;cursor:default}
 .bt-board button svg,.bt-board label svg,.bt-board p svg{width:16px;height:16px;flex:none}
 .bt-board button:hover{color:var(--bb-blue)}

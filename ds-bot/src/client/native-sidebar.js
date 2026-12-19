@@ -1,12 +1,13 @@
 import { BoardLink, Dashboard } from './native-board.js'
 import { BOARD_CSS } from './native-board-css.js'
-import { createElement as h, Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createElement as h, Fragment, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { createSource, isMainOf } from './sources.js'
 import { currentPart, previewOf } from './text.js'
 import { BotAvatar, RoomAvatar } from './mark.js'
 import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
-import { SwitchRow } from './ui/controls.js'
+import { SettingRow, SwitchRow } from './ui/controls.js'
+import { displayOptions, duplicateCss, nativeDefaults } from './native-display.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
 import { nativePages } from './native-settings.js'
@@ -60,16 +61,15 @@ function protectNewSession(ctx, env) {
 }
 
 export function nativePreferences() {
-  const defaults = { bots: true, groups: true, previews: true, lowPower: true }
-  const state = createSource(defaults)
+  const state = createSource(nativeDefaults)
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
-    state.set(Object.fromEntries(Object.keys(defaults).map(key => [key, saved?.[key] !== false])))
+    state.set(displayOptions(saved))
   } catch { /* Private storage is optional. */ }
   return {
     ...state,
     change(key, value) {
-      state.set(old => ({ ...old, [key]: value }))
+      state.set(old => displayOptions({ ...old, [key]: value }))
       try { localStorage.setItem(KEY, JSON.stringify(state.getSnapshot())) } catch { /* window only */ }
     },
   }
@@ -109,6 +109,14 @@ function row(item, group, { roster, list, status, actions, previews, inChat }) {
     iconButton(edit + ' · ' + item.name, GearIcon, () => editChat(actions, item)))
 }
 
+function WorkspaceFilter({ roster, workspaces }) {
+  const subscribe = useMemo(() => listener => workspaces.subscribe(listener), [workspaces])
+  const catalog = useSyncExternalStore(subscribe, () => workspaces.getSnapshot())
+  const { byId, roomsById, ready } = roster
+  const css = useMemo(() => duplicateCss({ byId, roomsById, ready }, catalog), [byId, roomsById, ready, catalog])
+  return css ? h('style', null, css) : null
+}
+
 function NativeTeam({ env }) {
   const { actions, prefs } = env
   const roster = useSource(env.roster)
@@ -132,10 +140,26 @@ function NativeTeam({ env }) {
       expanded ? entries.map(item => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null)
   }
   return h('div', { className: 'bt-native-team' },
+    options.hideDuplicates && env.workspaces && h(WorkspaceFilter, { roster, workspaces: env.workspaces }),
     env.openBoard && h(BoardLink, { env }),
     section('bots', 'Bots', roster.bots, false),
     !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
     section('groups', t('Group chats'), roster.rooms, true))
+}
+
+function FontSize({ prefs, size }) {
+  const host = Math.round(parseFloat(getComputedStyle(document.body).getPropertyValue('--dsh-content-font-size'))) || 14
+  const current = size || Math.min(24, Math.max(12, host))
+  const step = (delta, label) => h('button', {
+    type: 'button', 'aria-label': label, disabled: current + delta < 12 || current + delta > 24,
+    onClick: () => prefs.change('fontSize', current + delta),
+  }, delta < 0 ? '−' : '+')
+  return h(SettingRow, { label: t('Bot chat font size') },
+    h('div', { className: 'bt-native-size' },
+      step(-1, t('Decrease font size')),
+      h('output', null, (size || host) + ' px'),
+      step(1, t('Increase font size')),
+      h('button', { type: 'button', 'aria-pressed': !size, onClick: () => prefs.change('fontSize', 0) }, t('Follow DSH'))))
 }
 
 function Preferences({ env }) {
@@ -145,7 +169,12 @@ function Preferences({ env }) {
   return h(Fragment, null,
     h('h3', null, t('Sidebar')),
     h('div', { className: 'bt-native-prefs' },
-      setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews'))),
+      setting('bots', t('Expand Bots')), setting('groups', t('Expand group chats')), setting('previews', t('Show message previews')),
+      setting('hideDuplicates', t('Hide duplicate Bot and group chats in workspaces'))),
+    h('h3', null, t('Bot conversations')),
+    h('div', { className: 'bt-native-prefs' },
+      h(FontSize, { prefs, size: options.fontSize }),
+      setting('bubbles', t('Show Bot replies in bubbles'))),
     h('h3', null, t('Performance')),
     h('div', { className: 'bt-native-prefs' }, setting('lowPower', t('Reduce animations and blur on this device'))))
 }
@@ -210,6 +239,7 @@ function SidebarLayer({ env, protect, wide, children }) {
 
 export function installNativeSidebar(ctx, sources) {
   const env = { ...sources, sessions: ctx.sessions.list, prefs: sources.prefs ?? nativePreferences() }
+  env.workspaces = readServiceMember(ctx, 'workspaces', 'list')
   // The HOC keeps New session, Import and any other plugin's children intact.
   const protect = protectNewSession(ctx, env)
   const layer = ({ wide, children }) => h(SidebarLayer, { env, protect, wide }, children)
@@ -277,6 +307,11 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 .bt-native-prefs .bt-native-member{gap:10px;padding-block:8px}
 .bt-native-member>span:nth-child(2){flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .bt-native-prefs>*+*{border-top:1px solid var(--dsw-alias-border-l3)}
+.bt-native-prefs .bt-set-row{gap:8px;flex-wrap:wrap}
+.bt-native-size{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.bt-native-size button{color:inherit;background:var(--bt-hover);font:inherit;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
+.bt-native-size button[aria-pressed=true]{color:var(--bt-accent)}
+.bt-native-size button:disabled{opacity:.4;cursor:default}
 @media (hover:none){.bt-native-row .bt-native-icon{opacity:.8}}
 @media (max-height:520px){.bt-native-team{max-height:22vh}}
 `

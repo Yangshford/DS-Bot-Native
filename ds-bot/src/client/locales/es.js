@@ -1,6 +1,16 @@
 // Spanish (es) localization for DS Bot client and DSH settings namespaces.
 
 export const ES = {
+  'Hide duplicate Bot and group chats in workspaces': 'Ocultar chats duplicados de Bots y grupos en los espacios de trabajo',
+  'Bot conversations': 'Chats con Bots',
+  'Show Bot replies in bubbles': 'Mostrar las respuestas de Bots en burbujas',
+  'Bot chat font size': 'Tamaño de texto del chat',
+  'Follow DSH': 'Usar DSH',
+  'Increase font size': 'Aumentar el texto',
+  'Decrease font size': 'Reducir el texto',
+  'View image': 'Ampliar imagen',
+  'Actual size': 'Tamaño real',
+  'Fit to window': 'Ajustar a la ventana',
   'Image file missing on the DSH host': 'No se encontró la imagen en el equipo de DSH',
   'Image access denied': 'Acceso a la imagen denegado',
   'Image could not be decoded or displayed': 'No se pudo decodificar o mostrar la imagen',

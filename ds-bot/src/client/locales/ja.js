@@ -1,6 +1,16 @@
 // Japanese (ja) localization for DS Bot client and DSH settings namespaces.
 
 export const JA = {
+  'Hide duplicate Bot and group chats in workspaces': 'ワークスペースで重複する Bot とグループのチャットを隠す',
+  'Bot conversations': 'Bot との会話',
+  'Show Bot replies in bubbles': 'Bot の返信を吹き出しで表示',
+  'Bot chat font size': '会話の文字サイズ',
+  'Follow DSH': 'DSH に合わせる',
+  'Increase font size': '文字を大きく',
+  'Decrease font size': '文字を小さく',
+  'View image': '画像を拡大',
+  'Actual size': '原寸表示',
+  'Fit to window': 'ウィンドウに合わせる',
   'Image file missing on the DSH host': 'DSH ホストに画像ファイルがありません',
   'Image access denied': '画像へのアクセスが拒否されました',
   'Image could not be decoded or displayed': '画像をデコードまたは表示できませんでした',

@@ -12,6 +12,7 @@ import { createElement as h, Fragment, useEffect, useMemo, useRef, useState } fr
 import { DvuiRoot, ViewMenuList as CoreViewMenuList, WidgetView as CoreWidgetView, ViewUi, useOptionKeys as useCoreOptionKeys, createWorkspaceImageResolver, getWorkspaceImageReader } from '../deep-view/react.js'
 import { ANSWER_TYPES, INPUT_SET } from '../deep-view/core.js'
 import { MarkdownText } from './dsh-primitives.js'
+import { PreviewImage } from './image-preview.js'
 import { DotsIcon } from './icons.js'
 import { t } from './i18n.js'
 import { DeepView, setBlueprintRenderer } from './ui/deep-view.js'
@@ -22,7 +23,7 @@ const noop = () => {}
 // The core components draw with the host's labels: submit keeps ds-bot's wording,
 // the rest resolve through ds-bot's dictionary.
 const viewT = (key, params) => (key === 'Send' ? t('Send to Bot') : t(key, params))
-const VIEW_UI = { t: viewT, Markdown: MarkdownText }
+const VIEW_UI = { t: viewT, Markdown: MarkdownText, Image: PreviewImage }
 
 const withUi = Component => props => h(ViewUi.Provider, { value: VIEW_UI }, h(Component, props))
 

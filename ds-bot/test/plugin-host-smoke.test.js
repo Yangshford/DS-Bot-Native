@@ -1347,6 +1347,28 @@ test('a native session, a Bot and a room share one stable sidebar without auto-n
     assert.equal(domEnv.window.getComputedStyle(team).order, '-1', 'team rows precede the workspace browser')
     const originalButton = container.querySelector('#new-session')
     assert.ok(originalButton)
+    const workspace = container.querySelector('[data-slot="sidebar.workspaces"]')
+    const addRow = (key) => {
+      const row = document.createElement('div')
+      row.setAttribute('data-row-key', key)
+      row.setAttribute('role', 'treeitem')
+      workspace.appendChild(row)
+      return () => domEnv.window.getComputedStyle(row).display
+    }
+    const botRow = addRow('session:bot-main')
+    const roomRow = addRow('session:room-1')
+    const ordinaryRow = addRow('session:normal')
+    const folder = addRow('workspace:ws-1')
+    const setMembers = sessionIds => act(() => host.workspacesListStore.set({
+      items: [{ workspaceId: 'ws-1', path: '/tmp/bot/workspace', sessionIds }],
+    }))
+    setMembers(['bot-main', 'room-1'])
+    assert.equal(botRow(), 'none')
+    assert.equal(roomRow(), 'none')
+    assert.equal(folder(), 'none')
+    setMembers(['bot-main', 'room-1', 'normal'])
+    assert.notEqual(folder(), 'none')
+    assert.notEqual(ordinaryRow(), 'none')
     assert.deepEqual(host.calls.openedSessions, [])
     assert.equal(host.slots.entries('conversation.session.header').length, 0)
     for (const [id, attr] of [['bot-main', 'bot'], ['room-1', 'room']]) {

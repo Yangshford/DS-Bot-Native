@@ -1,6 +1,16 @@
 // Korean (ko) localization for DS Bot client and DSH settings namespaces.
 
 export const KO = {
+  'Hide duplicate Bot and group chats in workspaces': '작업 공간에서 중복된 Bot 및 그룹 대화 숨기기',
+  'Bot conversations': 'Bot 대화',
+  'Show Bot replies in bubbles': 'Bot 답변을 말풍선으로 표시',
+  'Bot chat font size': '대화 글자 크기',
+  'Follow DSH': 'DSH 설정 사용',
+  'Increase font size': '글자 크기 키우기',
+  'Decrease font size': '글자 크기 줄이기',
+  'View image': '이미지 크게 보기',
+  'Actual size': '원본 크기',
+  'Fit to window': '창에 맞추기',
   'Image file missing on the DSH host': 'DSH 호스트에서 이미지 파일을 찾을 수 없습니다',
   'Image access denied': '이미지 접근이 거부되었습니다',
   'Image could not be decoded or displayed': '이미지를 디코딩하거나 표시할 수 없습니다',

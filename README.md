@@ -1,6 +1,10 @@
 # DS Bot 原生侧栏版
 
-## 0.5.8 团队看板试用分支
+## 0.5.9 团队看板试用分支
+
+**会话显示**　默认从上方的 Bots 和群聊进入。下方工作区隐藏重复条目，专用目录只有 Bot 会话时也会隐藏。普通会话仍可见。插件不删除或归档任何记录。在「看板 → 设置 → 侧栏」关闭「隐藏工作区中重复的 Bot 和群聊」即可恢复。
+
+在「看板 → 设置 → Bot 会话」调整字号（12–24 px，默认跟随 DSH）或重新打开气泡。也可以从 DSH 设置的 DS Bot 分区调整。点击图片卡片可看大图，再点一次切换原始大小和适应窗口。按 Esc 关闭。
 
 在 Bots 上方点「DS Bot 看板」，或从 DSH 设置的 DS Bot 分区进入。点右上角关闭按钮返回原会话，也可以直接选左侧的其他会话。看板和会话共用配置，保留原有右侧详情栏。
 
@@ -10,7 +14,7 @@
 
 ![Linux 桌面端看板，隔离环境和模拟模型](docs/native-board.png)
 
-从本分支根目录使用 Linux x64、Node 24.22.3、npm 11.9.0 和 pnpm 11.29.1 执行 `node scripts/pack-dsh-offline.mjs dist`，安装 `dist/yangyuchen-ds-bot-native-0.5.8.tgz`。与包含本地 Bot 的 ChiefChat 开发包二选一。
+从本分支根目录使用 Linux x64、Node 24.22.3、npm 11.9.0 和 pnpm 11.29.1 执行 `node scripts/pack-dsh-offline.mjs dist`，安装 `dist/yangyuchen-ds-bot-native-0.5.9.tgz`。与包含本地 Bot 的 ChiefChat 开发包二选一。
 
 ## 已发布的稳定版
 

@@ -590,6 +590,7 @@ function decide(body) {
   }
   // View cards: 视图选项 and 视图表单 wait for an answer; 视图展示 and 大视图 are
   // display-only — the latter sits just under the view byte limit.
+  if (/^\s*Markdown图片/.test(userText)) return [text('![报告截图](20261214_preview.png)')]
   if (/^\s*视图(图片|缺图)/.test(userText) && tools.has('show_view')) {
     const missing = userText.includes('缺图')
     return [tool('show_view', {

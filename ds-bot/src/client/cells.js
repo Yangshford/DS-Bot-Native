@@ -244,7 +244,7 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
       text: live || openFile ? linked : linkReplyFiles(linked, mentions),
       streaming: live,
       labels,
-      variant: 'compact',
+      variant: actions?.nativeSidebar ? undefined : 'compact',
       fileMentions: mentions,
       ...(mediaSessionId ? { sessionId: mediaSessionId } : {}),
       ...(selfId ? { botId: selfId } : {}),
@@ -930,7 +930,7 @@ function EarlierUser({ row, sessionId, roster, actions, renderUserAttachments, r
           if (target === null) return
           event.preventDefault()
           actions.openSession(target)
-        } }, h(MarkdownText, { text: linkMentions(shown, roster.bots, undefined, row.time, shownMentionRefs), labels: mdLabels(), variant: 'compact' })))
+        } }, h(MarkdownText, { text: linkMentions(shown, roster.bots, undefined, row.time, shownMentionRefs), labels: mdLabels(), variant: actions?.nativeSidebar ? undefined : 'compact' })))
     : null
   const area = foldArea(body, code, codeHead, actions)
   const hasRich = typeof renderUserAttachments === 'function' && ((row.imageRefs?.length ?? 0) > 0 || (row.fileRefs?.length ?? 0) > 0)

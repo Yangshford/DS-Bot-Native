@@ -1,6 +1,16 @@
 // German (de) localization for DS Bot client and DSH settings namespaces.
 
 export const DE = {
+  'Hide duplicate Bot and group chats in workspaces': 'Doppelte Bot- und Gruppenchats in Arbeitsbereichen ausblenden',
+  'Bot conversations': 'Bot-Chats',
+  'Show Bot replies in bubbles': 'Bot-Antworten in Sprechblasen anzeigen',
+  'Bot chat font size': 'Schriftgröße im Chat',
+  'Follow DSH': 'Wie DSH',
+  'Increase font size': 'Schrift vergrößern',
+  'Decrease font size': 'Schrift verkleinern',
+  'View image': 'Bild ansehen',
+  'Actual size': 'Originalgröße',
+  'Fit to window': 'An Fenster anpassen',
   'Image file missing on the DSH host': 'Bilddatei auf dem DSH-Host nicht gefunden',
   'Image access denied': 'Zugriff auf das Bild verweigert',
   'Image could not be decoded or displayed': 'Das Bild konnte nicht dekodiert oder angezeigt werden',
