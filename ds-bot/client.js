@@ -27449,8 +27449,8 @@ function resolveLangKey(tag) {
   const lower = String(tag ?? "").toLowerCase();
   if (lower === "zh-tw" || lower === "zh-hk" || lower === "zh-mo" || lower.startsWith("zh-hant")) return "zh-TW";
   if (lower.startsWith("zh")) return "zh";
-  const primary = lower.split("-")[0];
-  return SUPPORTED_LOCALES.has(primary) ? primary : "en";
+  const primary2 = lower.split("-")[0];
+  return SUPPORTED_LOCALES.has(primary2) ? primary2 : "en";
 }
 function isLocaleLoaded(tag) {
   const lang = resolveLangKey(tag);
@@ -27467,7 +27467,7 @@ function registerLocalePack(langId, pack) {
   }
   for (const hook of Array.from(activeSyncHooks)) hook(langId);
 }
-function ensureLocale(tag, options = {}) {
+function ensureLocale(tag, options2 = {}) {
   const lang = resolveLangKey(tag);
   if (lang === "en") return Promise.resolve(null);
   if (loadedPacks.has(lang)) return Promise.resolve(loadedPacks.get(lang));
@@ -27475,8 +27475,8 @@ function ensureLocale(tag, options = {}) {
   if (inflight) return inflight;
   const loader = LOCALE_LOADERS[lang];
   if (!loader) return Promise.resolve(null);
-  const retries = options.retries ?? localeTestHooks?.retries ?? DEFAULT_LOCALE_RETRIES;
-  const retryDelayMs = options.retryDelayMs ?? localeTestHooks?.retryDelayMs ?? DEFAULT_LOCALE_RETRY_DELAY_MS;
+  const retries = options2.retries ?? localeTestHooks?.retries ?? DEFAULT_LOCALE_RETRIES;
+  const retryDelayMs = options2.retryDelayMs ?? localeTestHooks?.retryDelayMs ?? DEFAULT_LOCALE_RETRY_DELAY_MS;
   const promise = (async () => {
     let lastErr;
     for (let tries = 0; tries <= retries; tries += 1) {
@@ -27503,10 +27503,10 @@ function ensureLocale(tag, options = {}) {
 function loadAllLocales() {
   return Promise.all(Object.keys(LOCALE_LOADERS).map((lang) => ensureLocale(lang)));
 }
-function installLocale(locale, options = {}) {
+function installLocale(locale, options2 = {}) {
   if (!locale || typeof locale.register !== "function" || typeof locale.bind !== "function") return () => {
   };
-  const onLoadError = typeof options?.onError === "function" ? options.onError : null;
+  const onLoadError = typeof options2?.onError === "function" ? options2.onError : null;
   service = locale;
   bound = locale.bind(NAMESPACE);
   const offs = [];
@@ -27853,15 +27853,15 @@ function mentionSpans(text, bots, { references = [] } = {}) {
   }
   return spans;
 }
-function historicalMentionSpans(text, bots, time, options) {
-  if (!Number.isFinite(time)) return mentionSpans(text, bots, options);
+function historicalMentionSpans(text, bots, time, options2) {
+  if (!Number.isFinite(time)) return mentionSpans(text, bots, options2);
   const names = [];
   for (const bot of bots) {
     if (!bot || Number.isFinite(bot.createdAt) && bot.createdAt > time) continue;
     const prior = bot.mentionNames?.find((entry) => time < entry.until);
     names.push(prior ? { name: prior.name, bot } : { name: bot.name, bot });
   }
-  return mentionSpans(text, names, options).map((span) => span.bot ? { ...span, bot: span.bot.bot, renamed: span.bot.name !== span.bot.bot.name } : span);
+  return mentionSpans(text, names, options2).map((span) => span.bot ? { ...span, bot: span.bot.bot, renamed: span.bot.name !== span.bot.bot.name } : span);
 }
 function resolvedMentionSpans(text, bots, time, { references = [], refs } = {}) {
   if (refs === void 0) return historicalMentionSpans(text, bots, time, { references });
@@ -27899,7 +27899,7 @@ var init_mentions = __esm({
     };
     overlaps = (spans, start, end) => spans.some((span) => start < span.end && span.start < end);
     sortedBotsCache = /* @__PURE__ */ new WeakMap();
-    captureMentionRefs = (text, bots, options) => mentionSpans(text, bots, options).flatMap(({ start, end, bot }) => bot ? [{ start, end, botId: bot.id }] : []);
+    captureMentionRefs = (text, bots, options2) => mentionSpans(text, bots, options2).flatMap(({ start, end, bot }) => bot ? [{ start, end, botId: bot.id }] : []);
     sliceMentionRefs = (refs, start, end) => refs?.flatMap((ref) => ref.start >= start && ref.end <= end ? [{ ...ref, start: ref.start - start, end: ref.end - start }] : []);
   }
 });
@@ -28130,14 +28130,14 @@ function mentionTarget(event) {
   const anchor = event.target instanceof Element ? event.target.closest(`a[href^="${MENTION_ORIGIN}"]`) : null;
   return anchor ? anchor.getAttribute("href").slice(MENTION_ORIGIN.length) : null;
 }
-function formatDateCached(ms, key, options) {
+function formatDateCached(ms, key, options2) {
   const value = ms instanceof Date ? ms.getTime() : ms;
   if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_DATE_MS) return "Invalid Date";
   const locale = dateLocale();
   const cacheKey = `${locale}\0${key}`;
   let fmt2 = dateFormatters.get(cacheKey);
   if (fmt2 === void 0) {
-    fmt2 = new Intl.DateTimeFormat(locale, options);
+    fmt2 = new Intl.DateTimeFormat(locale, options2);
     if (dateFormatters.size > 32) dateFormatters.clear();
     dateFormatters.set(cacheKey, fmt2);
   }
@@ -28427,7 +28427,7 @@ function readPage(limits) {
   const expand = (text2) => text2.replace(/\u0001(\d+)[\u0002\u0003]/g, (_, index) => expand(stash[Number(index)]));
   const flow = (text2) => text2.split("\n").map((line) => line.replace(/[ \t\f\v\u00a0\u2028\u2029]+/g, " ").trim().replace(/^· /, "")).join("\n").replace(/\n{3,}/g, "\n\n").replace(/\u0003\n\n(?=\u0001\d+\u0003)/g, "\n").trim();
   const block = (text2) => expand(flow(text2));
-  const oneLine = (text2) => block(text2).replace(/\s*\n+\s*/g, " ").trim();
+  const oneLine2 = (text2) => block(text2).replace(/\s*\n+\s*/g, " ").trim();
   const styleOf = (el) => (el.ownerDocument.defaultView || window).getComputedStyle(el);
   const childrenOf = (el) => {
     if (el.shadowRoot) return el.shadowRoot.childNodes;
@@ -28506,7 +28506,7 @@ ${fence}`;
   };
   const tableMarkdown2 = (table, ctx) => {
     const rows2 = [...table.rows].filter((row) => styleOf(row).display !== "none");
-    const caption2 = table.caption ? oneLine(children(table.caption, ctx)) : "";
+    const caption2 = table.caption ? oneLine2(children(table.caption, ctx)) : "";
     if (layoutTable(table, rows2)) {
       return rows2.map((row) => [...row.cells].map((cell) => `
 
@@ -28655,10 +28655,10 @@ ${body2 || "(no text)"}
     } else {
       body2 = children(el, { ...next, pre: keepsSpace });
     }
-    if (found) found.item.name = nameOf2(el, oneLine(body2), found.secret);
+    if (found) found.item.name = nameOf2(el, oneLine2(body2), found.secret);
     const level = /^h([1-6])$/.exec(tag)?.[1] || (el.getAttribute("role") === "heading" ? el.getAttribute("aria-level") || "2" : "");
     if (level) {
-      const title = oneLine(body2);
+      const title = oneLine2(body2);
       return title ? `
 
 ${"#".repeat(Math.min(6, Number(level) || 2))} ${title}${mark2}
@@ -28666,7 +28666,7 @@ ${"#".repeat(Math.min(6, Number(level) || 2))} ${title}${mark2}
 ` : mark2;
     }
     if (tag === "code" && !ctx.pre) {
-      const code = oneLine(body2);
+      const code = oneLine2(body2);
       if (!code) return mark2;
       const ticks = code.includes("`") ? "``" : "`";
       return `${ticks}${code}${ticks}${mark2}`;
@@ -30098,7 +30098,7 @@ var listSideApps = () => [...registry.values()].sort((a, b2) => a.order - b2.ord
 var isSideApp = (id) => typeof id === "string" && registry.has(id);
 var isFileApp = (id) => getSideApp(id)?.files === true;
 var isSideAppAvailable = (app, { hasSubjectDetails = true } = {}) => Boolean(app && (!app.teamOnly || hasSubjectDetails));
-var menuSideApps = (options) => listSideApps().filter((app) => (app.source === "plugin" || app.menu === true) && !app.files && typeof app.render === "function" && isSideAppAvailable(app, options));
+var menuSideApps = (options2) => listSideApps().filter((app) => (app.source === "plugin" || app.menu === true) && !app.files && typeof app.render === "function" && isSideAppAvailable(app, options2));
 function fileAppForPath(filePath) {
   const ext = /[^./\\](\.[^./\\]+)$/.exec(String(filePath ?? "").trim().toLowerCase())?.[1];
   return ext ? listSideApps().find((app) => app.files && app.extensions?.includes(ext)) : void 0;
@@ -34010,11 +34010,11 @@ var Avatar = class {
     else if (!on2 && this.state === "sleeping") this.setState("idle");
   }
   // ---- Actions.
-  play(name2, options = {}) {
+  play(name2, options2 = {}) {
     const make = CLIPS[name2];
     if (!make || this.still) return null;
     const clip4 = make(this.rng);
-    const play = { name: name2, clip: clip4, t: 0, weight: 1, fade: 0, commit: !!clip4.commit, blink: false, ...options };
+    const play = { name: name2, clip: clip4, t: 0, weight: 1, fade: 0, commit: !!clip4.commit, blink: false, ...options2 };
     this.clips.push(play);
     if (clip4.accent && this.lod !== "chip") this.burst(clip4.accent);
     return play;
@@ -34935,8 +34935,8 @@ var EDGES = [
   [3, 7]
   // along z
 ];
-function meshDistance(sdf, options) {
-  const steps = meshSteps(sdf, options);
+function meshDistance(sdf, options2) {
+  const steps = meshSteps(sdf, options2);
   for (; ; ) {
     const { done, value } = steps.next();
     if (done) return value;
@@ -35259,8 +35259,8 @@ function rotation(yaw, pitch, roll, out = new Float64Array(9)) {
   out[8] = m22;
   return out;
 }
-function buildRig(model, options) {
-  const steps = rigSteps(model, options);
+function buildRig(model, options2) {
+  const steps = rigSteps(model, options2);
   for (; ; ) {
     const { done, value } = steps.next();
     if (done) return value;
@@ -37400,8 +37400,8 @@ function comparePinOrder(a, b2) {
   if (bHas) return 1;
   return 0;
 }
-function orderConversations(entries3, activityOf, options) {
-  const sections = options?.sections;
+function orderConversations(entries3, activityOf, options2) {
+  const sections = options2?.sections;
   const sectionIndex = Array.isArray(sections) && sections.length > 0 ? new Map(sections.map((section, index) => [section.id, index])) : null;
   const bucketOf = (item) => {
     if (!sectionIndex) return 0;
@@ -38756,9 +38756,9 @@ function createAppViewProxy(bridge3, botId, tabId) {
     isAppViewProxy: true,
     style: {},
     dataset: {},
-    addEventListener(name2, listener, options = {}) {
+    addEventListener(name2, listener, options2 = {}) {
       listeners6.set(name2, [...listeners6.get(name2) ?? [], listener]);
-      options.signal?.addEventListener("abort", () => this.removeEventListener(name2, listener), { once: true });
+      options2.signal?.addEventListener("abort", () => this.removeEventListener(name2, listener), { once: true });
     },
     removeEventListener(name2, listener) {
       listeners6.set(name2, (listeners6.get(name2) ?? []).filter((item) => item !== listener));
@@ -38789,8 +38789,8 @@ function createAppViewProxy(bridge3, botId, tabId) {
     executeJavaScript(script) {
       return bridge3.views.read(botId, tabId, script);
     },
-    setPreview(options) {
-      return bridge3.views.preview?.(botId, tabId, options);
+    setPreview(options2) {
+      return bridge3.views.preview?.(botId, tabId, options2);
     },
     goBack() {
       return bridge3.views.command(botId, tabId, "back");
@@ -39352,23 +39352,23 @@ function createBotBrowsers({ bridge: bridge3, createSource: createSource2, stora
       return await entry.element.executeJavaScript(String(script));
     },
     /** Apply preview settings (viewport, bar override, zoom factor, prefers-color-scheme, or error reset) on a tab. */
-    async setPreview(tabId, options = {}) {
-      if (!tabId || !options || typeof options !== "object") return false;
+    async setPreview(tabId, options2 = {}) {
+      if (!tabId || !options2 || typeof options2 !== "object") return false;
       const patch = {};
-      if (options.clearErrors === true) patch.consoleErrors = [];
-      if (typeof options.viewport === "string") patch.previewViewport = options.viewport;
-      if ("barOverride" in options) patch.previewBarOverride = options.barOverride === null ? null : Boolean(options.barOverride);
-      if (typeof options.appearance === "string") patch.previewAppearance = options.appearance;
-      if (typeof options.zoom === "number" && Number.isFinite(options.zoom)) {
-        const factor = Math.max(0.25, Math.min(3, options.zoom));
+      if (options2.clearErrors === true) patch.consoleErrors = [];
+      if (typeof options2.viewport === "string") patch.previewViewport = options2.viewport;
+      if ("barOverride" in options2) patch.previewBarOverride = options2.barOverride === null ? null : Boolean(options2.barOverride);
+      if (typeof options2.appearance === "string") patch.previewAppearance = options2.appearance;
+      if (typeof options2.zoom === "number" && Number.isFinite(options2.zoom)) {
+        const factor = Math.max(0.25, Math.min(3, options2.zoom));
         patch.previewZoom = Math.round(factor * 100);
       }
       if (Object.keys(patch).length > 0) publish2(tabId, patch);
       const nativeOptions = {};
-      if (options.clearErrors === true) nativeOptions.clearErrors = true;
-      if (typeof options.appearance === "string") nativeOptions.appearance = options.appearance;
-      if (typeof options.zoom === "number" && Number.isFinite(options.zoom)) nativeOptions.zoom = options.zoom;
-      if (typeof options.picking === "boolean") nativeOptions.picking = options.picking;
+      if (options2.clearErrors === true) nativeOptions.clearErrors = true;
+      if (typeof options2.appearance === "string") nativeOptions.appearance = options2.appearance;
+      if (typeof options2.zoom === "number" && Number.isFinite(options2.zoom)) nativeOptions.zoom = options2.zoom;
+      if (typeof options2.picking === "boolean") nativeOptions.picking = options2.picking;
       if (Object.keys(nativeOptions).length === 0) return true;
       const entry = views.get(tabId);
       if (!entry) return false;
@@ -39779,8 +39779,8 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     closeSettings: () => {
       ui.set((state) => state.settings ? { ...state, settings: null } : state);
     },
-    openReleaseNotes: (options = {}) => {
-      ui.set((state) => ({ ...state, releaseNotes: { mode: "manual", current: options?.current ?? null, notesUrl: options?.notesUrl ?? null }, menu: null, palette: null }));
+    openReleaseNotes: (options2 = {}) => {
+      ui.set((state) => ({ ...state, releaseNotes: { mode: "manual", current: options2?.current ?? null, notesUrl: options2?.notesUrl ?? null }, menu: null, palette: null }));
     },
     closeReleaseNotes: () => {
       ui.set((state) => state.releaseNotes ? { ...state, releaseNotes: null } : state);
@@ -39967,10 +39967,10 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     },
     createBot: (payload) => after(call2("create-bot", payload)),
     // The avatar library: photos the user imported once, kept by the host.
-    avatarLibrary: (options = {}) => call2("avatar-library", options),
+    avatarLibrary: (options2 = {}) => call2("avatar-library", options2),
     importAvatars: (items) => call2("avatar-import", { items }),
     deleteAvatar: (id) => call2("avatar-delete", { id }),
-    createRoom: (members, options = {}) => after(call2("create-room", { members, ...options })),
+    createRoom: (members, options2 = {}) => after(call2("create-room", { members, ...options2 })),
     updateBot: (id, patch) => after(call2("update-bot", { id, ...patch })),
     // Give up one wait the Bot has on a hand-off that will not come back.
     abandonWork: (id) => after(call2("abandon-work", { id })),
@@ -40002,7 +40002,7 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     addProvider: (body) => after(call2("provider-add", body)),
     providerModels: (body) => call2("provider-models", body),
     testProvider: (body) => call2("provider-test", body),
-    providerDetail: (provider, options) => call2("provider-detail", { provider, ...options }),
+    providerDetail: (provider, options2) => call2("provider-detail", { provider, ...options2 }),
     saveProvider: (body) => after(call2("provider-save", body)),
     removeProvider: (provider) => after(call2("provider-remove", { provider })),
     // After a failed turn: the Bot answers the user's last unanswered message, which is never sent again.
@@ -40013,20 +40013,20 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     // Dismiss one blocked-Bot failure notice (`botId`, optional `at`) or a batch (`[{ botId, at }]`).
     dismissBlocked: (botIdOrItems, at3) => after(call2("dismiss-blocked", Array.isArray(botIdOrItems) ? { items: botIdOrItems } : { botId: botIdOrItems, ...typeof at3 === "number" && Number.isFinite(at3) ? { at: at3 } : {} })),
     // Escape hatch when continuous context overflow prevents auto-switching, or manual `/new-part`.
-    newPart: (botId, sessionId, options) => after(call2("new-part", {
+    newPart: (botId, sessionId, options2) => after(call2("new-part", {
       botId,
       ...sessionId ? { sessionId } : {},
-      ...options?.manual ? { manual: true } : {},
-      ...options?.clean ? { clean: true } : {}
+      ...options2?.manual ? { manual: true } : {},
+      ...options2?.clean ? { clean: true } : {}
     })),
     // Manual `/new-part` in a group chat: clean-rotates idle target Bots (or all idle members).
-    groupNewPart: (roomId, options) => after(call2("group-new-part", {
+    groupNewPart: (roomId, options2) => after(call2("group-new-part", {
       roomId,
-      ...Array.isArray(options?.botIds) && options.botIds.length > 0 ? { botIds: options.botIds } : {}
+      ...Array.isArray(options2?.botIds) && options2.botIds.length > 0 ? { botIds: options2.botIds } : {}
     })),
     folders: () => call2("folders"),
     folderPick: () => call2("folder-pick"),
-    folderList: (path2, options) => call2("folder-list", { path: path2 ?? "", ...options?.includeHidden ? { includeHidden: true } : {} }),
+    folderList: (path2, options2) => call2("folder-list", { path: path2 ?? "", ...options2?.includeHidden ? { includeHidden: true } : {} }),
     folderMkdir: (path2, name2) => call2("folder-mkdir", { path: path2 ?? "", name: name2 ?? "" }),
     openExternalUrl: (url) => {
       const target2 = typeof url === "string" ? url.trim() : "";
@@ -40046,21 +40046,21 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     // Background pictures and a chat's own background (docs/plans/2026-11-21-appearance.md).
     addBackground: (image) => call2("background-add", { image }),
     setChatBackground: (body) => after(call2("set-chat-background", body)),
-    setMain: (id, main = true, options = {}) => after(call2("set-main", { id, main, ...options })),
+    setMain: (id, main = true, options2 = {}) => after(call2("set-main", { id, main, ...options2 })),
     updateRoom: (id, patch) => after(call2("update-room", { id, ...patch })),
     roomTodoCheck: (roomId, id, done) => after(call2("room-todo", { roomId, id, done })),
     roomTodoRemove: (roomId, id) => after(call2("room-todo", { roomId, id, action: "remove" })),
     roomTodoClear: (roomId) => after(call2("room-todo", { roomId, action: "clear" })),
-    send: (sessionId, text, options = {}) => {
-      const explicitRequestId = typeof options.requestId === "string" && options.requestId.trim() !== "" ? options.requestId.trim() : void 0;
-      const request2 = options.request ?? { requestId: explicitRequestId ?? newSendRequestId() };
+    send: (sessionId, text, options2 = {}) => {
+      const explicitRequestId = typeof options2.requestId === "string" && options2.requestId.trim() !== "" ? options2.requestId.trim() : void 0;
+      const request2 = options2.request ?? { requestId: explicitRequestId ?? newSendRequestId() };
       const payload = {
         sessionId: partFor(sessionId),
         text,
         requestId: request2.requestId,
-        ...options.mode === "steer" || options.mode === "queue" ? { mode: options.mode } : {},
-        ...options.images?.length ? { images: options.images } : {},
-        ...options.files?.length ? { files: options.files } : {}
+        ...options2.mode === "steer" || options2.mode === "queue" ? { mode: options2.mode } : {},
+        ...options2.images?.length ? { images: options2.images } : {},
+        ...options2.files?.length ? { files: options2.files } : {}
       };
       const dispatch = async (body) => {
         const result = await call2("send", body);
@@ -40206,7 +40206,7 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     apiTokenCreate: (payload) => after(call2("api-token-create", payload)),
     apiTokenUpdate: (keyId, patch) => after(call2("api-token-update", { keyId, ...patch })),
     apiTokenRevoke: (keyId) => after(call2("api-token-revoke", { keyId })),
-    apiAudit: (options = {}) => after(call2("api-audit", options)),
+    apiAudit: (options2 = {}) => after(call2("api-audit", options2)),
     apiAuditClear: () => call2("api-audit-clear", {}),
     imAdd: (payload) => after(call2("im-add", payload)),
     imUpdate: (id, patch) => after(call2("im-update", { id, ...patch })),
@@ -40282,12 +40282,12 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     },
     // A message with no failure behind it (a review that expired, a window without the
     // column, dictation notices, or `/new-part` feedback): a toast, not in the error log.
-    notice: (text, options) => ui.set((state) => ({
+    notice: (text, options2) => ui.set((state) => ({
       ...state,
       toast: {
         text,
-        ...options?.tone ? { tone: options.tone } : {},
-        ...options?.action && typeof options.action.run === "function" ? { action: options.action } : {},
+        ...options2?.tone ? { tone: options2.tone } : {},
+        ...options2?.action && typeof options2.action.run === "function" ? { action: options2.action } : {},
         token: Date.now()
       }
     })),
@@ -40715,8 +40715,8 @@ function createBrowserController({
       browserOpenUrl: (botId, url) => openBrowserUrlResult(botId, url).then((result) => result.ok),
       browserCommand: (tabId, name2) => ensureBrowsers()?.command(tabId, name2),
       browserFocus: (tabId) => ensureBrowsers()?.focus(tabId),
-      browserExecute: (tabId, script, options) => ensureBrowsers()?.execute(tabId, script, options),
-      browserPreview: (tabId, options) => ensureBrowsers()?.setPreview(tabId, options),
+      browserExecute: (tabId, script, options2) => ensureBrowsers()?.execute(tabId, script, options2),
+      browserPreview: (tabId, options2) => ensureBrowsers()?.setPreview(tabId, options2),
       browserClearErrors: (tabId) => ensureBrowsers()?.clearConsoleErrors(tabId),
       browserTakeover: bridge3.views ? async (botId) => {
         const result = await call2("browser-takeover", { botId });
@@ -40745,10 +40745,10 @@ function createBrowserController({
         launch: typeof bridge3.importLaunch === "function" ? (source) => bridge3.importLaunch(source) : null,
         openPermission: typeof bridge3.importOpenPermission === "function" ? () => bridge3.importOpenPermission() : null,
         live: (source, close, requestId) => bridge3.importLive(source, close, requestId),
-        apply: (botId, pending, options) => bridge3.importApply(
+        apply: (botId, pending, options2) => bridge3.importApply(
           Array.isArray(botId) ? botId.map((id) => `bot:${id}`) : `bot:${botId}`,
           pending,
-          options
+          options2
         ),
         cancel: (pending) => bridge3.importCancel(pending)
       } : null
@@ -46293,9 +46293,9 @@ var TYPEAHEAD_RESET_MS = 500;
 var VIEW_MARGIN = 8;
 var POPUP_GAP = 4;
 var isGroup = (entry) => entry !== null && typeof entry === "object" && Array.isArray(entry.options);
-function flattenOptions(options) {
+function flattenOptions(options2) {
   const flat = [];
-  for (const entry of options ?? []) {
+  for (const entry of options2 ?? []) {
     if (isGroup(entry)) {
       for (const option of entry.options) flat.push(option);
     } else if (entry !== null && entry !== void 0) {
@@ -46386,16 +46386,16 @@ function snapListMaxHeight(box, rawMaxHeight, scrollerArg = null) {
   if (!box || !scroller || !Number.isFinite(rawMaxHeight)) return rawMaxHeight;
   if (scroller.clientHeight <= 0 || scroller.scrollHeight <= scroller.clientHeight) return rawMaxHeight;
   if (scroller.querySelector?.(".bt-sel-group")) return rawMaxHeight;
-  const options = Array.from(scroller.querySelectorAll?.('button[role="option"]') ?? []);
-  if (options.length < 2) return rawMaxHeight;
+  const options2 = Array.from(scroller.querySelectorAll?.('button[role="option"]') ?? []);
+  if (options2.length < 2) return rawMaxHeight;
   let rowH;
   let stride;
-  if (typeof options[0].offsetHeight === "number" && options[0].offsetHeight > 0 && typeof options[0].offsetTop === "number" && typeof options[1].offsetTop === "number" && options[0].offsetParent === options[1].offsetParent) {
-    rowH = Math.round(options[0].offsetHeight);
-    stride = Math.round(options[1].offsetTop - options[0].offsetTop);
+  if (typeof options2[0].offsetHeight === "number" && options2[0].offsetHeight > 0 && typeof options2[0].offsetTop === "number" && typeof options2[1].offsetTop === "number" && options2[0].offsetParent === options2[1].offsetParent) {
+    rowH = Math.round(options2[0].offsetHeight);
+    stride = Math.round(options2[1].offsetTop - options2[0].offsetTop);
   } else {
-    const r0 = options[0].getBoundingClientRect?.();
-    const r1 = options[1].getBoundingClientRect?.();
+    const r0 = options2[0].getBoundingClientRect?.();
+    const r1 = options2[1].getBoundingClientRect?.();
     if (!r0 || !r1 || r0.height <= 0) return rawMaxHeight;
     rowH = Math.round(r0.height);
     stride = Math.round(r1.top - r0.top);
@@ -46413,7 +46413,7 @@ function snapListMaxHeight(box, rawMaxHeight, scrollerArg = null) {
   }
   const avail = rawMaxHeight - frameY;
   const count = Math.floor((avail + gap) / stride);
-  if (count < 1 || count >= options.length) return rawMaxHeight;
+  if (count < 1 || count >= options2.length) return rawMaxHeight;
   return Math.round(frameY + count * rowH + (count - 1) * gap);
 }
 function revealInBox(box, item, center = false) {
@@ -46434,9 +46434,9 @@ function revealInBox(box, item, center = false) {
   } else {
     return;
   }
-  const options = Array.from(box.querySelectorAll?.('button[role="option"]') ?? []);
+  const options2 = Array.from(box.querySelectorAll?.('button[role="option"]') ?? []);
   const candidates = [];
-  for (const option of options) {
+  for (const option of options2) {
     const metrics = optionBoxMetrics(box, option);
     if (!metrics) continue;
     const snap = Math.max(0, Math.min(maxScroll, Math.round(metrics.top - padTop)));
@@ -46460,7 +46460,7 @@ function revealInBox(box, item, center = false) {
 function SelectMenu({
   value,
   onChange,
-  options = [],
+  options: options2 = [],
   placeholder = "",
   disabled = false,
   variant = "default",
@@ -46488,7 +46488,7 @@ function SelectMenu({
   useScrollFade(list, { axis: "y", active: isOpen });
   const tick = useViewport(isOpen);
   const [resizeTick, setResizeTick] = (0, import_react7.useState)(0);
-  const flat = (0, import_react7.useMemo)(() => flattenOptions(options), [options]);
+  const flat = (0, import_react7.useMemo)(() => flattenOptions(options2), [options2]);
   const selected = flat.find((option) => Object.is(option.value, value));
   const isDisabled = disabled || flat.length === 0;
   const isPlaceholder = selected === void 0 && placeholder !== "";
@@ -46649,7 +46649,7 @@ function SelectMenu({
       (0, import_react7.createElement)("span", { className: "bt-sel-tick", "aria-hidden": true }, isSelected ? (0, import_react7.createElement)(CheckIcon) : null)
     );
   };
-  const menuContent = (options ?? []).map((entry, index) => {
+  const menuContent = (options2 ?? []).map((entry, index) => {
     if (isGroup(entry)) {
       return (0, import_react7.createElement)(
         "div",
@@ -46940,8 +46940,8 @@ function SettingRow({ label: label2, hint = null, stack = false, asLabel = false
     children ? (0, import_react8.createElement)("div", { className: "bt-set-control" }, children) : null
   );
 }
-function Choice({ label: label2, value, options, pick: pick2, className = "bt-look-seg", translate = true, disabled = false }) {
-  return (0, import_react8.createElement)(Segmented, { label: label2, value, className }, options.map(([id, text]) => (0, import_react8.createElement)("button", {
+function Choice({ label: label2, value, options: options2, pick: pick2, className = "bt-look-seg", translate = true, disabled = false }) {
+  return (0, import_react8.createElement)(Segmented, { label: label2, value, className }, options2.map(([id, text]) => (0, import_react8.createElement)("button", {
     key: id,
     type: "button",
     "aria-pressed": value === id,
@@ -47052,7 +47052,7 @@ function useOptionKeys(count, onPick, ownRef) {
   return count > 0 && listening2 <= 1;
 }
 function DeepViewOptions({
-  options = [],
+  options: options2 = [],
   groups = null,
   multi = false,
   selectable = false,
@@ -47074,13 +47074,13 @@ function DeepViewOptions({
   const ownRef = ownAnswer?.ref ?? fallbackOwnRef;
   const grouped3 = Array.isArray(groups);
   const flatOptions = (0, import_react9.useMemo)(() => {
-    if (!grouped3) return Array.isArray(options) ? options : [];
+    if (!grouped3) return Array.isArray(options2) ? options2 : [];
     const out = [];
     for (const group of groups) {
       for (const opt of group?.options ?? []) out.push(opt);
     }
     return out;
-  }, [grouped3, groups, options]);
+  }, [grouped3, groups, options2]);
   const keyCount = keys && !busy ? flatOptions.length : 0;
   const liveHints = useOptionKeys(
     keyCount,
@@ -49051,6 +49051,18 @@ body[data-bt-goal="2"] [class*="_scroll"]:has(> [class*="_column"]){padding-top:
 [data-composer-card]:has(button[class*="_primary"]:disabled) .bt-voice{display:inline-grid}
 body[data-bt-room] [data-composer-card]:has(button[class*="_primary"]:disabled) .bt-mic:not([aria-pressed=true]){background:var(--bt-accent);color:var(--bt-accent-ink)}
 div:has(> nav [class*="_marks"]){display:none!important}
+body[data-ds-dark-theme] :is([data-chat-flow],[data-bt-flow],.bt-urow,.bt-uhost){
+  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-accent));--bt-user-ink:var(--bt-ink)
+}
+body[data-bt-layout] .bt-group-name:has(>.bt-lead){
+  display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;margin:0 0 6px;line-height:24px;
+  font-size:max(15px,var(--bt-content-fs,14px));font-weight:700;
+  color:color-mix(in srgb,var(--bt-sender,var(--bt-accent)) 50%,var(--bt-ink))
+}
+body[data-bt-layout] .bt-group-msg[data-chain-next]>.bt-group-name .bt-lead{visibility:visible}
+.bt-group-msg[data-chain-prev]:has(>.bt-group-name>.bt-lead){margin-top:14px}
+.bt-group-msg:has(>.bt-group-name>.bt-lead){border-inline-start:3px solid color-mix(in srgb,var(--bt-accent) 32%,transparent);padding-inline-start:14px}
+.bt-group-msg>.bt-group-name>.bt-lead{margin-right:9px}
 .bt-uhost [class*="_userStack"]{max-width:100%}
 :is(.bt-bubble,.bt-ububble,.bt-ubody,.bt-uhost,[data-chat-flow-kind=user],[data-chat-flow-kind=steering]){--dsh-content-font-size:var(--bt-content-fs,14px)}
 :is(.bt-bubble,.bt-ububble,.bt-ubody) :is(p,ul,ol,li,td,th,[class*="_markdown"]){font-size:var(--bt-content-fs,14px);line-height:calc(var(--bt-content-fs,14px) + 10px)}
@@ -50387,7 +50399,7 @@ function QuestionView({
   const [own, setOwn2] = (0, import_react22.useState)(initialOwn);
   const [picked, setPicked] = (0, import_react22.useState)([]);
   const titleId = (0, import_react22.useId)();
-  const options = optionsOf(question);
+  const options2 = optionsOf(question);
   const withheld = question.imWithheld;
   const platform = withheld && imPlatform(withheld.platform)?.name;
   const multi = question.multiSelect === true;
@@ -50444,7 +50456,7 @@ function QuestionView({
       }
     },
     (0, import_react22.createElement)(DeepViewOptions, {
-      options,
+      options: options2,
       multi,
       picked,
       onPick: choose,
@@ -50591,17 +50603,17 @@ function useFoldCard(cardRef, bodyRef, hasDetail) {
   };
 }
 function SettledQuestion({ question, answer, closed }) {
-  const options = optionsOf(question);
+  const options2 = optionsOf(question);
   const prompt = question?.question || question?.header || "";
   const detail = typeof question?.detail === "string" ? question.detail.trim() : "";
   const selected = Array.isArray(answer?.selected) ? answer.selected : [];
   const custom = typeof answer?.custom === "string" ? answer.custom.trim() : "";
   const answered = closed === void 0 && (selected.length > 0 || custom !== "");
   const chosen = answered ? [
-    ...selected.map((label2) => ({ label: label2, at: options.findIndex((option) => option.label === label2) })),
-    ...custom !== "" ? [{ label: custom, at: options.length }] : []
+    ...selected.map((label2) => ({ label: label2, at: options2.findIndex((option) => option.label === label2) })),
+    ...custom !== "" ? [{ label: custom, at: options2.length }] : []
   ] : [];
-  const hasDetail = detail !== "" || (answered ? options.some((option) => typeof option?.description === "string" && option.description.trim() !== "" || !selected.includes(option.label)) : options.length > 0);
+  const hasDetail = detail !== "" || (answered ? options2.some((option) => typeof option?.description === "string" && option.description.trim() !== "" || !selected.includes(option.label)) : options2.length > 0);
   const cardRef = (0, import_react22.useRef)(null);
   const bodyRef = (0, import_react22.useRef)(null);
   const fold = useFoldCard(cardRef, bodyRef, hasDetail);
@@ -50633,10 +50645,10 @@ function SettledQuestion({ question, answer, closed }) {
       ))) : null
     },
     detail !== "" ? (0, import_react22.createElement)("div", { className: "bt-q-detail" }, detail) : null,
-    options.length > 0 || answered && custom !== "" ? (0, import_react22.createElement)(
+    options2.length > 0 || answered && custom !== "" ? (0, import_react22.createElement)(
       "div",
       { className: "bt-q-list bt-q-full-list", role: "group", "aria-label": answered ? t("Your answer") : void 0 },
-      options.map((option, optionIndex) => {
+      options2.map((option, optionIndex) => {
         const picked = answered && selected.includes(option.label);
         return (0, import_react22.createElement)(
           "div",
@@ -50664,7 +50676,7 @@ function SettledQuestion({ question, answer, closed }) {
           "data-chosen": "",
           title: t("Selected")
         },
-        (0, import_react22.createElement)("span", { className: "bt-key", "aria-hidden": true }, keyLetter(options.length)),
+        (0, import_react22.createElement)("span", { className: "bt-key", "aria-hidden": true }, keyLetter(options2.length)),
         (0, import_react22.createElement)("span", { className: "bt-q-body" }, (0, import_react22.createElement)("span", { className: "bt-q-label" }, custom)),
         (0, import_react22.createElement)("span", { className: "bt-q-check", title: t("Selected") }, (0, import_react22.createElement)(CheckIcon))
       ) : null
@@ -55242,14 +55254,14 @@ function parse(source) {
     return power();
   };
   const power = () => {
-    const left = primary();
+    const left = primary2();
     if (isOp("**") || isOp("^")) {
       index += 1;
       return nest(() => ({ type: "binary", op: "**", left, right: unary() }));
     }
     return left;
   };
-  const primary = () => {
+  const primary2 = () => {
     const token = peek();
     if (token === void 0) fail("the formula ends too early");
     index += 1;
@@ -61315,10 +61327,10 @@ function dvTextOf(value, max) {
 }
 
 // src/deep-view/react/canvas/dv-runtime.js
-function createDvRuntimeCode(nonce, options) {
-  const hostNonce = options.hostNonce ?? nonce;
-  const nonceExpr = options.rawNonceExpr === true ? nonce : JSON.stringify(nonce);
-  const hostNonceExpr = options.rawNonceExpr === true ? hostNonce : JSON.stringify(hostNonce);
+function createDvRuntimeCode(nonce, options2) {
+  const hostNonce = options2.hostNonce ?? nonce;
+  const nonceExpr = options2.rawNonceExpr === true ? nonce : JSON.stringify(nonce);
+  const hostNonceExpr = options2.rawNonceExpr === true ? hostNonce : JSON.stringify(hostNonce);
   return [
     "(function(nonce,requestEvent,responseEvent,themeEvent,initTheme,hostNonce){",
     "var host=parent;",
@@ -61393,16 +61405,16 @@ function createDvRuntimeCode(nonce, options) {
     ",",
     JSON.stringify(DV_RESPONSE_EVENT),
     ",",
-    JSON.stringify(options.themeEvent),
+    JSON.stringify(options2.themeEvent),
     ",",
-    JSON.stringify(options.themeDeclarations ?? ""),
+    JSON.stringify(options2.themeDeclarations ?? ""),
     ",",
     hostNonceExpr,
     ");"
   ].join("");
 }
-function createDvRuntimeScript(nonce, options) {
-  return `<script>${createDvRuntimeCode(nonce, options)}<\/script>`;
+function createDvRuntimeScript(nonce, options2) {
+  return `<script>${createDvRuntimeCode(nonce, options2)}<\/script>`;
 }
 
 // src/deep-view/react/canvas/capture.js
@@ -61420,11 +61432,11 @@ var CANVAS_INLINE_MAX_HEIGHT = 1600;
 function clampCanvasInlineHeight(value) {
   return Math.round(Math.min(CANVAS_INLINE_MAX_HEIGHT, Math.max(CANVAS_INLINE_MIN_HEIGHT, value)));
 }
-function createCaptureCode(nonce, options) {
-  const sizing = options?.sizing === "content" ? "content" : "viewport";
-  const themeDeclarations = options?.themeDeclarations ?? "";
-  const hostNonce = options?.hostNonce ?? nonce;
-  const rawNonceExpr = options?.rawNonceExpr === true;
+function createCaptureCode(nonce, options2) {
+  const sizing = options2?.sizing === "content" ? "content" : "viewport";
+  const themeDeclarations = options2?.themeDeclarations ?? "";
+  const hostNonce = options2?.hostNonce ?? nonce;
+  const rawNonceExpr = options2?.rawNonceExpr === true;
   const nonceExpr = rawNonceExpr ? nonce : JSON.stringify(nonce);
   const hostNonceExpr = rawNonceExpr ? hostNonce : JSON.stringify(hostNonce);
   const sizingCss = 'html[data-card-sizing="viewport"],html[data-card-sizing="viewport"]>body{height:100%;margin:0}html[data-card-sizing="content"]{height:auto}html[data-card-sizing="content"]>body{height:auto;min-height:0;margin:0;overflow-y:hidden}';
@@ -61577,10 +61589,10 @@ function createCaptureCode(nonce, options) {
     })
   ].join("");
 }
-function createCaptureScript(nonce, options) {
-  const sizing = options?.sizing === "content" ? "content" : "viewport";
-  const themeDeclarations = options?.themeDeclarations ?? "";
-  const hostNonce = options?.hostNonce ?? nonce;
+function createCaptureScript(nonce, options2) {
+  const sizing = options2?.sizing === "content" ? "content" : "viewport";
+  const themeDeclarations = options2?.themeDeclarations ?? "";
+  const hostNonce = options2?.hostNonce ?? nonce;
   const code = createCaptureCode(nonce, { sizing, themeDeclarations, hostNonce });
   const splitAt = code.indexOf("(function(nonce,requestEvent,responseEvent,themeEvent,initTheme,hostNonce){");
   if (splitAt === -1) return `<script>${code}<\/script>`;
@@ -61649,15 +61661,15 @@ function formatCanvasError(error) {
 // src/deep-view/react/canvas/dv-bridge.jsx
 var import_react31 = __toESM(require("react"), 1);
 var refuse2 = (code, message) => ({ ok: false, error: { code, message } });
-function useDvBridge(options) {
+function useDvBridge(options2) {
   const [status, setStatus] = (0, import_react31.useState)();
-  const draft = useComposerDraftFill(options.input, options.inputActions);
-  const optionsRef = (0, import_react31.useRef)(options);
+  const draft = useComposerDraftFill(options2.input, options2.inputActions);
+  const optionsRef = (0, import_react31.useRef)(options2);
   const draftRef = (0, import_react31.useRef)(draft);
-  optionsRef.current = options;
+  optionsRef.current = options2;
   draftRef.current = draft;
   const handle = (0, import_react31.useCallback)(async (request2) => {
-    const options2 = optionsRef.current;
+    const options22 = optionsRef.current;
     if (request2.method === "ask") {
       const text = dvTextOf(request2.params.text, DV_ASK_MAX_CHARS);
       if (text === void 0) return refuse2("invalid", `ask: expected a non-empty text of at most ${DV_ASK_MAX_CHARS} characters`);
@@ -61677,17 +61689,17 @@ function useDvBridge(options) {
     if (request2.method === "reportError") {
       const raw = typeof request2.params.message === "string" ? request2.params.message.trim() : "";
       const message = raw !== "" ? raw.slice(0, DV_ERROR_MAX_CHARS) : void 0;
-      options2.reportError({ kind: "error", message: message ?? "Unknown sandbox error" });
+      options22.reportError({ kind: "error", message: message ?? "Unknown sandbox error" });
       return { ok: true, value: { reported: true } };
     }
-    if (!options2.openSidebar) {
+    if (!options22.openSidebar) {
       setStatus({ copyKey: "dvSidebarUnavailable", tone: "alert" });
       return refuse2("unavailable", "This card has no sidebar target");
     }
-    options2.openSidebar();
+    options22.openSidebar();
     return { ok: true, value: { opened: true } };
   }, []);
-  const { live: live2, nonce, hostNonce } = options;
+  const { live: live2, nonce, hostNonce } = options2;
   const outNonce = hostNonce ?? nonce;
   (0, import_react31.useEffect)(() => {
     if (!live2 || nonce === void 0 || outNonce === void 0) return;
@@ -62529,12 +62541,12 @@ var MORPHDOM_SOURCE = `/*! morphdom 2.7.8 | MIT License | Copyright (c) Patrick 
 
 // src/deep-view/react/canvas/stream-bootstrap.js
 var INLINE_HTML_ROOT_ID = "dvui-inline-html-root";
-function createStreamingHtmlDocument(options) {
-  const hostNonce = options.hostNonce ?? options.nonce;
-  const capture = createCaptureScript(options.nonce, {
+function createStreamingHtmlDocument(options2) {
+  const hostNonce = options2.hostNonce ?? options2.nonce;
+  const capture = createCaptureScript(options2.nonce, {
     sizing: "content",
     hostNonce,
-    ...options.themeDeclarations !== void 0 ? { themeDeclarations: options.themeDeclarations } : {}
+    ...options2.themeDeclarations !== void 0 ? { themeDeclarations: options2.themeDeclarations } : {}
   });
   return [
     '<!doctype html><meta charset="utf-8">',
@@ -62546,7 +62558,7 @@ function createStreamingHtmlDocument(options) {
     '<body><div id="',
     INLINE_HTML_ROOT_ID,
     '"></div><script>',
-    streamRuntime(options.nonce, hostNonce),
+    streamRuntime(options2.nonce, hostNonce),
     "<\/script>"
   ].join("");
 }
@@ -63327,9 +63339,9 @@ function hasType(node, types) {
 var answerValues = (answer, node) => answer != null && answer.action === node.id ? answer.values : void 0;
 var withUnit2 = (value, unit) => `${asText(value)}${unit ? ` ${unit}` : ""}`;
 var grouped2 = (value) => typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("en-US", { maximumFractionDigits: 6 }) : asText(value);
-function ActionButton({ primary = false, className = "", children, host: Host, ...props }) {
-  const classes = `${primary ? "dvui-submit dv-q-submit" : "dvui-button dv-q-btn"}${className ? ` ${className}` : ""}`;
-  return Host ? /* @__PURE__ */ import_react35.default.createElement(Host, { variant: primary ? "primary" : "ghost", size: "sm", className: classes, ...props }, children) : /* @__PURE__ */ import_react35.default.createElement("button", { type: props.type ?? "button", className: classes, ...props }, children);
+function ActionButton({ primary: primary2 = false, className = "", children, host: Host, ...props }) {
+  const classes = `${primary2 ? "dvui-submit dv-q-submit" : "dvui-button dv-q-btn"}${className ? ` ${className}` : ""}`;
+  return Host ? /* @__PURE__ */ import_react35.default.createElement(Host, { variant: primary2 ? "primary" : "ghost", size: "sm", className: classes, ...props }, children) : /* @__PURE__ */ import_react35.default.createElement("button", { type: props.type ?? "button", className: classes, ...props }, children);
 }
 function FallbackMarkdown2({ text }) {
   return /* @__PURE__ */ import_react35.default.createElement("span", null, String(text ?? ""));
@@ -63380,7 +63392,7 @@ function OptionsInput({ node, ctx, t: t2 }) {
   const [customText, setCustomText] = (0, import_react35.useState)("");
   const [customSelected, setCustomSelected] = (0, import_react35.useState)(false);
   const ownRef = (0, import_react35.useRef)(null);
-  const options = optionsOf2(node);
+  const options2 = optionsOf2(node);
   const multi = node.multi === true;
   const allowCustom = node.allowCustom === true;
   const staged = multi || ctx.onFillDraft !== void 0 || allowCustom;
@@ -63393,7 +63405,7 @@ function OptionsInput({ node, ctx, t: t2 }) {
     } else ctx.onSubmit?.(node.id, { selected: [label2] });
   };
   const globalKeys = ctx.keys === true;
-  const globalHints = useOptionKeys2(globalKeys && ctx.editable ? options.length : 0, (index) => choose(options[index].label), ownRef);
+  const globalHints = useOptionKeys2(globalKeys && ctx.editable ? options2.length : 0, (index) => choose(options2[index].label), ownRef);
   const showHints = globalKeys ? globalHints : true;
   const customTrimmed = customText.trim();
   const activeCustom = allowCustom && customSelected && customTrimmed !== "" ? [customTrimmed] : [];
@@ -63405,13 +63417,13 @@ function OptionsInput({ node, ctx, t: t2 }) {
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (event.key.length !== 1) return;
     const index = event.key.toUpperCase().charCodeAt(0) - 65;
-    if (index >= 0 && index < options.length && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (index >= 0 && index < options2.length && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
-      choose(options[index].label);
+      choose(options2[index].label);
     }
   };
   const customPlaceholder = node.customPlaceholder ?? t2("Type your own…");
-  return /* @__PURE__ */ import_react35.default.createElement(import_react35.Fragment, null, /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-options dv-q-list", role: "group", "aria-label": t2("Options"), onKeyDown: onKey }, options.map((option, index) => {
+  return /* @__PURE__ */ import_react35.default.createElement(import_react35.Fragment, null, /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-options dv-q-list", role: "group", "aria-label": t2("Options"), onKeyDown: onKey }, options2.map((option, index) => {
     const selected = staged && (multi ? picked.includes(option.label) : !customSelected && picked.includes(option.label));
     return /* @__PURE__ */ import_react35.default.createElement(
       "button",
@@ -63428,7 +63440,7 @@ function OptionsInput({ node, ctx, t: t2 }) {
       /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-option-body dv-q-body" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-option-label dv-q-label" }, option.label), option.description ? /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-option-desc dv-q-desc" }, option.description) : null),
       selected ? /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-check dv-q-check", title: t2("Selected") }, /* @__PURE__ */ import_react35.default.createElement(CheckIcon2, null)) : null
     );
-  }), allowCustom ? /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-option dv-q-opt dvui-option-custom", "data-selected": activeCustom.length > 0 ? "" : void 0 }, showHints ? /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-key dv-key", "aria-hidden": "true" }, keyLetter2(options.length)) : null, /* @__PURE__ */ import_react35.default.createElement(
+  }), allowCustom ? /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-option dv-q-opt dvui-option-custom", "data-selected": activeCustom.length > 0 ? "" : void 0 }, showHints ? /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-key dv-key", "aria-hidden": "true" }, keyLetter2(options2.length)) : null, /* @__PURE__ */ import_react35.default.createElement(
     "input",
     {
       ref: ownRef,
@@ -63864,8 +63876,8 @@ function NumberInput({ node, ctx }) {
 }
 function ChoiceInput({ node, ctx, t: t2 }) {
   const labelId = (0, import_react35.useId)();
-  const options = optionsOf2(node);
-  const declaredValues = (0, import_react35.useMemo)(() => new Set(options.map(choiceValue)), [options]);
+  const options2 = optionsOf2(node);
+  const declaredValues = (0, import_react35.useMemo)(() => new Set(options2.map(choiceValue)), [options2]);
   const current2 = ctx.values[node.id];
   const multi = node.multi === true;
   const allowCustom = node.allowCustom === true;
@@ -63888,7 +63900,7 @@ function ChoiceInput({ node, ctx, t: t2 }) {
       else if (declaredValues.has(trimmed2)) ctx.setInput(node.id, base.includes(trimmed2) ? base : [...base, trimmed2]);
       else ctx.setInput(node.id, [...base, trimmed2]);
     };
-    return /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-input-row" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-input-label", id: labelId }, node.label), /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-checks", role: "group", "aria-labelledby": labelId }, options.map((option) => {
+    return /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-input-row" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-input-label", id: labelId }, node.label), /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-checks", role: "group", "aria-labelledby": labelId }, options2.map((option) => {
       const val = choiceValue(option);
       const checked = list.includes(val);
       return /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", role: "checkbox", className: "dvui-check-option", "aria-checked": checked, disabled: ctx.locked, onClick: () => toggleDeclared(val) }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-check-box", "aria-hidden": "true" }, checked ? /* @__PURE__ */ import_react35.default.createElement(CheckIcon2, null) : null), /* @__PURE__ */ import_react35.default.createElement("span", null, option.label));
@@ -63932,20 +63944,20 @@ function ChoiceInput({ node, ctx, t: t2 }) {
     const nextIndex = ((currentIndex === -1 ? 0 : currentIndex) + delta + radios.length) % radios.length;
     event.preventDefault();
     radios[nextIndex]?.focus();
-    if (nextIndex < options.length) ctx.setInput(node.id, choiceValue(options[nextIndex]));
+    if (nextIndex < options2.length) ctx.setInput(node.id, choiceValue(options2[nextIndex]));
     else if (customDraft.trim() !== "") ctx.setInput(node.id, customDraft.trim());
   };
   if (allowCustom) {
     const isCustom = current2 !== void 0 && !declaredValues.has(current2);
-    const activeDeclared = options.findIndex((option) => choiceValue(option) === current2);
-    const focusIndex = isCustom ? options.length : activeDeclared >= 0 ? activeDeclared : 0;
-    return /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-input-row" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-input-label", id: labelId }, node.label), /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-radios", role: "radiogroup", "aria-labelledby": labelId, onKeyDown: onRadioKey }, options.map((option, index) => /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", role: "radio", className: "dvui-radio", tabIndex: index === focusIndex ? 0 : -1, "aria-checked": choiceValue(option) === current2, disabled: ctx.locked, onClick: () => ctx.setInput(node.id, choiceValue(option)) }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-radio-dot", "aria-hidden": "true" }), option.label)), /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-custom-row" }, /* @__PURE__ */ import_react35.default.createElement(
+    const activeDeclared = options2.findIndex((option) => choiceValue(option) === current2);
+    const focusIndex = isCustom ? options2.length : activeDeclared >= 0 ? activeDeclared : 0;
+    return /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-input-row" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-input-label", id: labelId }, node.label), /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-radios", role: "radiogroup", "aria-labelledby": labelId, onKeyDown: onRadioKey }, options2.map((option, index) => /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", role: "radio", className: "dvui-radio", tabIndex: index === focusIndex ? 0 : -1, "aria-checked": choiceValue(option) === current2, disabled: ctx.locked, onClick: () => ctx.setInput(node.id, choiceValue(option)) }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-radio-dot", "aria-hidden": "true" }), option.label)), /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-custom-row" }, /* @__PURE__ */ import_react35.default.createElement(
       "button",
       {
         type: "button",
         role: "radio",
         className: "dvui-radio",
-        tabIndex: options.length === focusIndex ? 0 : -1,
+        tabIndex: options2.length === focusIndex ? 0 : -1,
         "aria-checked": isCustom,
         "aria-label": customPlaceholder,
         disabled: ctx.locked,
@@ -63974,9 +63986,9 @@ function ChoiceInput({ node, ctx, t: t2 }) {
       }
     ))));
   }
-  const side2 = options.length <= 5 && options.every((option) => [...option.label].length <= 16);
-  const activeRadio = Math.max(0, options.findIndex((option) => choiceValue(option) === current2));
-  return /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-input-row" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-input-label", id: labelId }, node.label), side2 ? /* @__PURE__ */ import_react35.default.createElement(Segmented2, { label: node.label ?? "", value: options.findIndex((option) => choiceValue(option) === current2), className: "dvui-choice-seg dv-view-seg" }, options.map((option) => /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", "aria-pressed": choiceValue(option) === current2, disabled: ctx.locked, onClick: () => ctx.setInput(node.id, choiceValue(option)) }, option.label))) : /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-radios", role: "radiogroup", "aria-labelledby": labelId, onKeyDown: onRadioKey }, options.map((option, index) => /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", role: "radio", className: "dvui-radio", tabIndex: index === activeRadio ? 0 : -1, "aria-checked": choiceValue(option) === current2, disabled: ctx.locked, onClick: () => ctx.setInput(node.id, choiceValue(option)) }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-radio-dot", "aria-hidden": "true" }), option.label))));
+  const side2 = options2.length <= 5 && options2.every((option) => [...option.label].length <= 16);
+  const activeRadio = Math.max(0, options2.findIndex((option) => choiceValue(option) === current2));
+  return /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-input-row" }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-input-label", id: labelId }, node.label), side2 ? /* @__PURE__ */ import_react35.default.createElement(Segmented2, { label: node.label ?? "", value: options2.findIndex((option) => choiceValue(option) === current2), className: "dvui-choice-seg dv-view-seg" }, options2.map((option) => /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", "aria-pressed": choiceValue(option) === current2, disabled: ctx.locked, onClick: () => ctx.setInput(node.id, choiceValue(option)) }, option.label))) : /* @__PURE__ */ import_react35.default.createElement("div", { className: "dvui-radios", role: "radiogroup", "aria-labelledby": labelId, onKeyDown: onRadioKey }, options2.map((option, index) => /* @__PURE__ */ import_react35.default.createElement("button", { key: option.label, type: "button", role: "radio", className: "dvui-radio", tabIndex: index === activeRadio ? 0 : -1, "aria-checked": choiceValue(option) === current2, disabled: ctx.locked, onClick: () => ctx.setInput(node.id, choiceValue(option)) }, /* @__PURE__ */ import_react35.default.createElement("span", { className: "dvui-radio-dot", "aria-hidden": "true" }), option.label))));
 }
 function ToggleInput({ node, ctx }) {
   const on2 = ctx.values[node.id] === true;
@@ -66390,11 +66402,11 @@ function collectInputRows(view, sentInputs) {
     if (node.type === "toggle") {
       value = raw === true ? "✓" : "—";
     } else if (node.type === "choice") {
-      const options = (Array.isArray(node.options) ? node.options : []).map((option) => typeof option === "string" ? { label: option } : option);
+      const options2 = (Array.isArray(node.options) ? node.options : []).map((option) => typeof option === "string" ? { label: option } : option);
       if (node.multi === true && Array.isArray(raw)) {
-        value = raw.map((item) => options.find((option) => choiceValue(option) === item)?.label ?? asText(item)).join(", ");
+        value = raw.map((item) => options2.find((option) => choiceValue(option) === item)?.label ?? asText(item)).join(", ");
       } else {
-        value = options.find((option) => choiceValue(option) === raw)?.label ?? asText(raw);
+        value = options2.find((option) => choiceValue(option) === raw)?.label ?? asText(raw);
       }
     } else if (node.type === "chart" && node.kind === "scatter" && Array.isArray(raw)) {
       value = raw.map(asText).join(", ");
@@ -66419,8 +66431,8 @@ function summarizeView(view, answer, closed) {
     case "options": {
       const opts = (Array.isArray(target2.options) ? target2.options : []).map((option) => typeof option === "string" ? { label: option } : option);
       const selected = Array.isArray(answer.values?.selected) ? answer.values.selected : [];
-      const options = selected.map((label2) => ({ label: label2, at: opts.findIndex((option) => option?.label === label2) }));
-      return { answered: true, badge: null, options, kvRows: inputRows };
+      const options2 = selected.map((label2) => ({ label: label2, at: opts.findIndex((option) => option?.label === label2) }));
+      return { answered: true, badge: null, options: options2, kvRows: inputRows };
     }
     case "confirm": {
       const confirmed = answer.values?.confirmed;
@@ -66735,11 +66747,11 @@ var scopeLabel = (scope, roster) => {
 };
 var when = (time) => Number.isFinite(time) ? new Date(time).toLocaleString(dateLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 function ScopeSwitch({ value, onChange, bot, className = "bt-secret-scope-seg" }) {
-  const options = [["all", t("All Bots")], ["bot", t("Only {name}", { name: bot.name })]];
+  const options2 = [["all", t("All Bots")], ["bot", t("Only {name}", { name: bot.name })]];
   return (0, import_react43.createElement)(
     Segmented,
     { label: t("Who may use it"), value, className },
-    options.map(([id, text]) => (0, import_react43.createElement)("button", {
+    options2.map(([id, text]) => (0, import_react43.createElement)("button", {
       key: id,
       type: "button",
       "aria-pressed": value === id,
@@ -66749,11 +66761,11 @@ function ScopeSwitch({ value, onChange, bot, className = "bt-secret-scope-seg" }
   );
 }
 function SourceSwitch({ value, onChange, className = "bt-secret-scope-seg" }) {
-  const options = [["value", t("Direct value")], ["onepassword", t("1Password")]];
+  const options2 = [["value", t("Direct value")], ["onepassword", t("1Password")]];
   return (0, import_react43.createElement)(
     Segmented,
     { label: t("Secret source"), value, className },
-    options.map(([id, text]) => (0, import_react43.createElement)("button", {
+    options2.map(([id, text]) => (0, import_react43.createElement)("button", {
       key: id,
       type: "button",
       "aria-pressed": value === id,
@@ -69368,15 +69380,15 @@ var folderName = (path2) => String(path2).replace(/[\\/]+$/, "").split(/[\\/]/).
 var Tick = ({ on: on2 }) => (0, import_react48.createElement)("span", { className: "bt-model-tick", "aria-hidden": true }, on2 ? (0, import_react48.createElement)(CheckIcon) : null);
 var parsePathLines = (text) => [...new Set(String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
 var normalizeSelection = (workDir, extraDirs = []) => {
-  const primary = workDir || "";
-  const seen = new Set(primary ? [primary] : []);
+  const primary2 = workDir || "";
+  const seen = new Set(primary2 ? [primary2] : []);
   const extras = [];
   for (const entry of extraDirs ?? []) {
     if (!entry || seen.has(entry)) continue;
     seen.add(entry);
     extras.push(entry);
   }
-  return { workDir: primary, extraDirs: extras };
+  return { workDir: primary2, extraDirs: extras };
 };
 var selectionKey = (sel) => JSON.stringify([sel.workDir, sel.extraDirs]);
 var sameSelection = (a, b2) => a.workDir === b2.workDir && a.extraDirs.length === b2.extraDirs.length && a.extraDirs.every((entry, idx) => entry === b2.extraDirs[idx]);
@@ -70289,7 +70301,7 @@ var clock3 = (time) => {
   if (minutes === void 0) return text.slice(0, 5);
   return seconds === void 0 || seconds === "00" ? minutes : `${minutes}:${seconds}`;
 };
-var when2 = (ms, options) => new Intl.DateTimeFormat(dateLocale(), options).format(ms);
+var when2 = (ms, options2) => new Intl.DateTimeFormat(dateLocale(), options2).format(ms);
 function dayAndTime(ms) {
   const sameYear = new Date(ms).getFullYear() === (/* @__PURE__ */ new Date()).getFullYear();
   return when2(ms, { ...sameYear ? {} : { year: "numeric" }, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -71223,8 +71235,8 @@ function BotCapabilitiesCard({ bot, roster, actions, run: run2, Card, disabled =
       const needsApproval = (mode !== "off" || sources.length > 0) && item.kind === "mcp" && item.transport === "stdio" && !item.approved;
       const hint = mode === "always" && !needsApproval ? statusText(statuses[item.name]) : void 0;
       const catalogOnly = item.builtin || item.kind === "pack" && item.items?.some((name2) => builtinNames.has(name2));
-      const options = [["catalog", "In catalog"], ["off", "Off"]];
-      if (!catalogOnly) options.unshift(["always", "Always on"]);
+      const options2 = [["catalog", "In catalog"], ["off", "Off"]];
+      if (!catalogOnly) options2.unshift(["always", "Always on"]);
       return (0, import_react50.createElement)(
         "div",
         { key: item.name, className: "bt-set-row bt-bs-row bt-bs-stack" },
@@ -71241,7 +71253,7 @@ function BotCapabilitiesCard({ bot, roster, actions, run: run2, Card, disabled =
           needsApproval ? (0, import_react50.createElement)("span", { className: "bt-set-hint bt-capability-hint" }, t("Needs approval"), " · ", t("Allow it in Shared capabilities.")) : null,
           hint ? (0, import_react50.createElement)("span", { className: "bt-set-hint" }, hint) : null
         ),
-        (0, import_react50.createElement)(Segmented, { label: item.name, value: mode }, options.map(([value, label2]) => (0, import_react50.createElement)("button", {
+        (0, import_react50.createElement)(Segmented, { label: item.name, value: mode }, options2.map(([value, label2]) => (0, import_react50.createElement)("button", {
           key: value,
           type: "button",
           "aria-pressed": mode === value,
@@ -72684,7 +72696,7 @@ function painted({ appearance, background, pictureUrl: pictureUrl2 = () => void 
   const shown = effectiveBackground(appearance, background, safe2);
   return { shown, paint: shown === void 0 ? void 0 : backgroundPaint(shown, pictureUrl2) };
 }
-var backgroundShown = (options) => painted(options).paint !== void 0;
+var backgroundShown = (options2) => painted(options2).paint !== void 0;
 function dataUrlToBlob(url, fallbackMime = "") {
   if (typeof url !== "string" || url.slice(0, 5).toLowerCase() !== "data:") return null;
   const comma = url.indexOf(",");
@@ -73842,8 +73854,8 @@ function PlainRow({ label: label2, hint, children }) {
     children ? (0, import_react53.createElement)("div", { className: "bt-set-control" }, children) : null
   );
 }
-function PlainChoice({ label: label2, value, options, pick: pick2, disabled = false }) {
-  return (0, import_react53.createElement)(Segmented, { label: label2, value, className: "bt-look-seg" }, options.map(([id, text]) => (0, import_react53.createElement)("button", {
+function PlainChoice({ label: label2, value, options: options2, pick: pick2, disabled = false }) {
+  return (0, import_react53.createElement)(Segmented, { label: label2, value, className: "bt-look-seg" }, options2.map(([id, text]) => (0, import_react53.createElement)("button", {
     key: id,
     type: "button",
     "aria-pressed": value === id,
@@ -76308,10 +76320,10 @@ function FailureCell({ node, sessionId, useRoster, useTurnClock, actions }) {
     setJoining({ from: bot.model });
     actions.signIn();
   };
-  const startNewPart = (options) => {
+  const startNewPart = (options2) => {
     setSwitching("busy");
     setError("");
-    const request2 = options === void 0 ? actions.newPart(bot.id, sessionId) : actions.newPart(bot.id, sessionId, options);
+    const request2 = options2 === void 0 ? actions.newPart(bot.id, sessionId) : actions.newPart(bot.id, sessionId, options2);
     void Promise.resolve(request2).then(() => setSwitching("sent"), (failure) => {
       setSwitching("idle");
       setError(hostText(failure?.message ?? String(failure)));
@@ -76341,8 +76353,8 @@ function FailureCell({ node, sessionId, useRoster, useTurnClock, actions }) {
       setError(hostText(failure?.message ?? String(failure)));
     });
   };
-  const button3 = (fix, primary) => {
-    const className = primary ? "bt-send bt-fail-go" : "bt-soft bt-soft-sm";
+  const button3 = (fix, primary2) => {
+    const className = primary2 ? "bt-send bt-fail-go" : "bt-soft bt-soft-sm";
     if (fix === "top-up") {
       return (0, import_react59.createElement)("a", { key: fix, className: `${className} bt-fail-link`, href: data.code === "ACCOUNT_QUOTA" ? topUp : TOP_UP_URL, target: "_blank", rel: "noopener noreferrer" }, FIX_LABELS[fix]());
     }
@@ -76353,7 +76365,7 @@ function FailureCell({ node, sessionId, useRoster, useTurnClock, actions }) {
     return (0, import_react59.createElement)("button", { key: fix, type: "button", className, "aria-expanded": toggles ? keying : void 0, onClick: () => runs[fix]() }, FIX_LABELS[fix](signedIn));
   };
   const paused = PAUSED_CODES.has(data.code);
-  const retryButton = (primary) => (0, import_react59.createElement)("button", { key: "retry", type: "button", className: primary ? "bt-send bt-fail-go" : "bt-soft bt-soft-sm", disabled: retry !== "idle", onClick: resume }, retry === "idle" ? paused ? t("Continue") : t("Retry") : paused ? t("Continuing…") : t("Retrying…"));
+  const retryButton = (primary2) => (0, import_react59.createElement)("button", { key: "retry", type: "button", className: primary2 ? "bt-send bt-fail-go" : "bt-soft bt-soft-sm", disabled: retry !== "idle", onClick: resume }, retry === "idle" ? paused ? t("Continue") : t("Retry") : paused ? t("Continuing…") : t("Retrying…"));
   const cleanPartButton = repeatedCleanPart ? (0, import_react59.createElement)("button", {
     key: "new-part",
     type: "button",
@@ -77923,9 +77935,9 @@ function decodeBase64Bytes(b64) {
   for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
   return out;
 }
-async function* fileChunks(call2, target2, options = {}) {
-  const { callBinary, signal, onProgress } = options;
-  const pipeline = Math.max(1, Math.min(2, Number.isInteger(options.pipeline) ? options.pipeline : callBinary ? 2 : 1));
+async function* fileChunks(call2, target2, options2 = {}) {
+  const { callBinary, signal, onProgress } = options2;
+  const pipeline = Math.max(1, Math.min(2, Number.isInteger(options2.pipeline) ? options2.pipeline : callBinary ? 2 : 1));
   const internalAbort = new AbortController();
   const onCallerAbort = () => internalAbort.abort(signal?.reason);
   if (signal) {
@@ -78592,8 +78604,8 @@ var sameMentionBots = (a, b2) => {
   }
   return true;
 };
-var sameBubbles = (a, b2) => sameStringList(a.texts, b2.texts) && a.selfId === b2.selfId && a.actions === b2.actions && a.streaming === b2.streaming && a.lang === b2.lang && a.sessionId === b2.sessionId && a.anchorSessionId === b2.anchorSessionId && a.anchor === b2.anchor && a.turn === b2.turn && a.messageId === b2.messageId && a.msgKey === b2.msgKey && sameLegacyList(a.legacyMsgKeys, b2.legacyMsgKeys) && a.useUi === b2.useUi && a.lead === b2.lead && a.mentions === b2.mentions && a.fold === b2.fold && a.whole === b2.whole && a.time === b2.time && a.mentionTime === b2.mentionTime && sameStringList(a.mentionTimesByText, b2.mentionTimesByText) && a.mentionRefsByText === b2.mentionRefsByText && a.textInteractionSource === b2.textInteractionSource && sameMentionBots(a.roster?.bots, b2.roster?.bots) && a.roster?.byId?.[a.selfId]?.name === b2.roster?.byId?.[b2.selfId]?.name;
-var Bubbles = memo(function Bubbles2({ texts: texts2, roster, selfId, actions, streaming, sessionId, anchorSessionId, anchor = true, turn, messageId, msgKey, legacyMsgKeys, useUi, lead, mentions, lang, fold = FOLD_AT, whole: whole2, time, mentionTime = time, mentionTimesByText, mentionRefsByText, textInteractionSource }) {
+var sameBubbles = (a, b2) => sameStringList(a.texts, b2.texts) && a.selfId === b2.selfId && a.actions === b2.actions && a.streaming === b2.streaming && a.lang === b2.lang && a.sessionId === b2.sessionId && a.anchorSessionId === b2.anchorSessionId && a.anchor === b2.anchor && a.turn === b2.turn && a.messageId === b2.messageId && a.msgKey === b2.msgKey && sameLegacyList(a.legacyMsgKeys, b2.legacyMsgKeys) && a.useUi === b2.useUi && a.speaker === b2.speaker && a.lead === b2.lead && a.mentions === b2.mentions && a.fold === b2.fold && a.whole === b2.whole && a.time === b2.time && a.mentionTime === b2.mentionTime && sameStringList(a.mentionTimesByText, b2.mentionTimesByText) && a.mentionRefsByText === b2.mentionRefsByText && a.textInteractionSource === b2.textInteractionSource && sameMentionBots(a.roster?.bots, b2.roster?.bots) && a.roster?.byId?.[a.selfId]?.name === b2.roster?.byId?.[b2.selfId]?.name;
+var Bubbles = memo(function Bubbles2({ texts: texts2, speaker, roster, selfId, actions, streaming, sessionId, anchorSessionId, anchor = true, turn, messageId, msgKey, legacyMsgKeys, useUi, lead, mentions, lang, fold = FOLD_AT, whole: whole2, time, mentionTime = time, mentionTimesByText, mentionRefsByText, textInteractionSource }) {
   const onClick = (event) => {
     const target2 = mentionTarget(event);
     if (target2 === null) return;
@@ -78616,6 +78628,7 @@ var Bubbles = memo(function Bubbles2({ texts: texts2, roster, selfId, actions, s
   return (0, import_react65.createElement)(
     "div",
     { className: "bt-astack", "data-lead": lead ? "" : void 0, ...anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, "response", messageId) : void 0, onClickCapture: onClick },
+    speaker ? (0, import_react65.createElement)(SpeakerHead, { bot: speaker, time: mentionTime }) : null,
     cleaned.map(({ text, sourceIndex }, index) => {
       const first = index === 0;
       const last = index === cleaned.length - 1;
@@ -79029,7 +79042,7 @@ function AssistantCell({ node, groupPart, renderSlot, renderMessageImages, loadI
   const gallery = images.length ? { images, loadImage: loadImage2, align: "start" } : void 0;
   if (!gallery && texts2.length === 0 && !reasoning && relays.length === 0 && activity.length === 0) return (0, import_react65.createElement)(CellEmpty);
   const selfId = roster.byId[sessionId]?.id ?? sessionId;
-  const speaker = layoutOf(roster.prefs) === "flat" ? roster.byId[sessionId] : void 0;
+  const speaker = roster.byId[sessionId];
   const hasLeadingThought = shown && (turnReasoning(steps, data) !== "" || turnActivity(steps, data).length > 0);
   const head = speaker !== void 0 && opensReply(steps, data, shown) && (reasoning !== "" || activity.length > 0 || texts2.length > 0 && !(groupPart === "response" && hasLeadingThought));
   return (0, import_react65.createElement)(
@@ -79201,7 +79214,6 @@ function GroupMessage({ bot, text, texts: texts2 = [text], files = [], openFile,
     ),
     [safeBot.id, safeBot.name, safeBot.color, safeBot.avatar?.shape, safeBot.avatar?.color, safeBot.avatar?.image, actions, locale]
   );
-  const flat = layoutOf(roster?.prefs) === "flat";
   const took = Number.isFinite(duration) && duration >= 1e3 ? elapsedLabel(duration) : void 0;
   const quoteSession = sessionId ?? room2?.sessionId ?? room2?.id;
   const visibleTexts = (Array.isArray(texts2) ? texts2 : []).filter((entry) => typeof entry === "string" && entry !== "");
@@ -79214,17 +79226,17 @@ function GroupMessage({ bot, text, texts: texts2 = [text], files = [], openFile,
     { ref, className: "bt-group-msg", "data-bot-id": safeBot.id, ...messageAnchor(anchorSessionId, turn, "response", messageId, messageIds) },
     (0, import_react65.createElement)(
       "span",
-      { className: "bt-group-name", style: flat ? void 0 : { color: inkText(colorOf(safeBot)) } },
-      flat ? lead : null,
+      { className: "bt-group-name", style: { "--bt-sender": inkText(colorOf(safeBot)) } },
+      lead,
       safeBot.name,
       room2?.admin === safeBot.id ? (0, import_react65.createElement)("span", { className: "bt-group-role" }, t("Admin")) : null,
       Number.isFinite(time) ? (0, import_react65.createElement)("span", { className: "bt-group-time", title: clockLabel(time) }, messageClock(time)) : null,
       took ? (0, import_react65.createElement)("span", { className: "bt-group-took", title: t("Ran for {duration}", { duration: took }) }, took) : null
     ),
-    filesOnly ? flat ? fileCards : (0, import_react65.createElement)("div", { className: "bt-pfiles-row" }, lead, fileCards) : (0, import_react65.createElement)(
+    filesOnly ? (0, import_react65.createElement)("div", { className: "bt-pfiles-row" }, fileCards) : (0, import_react65.createElement)(
       import_react65.Fragment,
       null,
-      (0, import_react65.createElement)(Bubbles, { texts: visibleTexts, roster, selfId: safeBot.id, actions, sessionId: quoteSession, anchorSessionId, anchor: anchorSessionId === void 0, msgKey, legacyMsgKeys, useUi, lead: flat ? null : lead, whole: whole2, mentionTime: time, mentionTimesByText, mentionRefsByText: mentionRefsByText ?? (mentionRefs === void 0 ? void 0 : [mentionRefs]), textInteractionSource: true }),
+      (0, import_react65.createElement)(Bubbles, { texts: visibleTexts, roster, selfId: safeBot.id, actions, sessionId: quoteSession, anchorSessionId, anchor: anchorSessionId === void 0, msgKey, legacyMsgKeys, useUi, whole: whole2, mentionTime: time, mentionTimesByText, mentionRefsByText: mentionRefsByText ?? (mentionRefs === void 0 ? void 0 : [mentionRefs]), textInteractionSource: true }),
       fileCards
     ),
     changes === void 0 ? null : (0, import_react65.createElement)(ChangesCard, { changes, actions }),
@@ -79841,6 +79853,7 @@ function chatRow(row, key, { sessionId, selfId, roster, actions, useUi, hasUi, c
         key,
         texts: Array.isArray(row.texts) ? row.texts : [],
         roster,
+        speaker: showSpeaker ? roster?.byId?.[selfId] : void 0,
         selfId,
         actions,
         sessionId: hasUi ? sessionId : void 0,
@@ -79856,9 +79869,7 @@ function chatRow(row, key, { sessionId, selfId, roster, actions, useUi, hasUi, c
         textInteractionSource: true,
         locale
       });
-      const speaker = showSpeaker && layoutOf(roster?.prefs) === "flat" ? roster?.byId?.[selfId] : void 0;
-      const reply = speaker ? (0, import_react65.createElement)(import_react65.Fragment, { key }, (0, import_react65.createElement)(SpeakerHead, { bot: speaker, time: row.time }), bubbles) : bubbles;
-      return wrapBotReply ? wrapBotReply(reply, partSessionId, key) : reply;
+      return wrapBotReply ? wrapBotReply(bubbles, partSessionId, key) : bubbles;
     }
     case "btw":
       return cardBoundary("btw", (0, import_react65.createElement)(BtwCardView, { key, card: row.card, sessionId, actions, onDeleted: onBtwDelete }));
@@ -83937,25 +83948,88 @@ async function decisionKey(item) {
   return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
+// src/client/native-library.js
+var entryLimit = 300;
+var oneLine = (text) => text.replace(/\s+/g, " ").trim().replace(/^(?:[-*•]\s+)+/, "");
+function splitProfile(markdown) {
+  const cards = [];
+  let heading = "", buffer = "";
+  const flush = () => {
+    if (buffer) cards.push(heading + buffer);
+    buffer = "";
+  };
+  for (const line of markdown.split(/\r?\n/)) {
+    const title = /^#{1,6}\s+(.+)$/.exec(line.trim());
+    if (title) {
+      flush();
+      heading = title[1].trim().length <= 60 ? title[1].trim() + "：" : "";
+      if (heading) continue;
+    }
+    let text = oneLine(line);
+    if (!text) {
+      flush();
+      continue;
+    }
+    const limit = entryLimit - heading.length;
+    if (buffer && buffer.length + text.length + 1 > limit) flush();
+    while (text.length > limit) {
+      const part = text.slice(0, limit);
+      const boundary = Math.max(...["。", "！", "？", "；", ". ", " "].map((p) => part.lastIndexOf(p) + 1));
+      const end = boundary > limit / 2 ? boundary : limit - Number(/[\uD800-\uDBFF]$/.test(part));
+      cards.push(heading + part.slice(0, end).trim());
+      text = text.slice(end).trim();
+    }
+    buffer = buffer ? buffer + " " + text : text;
+  }
+  flush();
+  return cards;
+}
+async function loadLibrary2(targets, read, signal) {
+  const rows2 = [], failed = [];
+  let shared2 = false;
+  for (const target2 of targets) {
+    if (signal.aborted) break;
+    try {
+      const { entries: entries3 } = await read(target2.id);
+      for (const entry of entries3) {
+        if (entry.expired || entry.scope !== target2.scope && !(entry.scope === "team" && !shared2 && target2.scope === "own")) continue;
+        rows2.push({ ...entry, owner: target2.id, name: target2.name, key: JSON.stringify([entry.scope, target2.id, entry.id, entry.topic, entry.text]) });
+      }
+      if (target2.scope === "own") shared2 = true;
+    } catch {
+      failed.push(target2.name);
+    }
+  }
+  rows2.sort((a, b2) => Number(!!b2.pinned) - Number(!!a.pinned) || (b2.added ?? "").localeCompare(a.added ?? ""));
+  return { rows: rows2, failed };
+}
+
 // src/client/native-memory.js
 var import_react71 = require("react");
 var button = (text, onClick, props, icon4) => (0, import_react71.createElement)("button", { type: "button", className: "bt-board-btn", onClick, ...props }, icon4 && (0, import_react71.createElement)(icon4), text);
-var team = () => caption("全部 Bot", "All Bots");
+var primary = "bt-board-btn bt-mem-primary";
+var team = () => caption("全体共享", "Shared");
 var owner = (roster) => roster.mainBotIds?.[0] ?? roster.mainBotId ?? roster.bots[0]?.id;
 var scopeLabel2 = (source) => source.scope === "team" ? team() : (source.scope === "group" ? caption("群聊", "Group") : "Bot") + " · " + source.name;
-function Editor({ initial = "", cancel, save, busy }) {
+var scopeKey = (s) => s.scope === "team" ? "team" : s.scope + ":" + (s.owner ?? s.id);
+var options = (scopes) => scopes.map((s) => ({ value: scopeKey(s), label: scopeLabel2(s) }));
+function Editor({ initial = "", cancel, save, busy, title, children }) {
   const [text, setText] = (0, import_react71.useState)(initial);
+  const line = oneLine(text);
+  const long = line.length > entryLimit;
   return (0, import_react71.createElement)(
     "form",
-    { className: "bt-mem-editor", onSubmit: (e) => {
+    { className: "bt-mem-editor bt-board-box", onSubmit: (e) => {
       e.preventDefault();
-      if (text.trim() && !busy) save(text.trim());
+      if (line && !busy && !long) save(line);
     } },
+    (0, import_react71.createElement)("strong", null, title ?? caption("编辑后保留", "Edit and keep")),
+    children,
     (0, import_react71.createElement)("textarea", {
       autoFocus: true,
       value: text,
-      rows: 3,
-      maxLength: 500,
+      rows: 6,
+      disabled: busy,
       onChange: (e) => setText(e.target.value),
       placeholder: caption("写下一条需要记住的偏好或规则", "Add a preference or rule"),
       "aria-label": caption("记忆内容", "Memory text")
@@ -83963,31 +84037,169 @@ function Editor({ initial = "", cancel, save, busy }) {
     (0, import_react71.createElement)(
       "footer",
       null,
+      (0, import_react71.createElement)(
+        "small",
+        { role: long ? "alert" : void 0 },
+        (long ? caption("内容过长，可用「导入 Markdown」分卡。", "Use Markdown import to split long text. ") : "") + line.length + " / " + entryLimit
+      ),
       button(caption("取消", "Cancel"), cancel, { disabled: busy }),
-      (0, import_react71.createElement)("button", { type: "submit", className: "bt-board-btn bt-mem-primary", disabled: busy || !text.trim() }, caption("保存", "Save"))
+      (0, import_react71.createElement)("button", { type: "submit", className: primary, disabled: busy || !line || long }, caption("保存", "Save"))
     )
   );
 }
-function MemoryList({ id, scope, actions, readOnly, revision }) {
-  const [entries3, show2] = (0, import_react71.useState)(null);
+function ImportProfile({ target: target2, picker, close, actions, refresh, locked }) {
+  const [text, write] = (0, import_react71.useState)("");
+  const [cards, preview] = (0, import_react71.useState)(null);
+  const [busy, wait] = (0, import_react71.useState)(false);
+  const [error, report] = (0, import_react71.useState)("");
+  const [saved, count] = (0, import_react71.useState)(0);
+  const disabled = busy || locked;
+  const mounted2 = (0, import_react71.useRef)(true);
+  (0, import_react71.useEffect)(() => {
+    mounted2.current = true;
+    return () => {
+      mounted2.current = false;
+    };
+  }, []);
+  const selected = cards?.filter((c) => c.checked) ?? [];
+  const update = (i, patch) => preview((rows2) => rows2.map((c, j) => i === j ? { ...c, ...patch } : c));
+  const load = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = "";
+    wait(true);
+    report("");
+    try {
+      if (file.size > 1024 * 1024) throw new Error(caption("请选择 1 MiB 以内的 Markdown。", "Choose a Markdown file up to 1 MiB."));
+      write(await file.text());
+    } catch (e) {
+      report(e.message);
+    } finally {
+      wait(false);
+    }
+  };
+  const save = async () => {
+    if (disabled || !selected.length) return;
+    const done = /* @__PURE__ */ new Set();
+    wait(true);
+    report("");
+    try {
+      const { entries: entries3 } = await actions.memoryView(target2.id);
+      const known = new Set(entries3.filter((r) => !r.expired && r.scope === target2.scope).map((r) => r.text));
+      for (const c of selected) {
+        if (!mounted2.current) break;
+        const line = oneLine(c.text);
+        if (!known.has(line)) {
+          await actions.memoryAdd(target2.id, target2.scope, line);
+          count((n) => n + 1);
+          known.add(line);
+        }
+        done.add(c);
+      }
+    } catch (e) {
+      report(e.message);
+    } finally {
+      preview((rows2) => rows2.filter((c) => !done.has(c)));
+      wait(false);
+      if (done.size) refresh();
+    }
+  };
+  return (0, import_react71.createElement)(
+    "section",
+    { className: "bt-board-box bt-mem-editor" },
+    (0, import_react71.createElement)(
+      "div",
+      { className: "bt-board-line bt-mem-tools" },
+      (0, import_react71.createElement)("strong", null, caption("导入 Markdown", "Import Markdown")),
+      button(caption("关闭", "Close"), close, { disabled: busy })
+    ),
+    !cards ? [
+      (0, import_react71.createElement)("fieldset", { key: "destination", disabled: busy }, picker),
+      (0, import_react71.createElement)("small", { key: "note" }, caption("选择文件或粘贴正文。按标题与段落拆分，每张最多 300 字。只保存你勾选的内容。", "Choose a file or paste text. Preview sections of up to 300 characters and select which to keep.")),
+      (0, import_react71.createElement)("input", { key: "file", type: "file", accept: ".md,.markdown,text/markdown", disabled, onChange: load }),
+      (0, import_react71.createElement)("textarea", { key: "text", value: text, rows: 8, disabled, maxLength: 1048576, placeholder: caption("粘贴 Markdown 正文", "Paste Markdown"), onChange: (e) => write(e.target.value) }),
+      (0, import_react71.createElement)(
+        "footer",
+        { key: "actions" },
+        target2.instructions && button(caption("使用此 Bot 的说明", "Use Bot instructions"), () => write(target2.instructions), { disabled: disabled || !!text }),
+        button(caption("预览分卡", "Preview"), () => {
+          const parts = splitProfile(text);
+          if (!parts.length) return report(caption("没有可导入的正文", "No content found"));
+          report("");
+          preview(parts.map((value) => ({ text: value, checked: false })));
+        }, { disabled: disabled || !text.trim(), className: primary })
+      )
+    ] : (0, import_react71.createElement)(
+      "div",
+      { className: "bt-import-preview" },
+      (0, import_react71.createElement)(
+        "div",
+        { className: "bt-board-line bt-mem-tools" },
+        (0, import_react71.createElement)("strong", null, scopeLabel2(target2)),
+        (0, import_react71.createElement)("small", null, caption("已新增 ", "Added ") + saved + caption(" 条 · 自动跳过重复内容", " · Duplicates skipped"))
+      ),
+      cards.length ? (0, import_react71.createElement)("div", { className: "bt-import-list" }, cards.map((c, i) => (0, import_react71.createElement)(
+        "label",
+        { key: i },
+        (0, import_react71.createElement)("input", { type: "checkbox", checked: c.checked, disabled, onChange: (e) => update(i, { checked: e.target.checked }) }),
+        (0, import_react71.createElement)("textarea", { value: c.text, rows: 4, disabled, maxLength: entryLimit, onChange: (e) => update(i, { text: e.target.value }), "aria-label": caption("卡片 ", "Card ") + (i + 1) })
+      ))) : (0, import_react71.createElement)("p", null, caption("已处理所有卡片", "All cards processed")),
+      (0, import_react71.createElement)(
+        "footer",
+        null,
+        button(caption("返回正文", "Back to text"), () => {
+          preview(null);
+          report("");
+          count(0);
+        }, { disabled }),
+        cards.length > 0 && button(
+          selected.length === cards.length ? caption("清空选择", "Clear") : caption("全选", "Select all"),
+          () => preview(cards.map((c) => ({ ...c, checked: selected.length !== cards.length }))),
+          { disabled }
+        ),
+        cards.length > 0 && button(
+          caption("保存所选", "Save selected") + " · " + selected.length,
+          save,
+          { disabled: disabled || !selected.length || selected.some((c) => !oneLine(c.text)), className: primary }
+        )
+      )
+    ),
+    error && (0, import_react71.createElement)("div", { role: "alert" }, error)
+  );
+}
+function Memories({ roster, actions, revision }) {
+  const [filter, select] = (0, import_react71.useState)("all");
+  const [destination, setDestination] = (0, import_react71.useState)("");
+  const [library, show2] = (0, import_react71.useState)(null);
   const [error, fail2] = (0, import_react71.useState)("");
   const [editing, edit] = (0, import_react71.useState)(null);
   const [deleting, remove] = (0, import_react71.useState)(null);
   const [busy, wait] = (0, import_react71.useState)(false);
   const [query, search] = (0, import_react71.useState)("");
   const [version3, retry] = (0, import_react71.useState)(0);
+  const [limit, more] = (0, import_react71.useState)(60);
+  const refresh = () => retry((v) => v + 1);
+  const targets = [
+    ...roster.bots.map(({ id, name: name2, instructions }) => ({ id, name: name2, instructions, scope: "own" })),
+    ...roster.rooms.map(({ id, name: name2 }) => ({ id, name: name2, scope: "group" }))
+  ];
+  const scopes = owner(roster) ? [{ id: owner(roster), name: team(), scope: "team" }, ...targets] : targets;
+  const target2 = scopes.find((s) => scopeKey(s) === destination);
+  const key = JSON.stringify(targets.map(({ id, name: name2, scope }) => ({ id, name: name2, scope })));
   (0, import_react71.useEffect)(() => {
-    let stopped = false;
-    fail2("");
-    actions.memoryView(id).then((view) => {
-      if (!stopped) show2(view.entries);
-    }, (e) => {
-      if (!stopped) fail2(e.message);
+    if (!roster.ready) return;
+    const controller = new AbortController();
+    loadLibrary2(JSON.parse(key), actions.memoryView, controller.signal).then((result) => {
+      if (!controller.signal.aborted) show2(result);
     });
-    return () => {
-      stopped = true;
-    };
-  }, [id, actions, revision, version3]);
+    return () => controller.abort();
+  }, [key, actions, roster.ready, revision, version3]);
+  const start = (mode) => {
+    setDestination(filter === "all" ? scopeKey(targets.find((s) => s.id === owner(roster)) ?? targets[0]) : filter);
+    remove(null);
+    edit(mode);
+    fail2("");
+  };
   const change = async (task) => {
     wait(true);
     fail2("");
@@ -83995,68 +84207,155 @@ function MemoryList({ id, scope, actions, readOnly, revision }) {
       await task();
       edit(null);
       remove(null);
-      retry((v) => v + 1);
+      refresh();
     } catch (e) {
       fail2(e.message);
     } finally {
       wait(false);
     }
   };
-  const visible = entries3?.filter((row) => row.scope === scope && !row.expired && row.text.toLowerCase().includes(query.trim().toLowerCase()));
-  const disabled = readOnly || busy;
-  return (0, import_react71.createElement)(
-    "section",
-    { className: "bt-board-box" },
-    (0, import_react71.createElement)(
-      "div",
-      { className: "bt-board-line bt-mem-tools" },
-      (0, import_react71.createElement)("input", { type: "search", placeholder: caption("搜索记忆", "Search memories"), value: query, onChange: (e) => search(e.target.value) }),
-      button(caption("新增记忆", "Add memory"), () => {
-        edit("new");
-        remove(null);
-      }, { disabled }, PlusIcon)
-    ),
-    error && (0, import_react71.createElement)("p", { role: "alert" }, error, button(caption("重试", "Retry"), () => retry((v) => v + 1))),
-    editing === "new" && (0, import_react71.createElement)(Editor, { cancel: () => edit(null), busy: disabled, save: (text) => change(() => actions.memoryAdd(id, scope, text)) }),
-    !error && !visible && (0, import_react71.createElement)("p", null, caption("正在读取…", "Loading…")),
-    !visible?.length && visible && !editing && (0, import_react71.createElement)("p", null, query ? caption("没有匹配的记忆", "No matches") : caption("还没有记忆。可以直接新增，或从每周回顾中保留。", "Add a memory here or keep one from the weekly review.")),
-    visible?.map((row) => (0, import_react71.createElement)(
-      "article",
-      { key: row.id, className: "bt-mem-entry" },
-      (0, import_react71.createElement)("small", null, [row.pinned && caption("置顶", "Pinned"), row.topic, row.added].filter(Boolean).join(" · ")),
-      editing === row.id ? (0, import_react71.createElement)(Editor, { initial: row.text, cancel: () => edit(null), busy: disabled, save: (text) => change(() => actions.memoryEdit(id, row, text)) }) : (0, import_react71.createElement)("div", null, row.text),
-      !editing && !readOnly && (0, import_react71.createElement)("footer", null, deleting === row.id ? [
-        button(caption("取消", "Cancel"), () => remove(null), { key: "no", disabled }),
-        button(caption("确认删除", "Confirm deletion"), () => change(() => actions.memoryForget(id, row)), { key: "yes", disabled })
-      ] : [
-        button(caption("编辑", "Edit"), () => {
-          edit(row.id);
-          remove(null);
-        }, { key: "edit", disabled }),
-        button(caption("删除", "Delete"), () => remove(row.id), { key: "del", disabled })
-      ])
-    ))
+  const visible = (0, import_react71.useMemo)(() => library?.rows.filter((row) => (filter === "all" || scopeKey(row) === filter) && [row.text, row.topic, scopeLabel2(row)].join(" ").toLowerCase().includes(query.trim().toLowerCase())), [library, filter, query]);
+  const disabled = roster.readOnly || busy;
+  const picker = (0, import_react71.createElement)(
+    "label",
+    { className: "bt-mem-destination", key: "scope" },
+    caption("保存到", "Save to"),
+    (0, import_react71.createElement)(SelectMenu, { label: caption("保存到", "Save to"), value: destination, disabled, onChange: setDestination, options: options(scopes) })
   );
-}
-function Memories({ roster, actions, revision }) {
-  const [target2, select] = (0, import_react71.useState)("team");
-  const scopes = [
-    { id: owner(roster), name: team(), scope: "team" },
-    ...roster.bots.map((bot) => ({ id: bot.id, name: bot.name, scope: "own" })),
-    ...roster.rooms.map((room2) => ({ id: room2.id, name: room2.name, scope: "group" }))
-  ];
-  const selected = scopes.find((s) => s.scope + ":" + s.id === target2) ?? scopes[0];
   return (0, import_react71.createElement)(
     "div",
     { className: "bt-mem-page" },
-    (0, import_react71.createElement)("strong", null, caption("长期记忆", "Long-term memory")),
-    (0, import_react71.createElement)("small", null, caption("共享记忆对全部 Bot 生效。每个 Bot 和群聊也有自己的记忆。", "Shared memories apply to all Bots. Bots and groups also keep separate memories.")),
-    (0, import_react71.createElement)("div", { className: "bt-mem-scopes" }, scopes.map((s) => button(
-      scopeLabel2(s),
-      () => select(s.scope + ":" + s.id),
-      { key: s.scope + s.id, "aria-pressed": s === selected }
+    (0, import_react71.createElement)(
+      "div",
+      { className: "bt-board-line bt-mem-tools" },
+      (0, import_react71.createElement)("strong", null, caption("长期记忆", "Long-term memory") + (library ? " · " + library.rows.length : "")),
+      !editing && (0, import_react71.createElement)(
+        "div",
+        { className: "bt-mem-scopes" },
+        button(caption("导入 Markdown", "Import Markdown"), () => start("import"), { disabled: disabled || !targets.length }),
+        button(caption("新增记忆", "Add memory"), () => start("new"), { disabled: disabled || !targets.length, className: primary }, PlusIcon)
+      )
+    ),
+    library?.failed.length > 0 && (0, import_react71.createElement)("div", { role: "alert" }, caption("未能读取部分记忆 · ", "Could not load · ") + library.failed.join("、"), button(caption("重试", "Retry"), refresh)),
+    error && (0, import_react71.createElement)("div", { role: "alert" }, error),
+    editing && !target2 && typeof editing === "string" && button(caption("目标已变更，返回", "Target changed, back"), () => edit(null)),
+    editing === "import" && target2 && (0, import_react71.createElement)(ImportProfile, { picker, target: target2, actions, refresh, locked: disabled, close: () => edit(null) }),
+    editing === "new" && target2 && (0, import_react71.createElement)(Editor, {
+      title: caption("新增记忆", "Add memory"),
+      cancel: () => edit(null),
+      busy: disabled,
+      save: (text) => change(() => actions.memoryAdd(target2.id, target2.scope, text))
+    }, picker),
+    !editing && (0, import_react71.createElement)(
+      "div",
+      { className: "bt-mem-filters" },
+      (0, import_react71.createElement)("input", { type: "search", placeholder: caption("搜索内容、Bot 或群聊", "Search text, Bots and groups"), value: query, onChange: (e) => {
+        search(e.target.value);
+        more(60);
+      } }),
+      (0, import_react71.createElement)(SelectMenu, {
+        value: filter,
+        label: caption("记忆范围", "Memory scope"),
+        onChange: (value) => {
+          select(value);
+          more(60);
+          remove(null);
+        },
+        options: [{ value: "all", label: caption("全部记忆", "All memories") }, ...options(scopes)]
+      })
+    ),
+    !library && (0, import_react71.createElement)("small", null, caption("正在读取…", "Loading…")),
+    !visible?.length && visible && !editing && !library.failed.length && (0, import_react71.createElement)(
+      "small",
+      null,
+      query || filter !== "all" ? caption("没有匹配的记忆", "No matches") : caption("还没有记忆。可以新增、导入 Markdown 或从每周回顾中保留。", "Add a memory, import Markdown or review your week.")
+    ),
+    (0, import_react71.createElement)("div", { className: "bt-library-grid" }, visible?.slice(0, limit).map((row) => editing?.key === row.key ? (0, import_react71.createElement)(Editor, {
+      key: row.key,
+      title: caption("编辑记忆 · ", "Edit · ") + scopeLabel2(row),
+      initial: row.text,
+      cancel: () => edit(null),
+      busy: disabled,
+      save: (text) => change(() => actions.memoryEdit(row.owner, row, text))
+    }) : (0, import_react71.createElement)(
+      "article",
+      { key: row.key, className: "bt-library-row" },
+      (0, import_react71.createElement)("div", { className: "bt-board-line" }, (0, import_react71.createElement)("small", null, scopeLabel2(row)), (0, import_react71.createElement)("time", null, row.added)),
+      (row.pinned || row.topic) && (0, import_react71.createElement)("small", null, [row.pinned && caption("置顶", "Pinned"), row.topic].filter(Boolean).join(" · ")),
+      (0, import_react71.createElement)("div", { className: "bt-library-content" }, row.text),
+      /\.m(?:d|arkdown)\b/i.test(row.text) && (0, import_react71.createElement)("small", null, caption("含文件引用 · 仅保存了上方文字。可导入 Markdown 正文。", "File reference · Only this text is stored. Import the Markdown to include its contents.")),
+      !editing && !roster.readOnly && (0, import_react71.createElement)("footer", null, deleting === row.key ? [
+        button(caption("取消", "Cancel"), () => remove(null), { key: "no", disabled }),
+        button(caption("确认删除", "Confirm deletion"), () => change(() => actions.memoryForget(row.owner, row)), { key: "yes", disabled })
+      ] : [
+        button(caption("编辑", "Edit"), () => {
+          edit(row);
+          remove(null);
+          fail2("");
+        }, { key: "edit", disabled }),
+        button(caption("删除", "Delete"), () => remove(row.key), { key: "del", disabled })
+      ])
     ))),
-    selected.id && (0, import_react71.createElement)(MemoryList, { key: selected.scope + selected.id, ...selected, actions, revision, readOnly: roster.readOnly })
+    visible?.length > limit && button(caption("显示更多", "Show more"), () => more((n) => n + 60))
+  );
+}
+function ReviewCard({ item, swipe, editing, edit, busy, readOnly, decide }) {
+  const drag = (0, import_react71.useRef)(null);
+  const [offset, move] = (0, import_react71.useState)(0);
+  const end = (e) => {
+    const start = drag.current;
+    if (start?.id !== e.pointerId) return;
+    drag.current = null;
+    move(0);
+    const dx = e.clientX - start.x;
+    if (e.type === "pointerup" && Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(e.clientY - start.y) * 1.5) {
+      decide(item, dx > 0 ? item.text : void 0);
+    }
+  };
+  const gesture = swipe && !busy && !editing && !readOnly ? {
+    onPointerDown(e) {
+      if (!e.isPrimary || e.button !== 0 || e.target.closest("button")) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    },
+    onPointerMove(e) {
+      if (drag.current?.id === e.pointerId) move(Math.max(-105, Math.min(105, e.clientX - drag.current.x)));
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onLostPointerCapture: end
+  } : {};
+  const { source } = item;
+  if (editing === item.hash) return (0, import_react71.createElement)(Editor, {
+    title: caption("编辑后保留 · ", "Edit and keep · ") + scopeLabel2(source),
+    initial: item.text,
+    cancel: () => edit(null),
+    save: (text) => decide(item, text),
+    busy: busy || readOnly
+  });
+  return (0, import_react71.createElement)(
+    "article",
+    {
+      className: "bt-library-row",
+      "data-swipe": swipe || void 0,
+      ...gesture,
+      style: offset ? { transform: "translateX(" + offset + "px) rotate(" + offset / 26 + "deg)" } : void 0
+    },
+    (0, import_react71.createElement)(
+      "div",
+      { className: "bt-board-line" },
+      (0, import_react71.createElement)("small", null, scopeLabel2(source)),
+      swipe && (0, import_react71.createElement)("small", null, offset >= 80 ? caption("松开保留", "Release to keep") : offset <= -80 ? caption("松开舍弃", "Release to dismiss") : caption("← 左滑舍弃　右滑保留 →", "← Dismiss　Keep →"))
+    ),
+    source.name !== source.title && (0, import_react71.createElement)("small", null, source.title),
+    (0, import_react71.createElement)("div", { className: "bt-library-content" }, item.text),
+    !editing && (0, import_react71.createElement)(
+      "footer",
+      null,
+      button(caption("舍弃", "Dismiss"), () => decide(item), { disabled: busy }),
+      button(caption("编辑后保留", "Edit first"), () => edit(item.hash), { disabled: busy || readOnly }),
+      button(caption("保留", "Keep"), () => decide(item, item.text), { disabled: busy || readOnly, className: primary })
+    )
   );
 }
 var storageKey = "ds-bot.review.v1";
@@ -84068,6 +84367,13 @@ function decisions() {
   }
 }
 function Weekly({ env, roster }) {
+  const [swipe, toggle] = (0, import_react71.useState)(() => {
+    try {
+      return localStorage.getItem("ds-bot.review.swipe") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [opened, expand] = (0, import_react71.useState)(false);
   const [limit, more] = (0, import_react71.useState)(60);
   const [sources, setSources] = (0, import_react71.useState)(() => reviewSources(env.sessions.getSnapshot(), roster));
@@ -84148,7 +84454,23 @@ function Weekly({ env, roster }) {
   return (0, import_react71.createElement)(
     "div",
     { className: "bt-mem-page" },
-    (0, import_react71.createElement)("strong", null, caption("每周回顾 · 最近 7 天", "Weekly review · Last 7 days")),
+    (0, import_react71.createElement)(
+      "div",
+      { className: "bt-board-line bt-mem-tools" },
+      (0, import_react71.createElement)("strong", null, caption("每周回顾 · 最近 7 天", "Weekly review · Last 7 days")),
+      (0, import_react71.createElement)(
+        "div",
+        { className: "bt-mem-mode" },
+        caption("滑卡模式", "Swipe mode"),
+        (0, import_react71.createElement)(Switch, { on: swipe, label: caption("滑卡模式", "Swipe mode"), disabled: busy || !!editing, onChange: (value) => {
+          toggle(value);
+          try {
+            localStorage.setItem("ds-bot.review.swipe", String(value));
+          } catch {
+          }
+        } })
+      )
+    ),
     (0, import_react71.createElement)("small", null, caption("按需在本机筛选你明确表达的偏好。普通会话的建议由全部 Bot 共享，Bot 和群聊的建议只保留在各自范围。", "Find explicit preferences locally in your own messages. Ordinary chats suggest shared memories. Bot and group suggestions stay separate.")),
     error && (0, import_react71.createElement)("div", { role: "alert" }, error),
     items === null ? (0, import_react71.createElement)(
@@ -84204,24 +84526,77 @@ function Weekly({ env, roster }) {
         button(caption("重新选择会话", "Choose again"), () => {
           show2(null);
           fail2("");
-        }, { disabled: busy })
+          edit(null);
+        }, { disabled: busy || !!editing })
       ),
       !items.length && (0, import_react71.createElement)("p", null, caption("没有待确认的新建议", "No new suggestions to review")),
-      items.map((item) => (0, import_react71.createElement)(
-        "article",
-        { key: item.hash, className: "bt-mem-entry" },
-        (0, import_react71.createElement)("small", null, scopeLabel2(item.source) + (item.source.name === item.source.title ? "" : "　/　" + item.source.title)),
-        editing === item.hash ? (0, import_react71.createElement)(Editor, { initial: item.text, cancel: () => edit(null), save: (text) => decide(item, text), busy }) : (0, import_react71.createElement)("div", null, item.text),
-        !editing && (0, import_react71.createElement)(
-          "footer",
-          null,
-          button(caption("忽略", "Dismiss"), () => decide(item), { disabled: busy }),
-          button(caption("编辑后保留", "Edit first"), () => edit(item.hash), { disabled: busy || roster.readOnly }),
-          button(caption("保留", "Keep"), () => decide(item, item.text), { disabled: busy || roster.readOnly, className: "bt-board-btn bt-mem-primary" })
-        )
-      ))
+      (0, import_react71.createElement)(
+        "div",
+        { className: swipe ? "bt-review-deck" : "bt-library-grid" },
+        (swipe ? items.slice(0, 1) : items).map((item) => (0, import_react71.createElement)(ReviewCard, {
+          key: item.hash,
+          item,
+          swipe,
+          editing,
+          edit,
+          busy,
+          readOnly: roster.readOnly,
+          decide
+        }))
+      )
     )
   );
+}
+
+// src/client/native-threads.js
+init_text();
+function activityKey(items, sessions2) {
+  return items.map((item) => activityTime(sessions2.byId[currentPart(item)]?.updatedAt)).join(",");
+}
+function threadList(items, folders, key, tails) {
+  const times = key.split(",");
+  const ordered = orderConversations(items.map((item, i) => ({ item, i })), ({ item, i }) => Math.max(+times[i] || 0, activityTime(tails?.[item.id]?.lastAt), activityTime(item.lastAt))).map((entry) => entry.item);
+  const pinned = ordered.filter((item) => item.pinned);
+  const { rest, groups } = partition(ordered.filter((item) => !item.pinned), folders);
+  return { top: pinned.concat(rest), groups };
+}
+function threadWorking(work, id, group) {
+  if (group) return Boolean(work.rooms?.[id]?.some((entry) => entry.botId !== void 0));
+  const task = work.bots?.[id];
+  return Boolean(task && task.roomId === void 0);
+}
+function threadSignal({ pending, running, active, unread }) {
+  if (pending) return "waiting";
+  if (running) return "running";
+  if (unread && !active) return "unread";
+  return null;
+}
+function keepThreadWheel(event) {
+  const node = event.currentTarget;
+  if (!event.ctrlKey && !event.shiftKey && event.deltaY && node.scrollHeight > node.clientHeight) {
+    event.stopPropagation();
+  }
+}
+function memberStates(roster, statuses, sessions2, work) {
+  const bots = new Set(Object.keys(work.bots ?? {}).filter((id) => work.bots[id]));
+  const rooms = new Set(work.activeRooms);
+  for (const [room2, tasks] of Object.entries(work.rooms ?? {})) {
+    if (tasks.length) rooms.add(room2);
+    for (const task of tasks) if (task.botId) bots.add(task.botId);
+  }
+  const waiting = /* @__PURE__ */ new Set();
+  for (const request2 of work.approvals ?? []) {
+    if (request2.botId) waiting.add(request2.botId);
+    if (request2.roomId) waiting.add(request2.roomId);
+  }
+  const state = (item, active) => {
+    const id = currentPart(item);
+    const status = statuses.get(id);
+    if (item.blocked || status?.pendingInteraction != null || waiting.has(item.id)) return "2";
+    if (status?.running || sessions2.byId[id]?.running || active.has(item.id) || work.turns?.[id] > 0 || work.turns?.[item.id] > 0) return "1";
+    return "0";
+  };
+  return roster.bots.map((bot) => state(bot, bots)).join("") + roster.rooms.map((room2) => state(room2, rooms)).join("");
 }
 
 // src/client/bot-model-batch.js
@@ -84473,10 +84848,10 @@ function PresetIcon({ value }) {
   if (presetDanger(value)) return (0, import_react73.createElement)("svg", props, shield, (0, import_react73.createElement)("path", { d: "M10 6.75v3.5" }), (0, import_react73.createElement)("path", { d: "M10 13.25h.01" }));
   return (0, import_react73.createElement)("svg", props, shield);
 }
-function orderedPermissionOptions(options = []) {
+function orderedPermissionOptions(options2 = []) {
   const safe2 = [];
   const danger = [];
-  for (const option of options) {
+  for (const option of options2) {
     if (presetDanger(option.value)) danger.push(option);
     else safe2.push(option);
   }
@@ -84870,21 +85245,22 @@ function Member({ entry, env, roster, schedule }) {
   );
 }
 function Overview({ env, roster, schedule, go }) {
-  const status = useSource(env.status);
+  const snapshot = () => memberStates(roster, env.status.getSnapshot(), env.sessions.getSnapshot(), env.work.getSnapshot());
+  const subscribe2 = (0, import_react74.useMemo)(() => (listener) => {
+    const off = [env.work, env.status, env.sessions].map((source) => source.subscribe(listener));
+    return () => off.forEach((dispose) => dispose());
+  }, [env]);
+  const stateKey = (0, import_react74.useSyncExternalStore)(subscribe2, snapshot);
   const [query, search] = (0, import_react74.useState)("");
   const [filter, select] = (0, import_react74.useState)("all");
   const states = [
-    { tone: "green", text: label("空闲", "Idle") },
-    { tone: "blue", text: t("Working") },
+    { tone: "idle", text: label("空闲", "Idle") },
+    { tone: "green", text: label("工作中", "Working") },
     { tone: "orange", text: label("待处理", "Pending") }
   ];
-  const describe = (item, group) => {
-    const s = status.get(currentPart(item));
-    const state = states[item.blocked || s?.pendingInteraction !== void 0 ? 2 : s?.running ? 1 : 0];
-    return { item, group, state };
-  };
-  const bots = roster.bots.map((item) => describe(item, false));
-  const entries3 = [...bots, ...roster.rooms.map((item) => describe(item, true))];
+  const describe = (item, group, index) => ({ item, group, state: states[Number(stateKey[index])] });
+  const bots = roster.bots.map((item, index) => describe(item, false, index));
+  const entries3 = [...bots, ...roster.rooms.map((item, index) => describe(item, true, bots.length + index))];
   const visible = entries3.filter(({ item, group }) => (filter === "all" || group === (filter === "groups")) && item.name.toLowerCase().includes(query.trim().toLowerCase()));
   const disabled = !roster.ready || roster.readOnly;
   const { actions } = env;
@@ -85034,7 +85410,7 @@ var BOARD_CSS = `
 }
 .bt-board :is(nav,header,.bt-board-body){padding-inline:clamp(14px,2.1cqw,38px)}
 .bt-board header.bt-board-line{padding-block:21px 12px;padding-inline-end:52px;gap:12px}
-.bt-board :is(button,input):not(:where(.bt-native-prefs *)){display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:none;border:none;padding:0;font:inherit;color:inherit;min-width:0}
+.bt-board :is(button,input):not(:where(.bt-native-prefs *,.bt-switch)){display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:none;border:none;padding:0;font:inherit;color:inherit;min-width:0}
 .bt-board button:disabled{opacity:.55;cursor:default}
 .bt-board button svg,.bt-board label svg,.bt-board p svg{width:16px;height:16px;flex:none}
 .bt-board button:hover{color:var(--bb-blue)}
@@ -85067,6 +85443,7 @@ var BOARD_CSS = `
 .bt-board .bt-board-more{color:var(--bb-blue);font-size:12px}
 .bt-board .bt-board-more:hover{text-decoration:underline}
 .bt-board .bt-board-person .bt-board-rule button:first-child{color:var(--bb-muted)}
+.bt-board [data-tone=idle]{--tone:var(--bb-muted)}
 .bt-board [data-tone=green]{--tone:var(--bt-green)}
 .bt-board [data-tone=blue]{--tone:var(--bb-blue)}
 .bt-board [data-tone=orange]{--tone:var(--bt-warn)}
@@ -85106,7 +85483,7 @@ var BOARD_CSS = `
 }
 `;
 var MEMORY_CSS = `
-.bt-mem-page{display:grid;gap:12px;max-width:980px;margin-inline:auto}
+.bt-mem-page{display:grid;gap:12px;max-width:1080px;margin-inline:auto;grid-template-columns:minmax(0,1fr)}
 .bt-mem-page>small{line-height:1.7}
 .bt-mem-page .bt-board-btn[aria-pressed=true],.bt-mem-page .bt-mem-primary{background:var(--bt-accent);color:var(--bt-accent-ink)}
 .bt-mem-page input[type=search],.bt-mem-page textarea{background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:8px;padding:8px 12px;color:inherit;font:inherit;box-sizing:border-box;cursor:text;width:100%;min-width:0}
@@ -85115,9 +85492,32 @@ var MEMORY_CSS = `
 .bt-mem-tools input[type=search]{flex:1 1 180px;max-width:400px}
 .bt-mem-page footer,.bt-mem-scopes{display:flex;flex-wrap:wrap;gap:8px;margin-block:8px}
 .bt-mem-page footer{justify-content:flex-end}
-.bt-mem-entry{border-top:1px solid var(--bb-rule);margin-top:14px;padding-top:14px;overflow-wrap:anywhere}
-.bt-mem-entry small{color:var(--bb-blue);margin-bottom:6px}
-.bt-mem-entry>div{white-space:pre-wrap;font-size:14px}
+.bt-mem-page fieldset{border:none;margin:0;padding:0;min-width:0}
+.bt-mem-page .bt-sel{justify-content:space-between;background:var(--bt-card);color:var(--bb-ink);font:inherit;min-width:0;max-width:100%;padding:8px 12px;border:1px solid var(--bb-rule);border-radius:8px}
+.bt-mem-filters{display:grid;gap:12px;grid-template-columns:1fr minmax(140px,30%);margin-bottom:6px}
+.bt-library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:14px}
+.bt-library-row{background:var(--bb-fill);border:1px solid var(--bb-rule);padding:18px 20px;border-radius:12px;min-width:0;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.bt-library-row>.bt-board-line small:first-child{color:var(--bb-blue);font-weight:600;font-size:13px}
+.bt-library-row time{white-space:nowrap;font-size:12px}
+.bt-library-content{white-space:pre-wrap;font-size:15px;line-height:1.8;flex:1}
+.bt-library-row footer{margin:4px 0 0;border-top:1px solid var(--bb-rule);padding-top:12px}
+.bt-mem-editor{display:grid;grid-column:1/-1;gap:14px;grid-template-columns:minmax(0,1fr)}
+.bt-mem-editor textarea{display:block;width:100%;min-height:clamp(170px,26vh,350px);padding:15px 18px;font:inherit;font-size:16px;line-height:1.8;border-radius:8px}
+.bt-mem-editor textarea:focus,.bt-mem-page input[type=search]:focus{outline:2px solid var(--bb-blue);outline-offset:1px}
+.bt-mem-editor footer{align-items:center;margin:0}
+.bt-mem-editor footer small{margin-inline-end:auto}
+.bt-mem-mode,.bt-mem-destination{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bt-import-list{margin-block:14px;max-height:48vh;overflow:auto;padding:4px;display:grid;gap:12px}
+.bt-import-list label{display:flex;align-items:center;gap:12px}
+.bt-import-list textarea{min-height:96px;font-size:14px;padding:10px 12px;line-height:1.65}
+.bt-import-list input{accent-color:var(--bt-accent)}
+.bt-review-deck{padding:24px 0 32px;overflow:hidden}
+.bt-review-deck article{max-width:530px;min-height:250px;margin:auto;background:var(--bt-card);box-shadow:0 9px 0 -4px var(--bb-rule),0 18px 0 -8px var(--bb-fill);touch-action:pan-y;user-select:none;cursor:grab}
+.bt-review-deck article:active{cursor:grabbing}
+.bt-review-deck .bt-library-content{display:grid;align-items:center;font-size:18px;padding:14px 2px}
+.bt-review-deck footer{justify-content:space-between}
+.bt-mem-page .bt-mem-primary:hover{color:var(--bt-accent-ink);filter:brightness(1.1)}
+@container (max-width:520px){.bt-mem-filters{grid-template-columns:1fr}.bt-library-row{padding:12px}}
 .bt-mem-page summary{cursor:pointer;padding-block:14px}
 .bt-mem-pick{max-height:44vh;overflow:auto}
 .bt-mem-pick label{display:flex;gap:10px;align-items:center;border-top:1px solid var(--bb-rule);padding:10px 4px;cursor:pointer}
@@ -85125,36 +85525,6 @@ var MEMORY_CSS = `
 .bt-mem-pick input{accent-color:var(--bt-accent)}
 .bt-mem-page [role=alert]{color:var(--bt-warn)}
 `;
-
-// src/client/native-threads.js
-init_text();
-function activityKey(items, sessions2) {
-  return items.map((item) => activityTime(sessions2.byId[currentPart(item)]?.updatedAt)).join(",");
-}
-function threadList(items, folders, key, tails) {
-  const times = key.split(",");
-  const ordered = orderConversations(items.map((item, i) => ({ item, i })), ({ item, i }) => Math.max(+times[i] || 0, activityTime(tails?.[item.id]?.lastAt), activityTime(item.lastAt))).map((entry) => entry.item);
-  const pinned = ordered.filter((item) => item.pinned);
-  const { rest, groups } = partition(ordered.filter((item) => !item.pinned), folders);
-  return { top: pinned.concat(rest), groups };
-}
-function threadWorking(work, id, group) {
-  if (group) return Boolean(work.rooms?.[id]?.some((entry) => entry.botId !== void 0));
-  const task = work.bots?.[id];
-  return Boolean(task && task.roomId === void 0);
-}
-function threadSignal({ pending, running, active, unread }) {
-  if (pending) return "waiting";
-  if (running) return "running";
-  if (unread && !active) return "unread";
-  return null;
-}
-function keepThreadWheel(event) {
-  const node = event.currentTarget;
-  if (!event.ctrlKey && !event.shiftKey && event.deltaY && node.scrollHeight > node.clientHeight) {
-    event.stopPropagation();
-  }
-}
 
 // src/client/host-service.js
 var EMPTY_SESSION_STATUS = /* @__PURE__ */ new Map();
@@ -85248,7 +85618,7 @@ function createSessionStatusSource(ctx) {
 }
 
 // package.json
-var version2 = "0.6.3";
+var version2 = "0.6.4";
 
 // src/client/native-sidebar.js
 var import_react75 = require("react");
@@ -85413,14 +85783,14 @@ function NativeTeam({ env }) {
   const roster = useSource2(env.roster);
   const [target2, dialog] = (0, import_react75.useState)(null);
   const inChat = (0, import_react75.useSyncExternalStore)(env.surface.subscribe, () => env.surface.getSnapshot().mode === "bot");
-  const options = useSource2(prefs);
+  const options2 = useSource2(prefs);
   const bootFailed = (0, import_react75.useSyncExternalStore)(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed);
-  const bots = useThreads(env.sessions, options.bots, roster.bots, options.botFolders, roster.botTails);
-  const rooms = useThreads(env.sessions, options.groups, roster.rooms, options.groupFolders);
+  const bots = useThreads(env.sessions, options2.bots, roster.bots, options2.botFolders, roster.botTails);
+  const rooms = useThreads(env.sessions, options2.groups, roster.rooms, options2.groupFolders);
   const section = (key, title, entries3, group) => {
-    const expanded = options[key];
+    const expanded = options2[key];
     const bucket = group ? "groupFolders" : "botFolders";
-    const folders = options[bucket];
+    const folders = options2[bucket];
     const list = group ? rooms : bots;
     const renderRow = (item) => (0, import_react75.createElement)(ChatRow, {
       key: item.id,
@@ -85430,7 +85800,7 @@ function NativeTeam({ env }) {
       dialog,
       inChat,
       readOnly: roster.readOnly,
-      previews: options.previews,
+      previews: options2.previews,
       roster: group ? roster : null,
       main: !group && isMainOf(roster, item.id),
       hidden: !group ? roster.exchangeTurns?.[currentPart(item)] : void 0,
@@ -85484,12 +85854,12 @@ function NativeTeam({ env }) {
     { ref: scroll, className: "bt-native-team", tabIndex: 0 },
     target2 && (0, import_react75.createElement)(FolderDialog, {
       ...target2,
-      folders: options[target2.group ? "groupFolders" : "botFolders"],
+      folders: options2[target2.group ? "groupFolders" : "botFolders"],
       close: () => dialog(null),
       save: (folders) => {
         const key = target2.group ? "groups" : "bots";
         prefs.change(target2.group ? "groupFolders" : "botFolders", folders);
-        if (!options[key]) prefs.change(key, true);
+        if (!options2[key]) prefs.change(key, true);
         dialog(null);
       }
     }),
@@ -85522,9 +85892,9 @@ function FontSize({ prefs, size }) {
 }
 function Preferences({ env }) {
   const { prefs } = env;
-  const options = useSource2(prefs);
+  const options2 = useSource2(prefs);
   const widthLabel = caption("聊天宽度", "Chat width");
-  const setting = (key, label2) => (0, import_react75.createElement)(SwitchRow, { label: label2, on: options[key], onChange: (value) => prefs.change(key, value) });
+  const setting = (key, label2) => (0, import_react75.createElement)(SwitchRow, { label: label2, on: options2[key], onChange: (value) => prefs.change(key, value) });
   return (0, import_react75.createElement)(
     import_react75.Fragment,
     null,
@@ -85546,14 +85916,14 @@ function Preferences({ env }) {
         { label: widthLabel },
         (0, import_react75.createElement)(Choice, {
           label: widthLabel,
-          value: options.chatWidth,
+          value: options2.chatWidth,
           className: "bt-native-width",
           translate: false,
           options: [["standard", caption("标准", "Standard")], ["wide", caption("加宽", "Wide")], ["full", caption("全宽", "Full")]],
           pick: (value) => prefs.change("chatWidth", value)
         })
       ),
-      (0, import_react75.createElement)(FontSize, { prefs, size: options.fontSize }),
+      (0, import_react75.createElement)(FontSize, { prefs, size: options2.fontSize }),
       setting("bubbles", t("Show Bot replies in bubbles"))
     ),
     (0, import_react75.createElement)("h3", null, t("Performance")),
@@ -85662,11 +86032,11 @@ function installNativeSidebar(ctx, sources) {
   const protect = protectNewSession(ctx, env);
   const layer = ({ wide, children }) => (0, import_react75.createElement)(SidebarLayer, { env, protect, wide }, children);
   const section = ({ close }) => (0, import_react75.createElement)(NativeSettings, { env, close });
-  const add = (name2, options, component) => ctx.slots.inject(name2, () => ctx.slots.register({
+  const add = (name2, options2, component) => ctx.slots.inject(name2, () => ctx.slots.register({
     name: name2,
     id: "ds-bot",
     registrant: "ds-bot",
-    ...options
+    ...options2
   }, component));
   const key = "ds-bot-native-dashboard";
   const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS + MEMORY_CSS, "native");
@@ -90424,7 +90794,7 @@ function selectTrayBots({
     look
   }));
 }
-var botAvatarSvg = (shape, color, options) => characterStandaloneSvg(shape, color, options);
+var botAvatarSvg = (shape, color, options2) => characterStandaloneSvg(shape, color, options2);
 function shortFingerprint(text) {
   const h1 = fnv1a(text).toString(36);
   const mid = text.length > 64 ? text.slice(text.length >> 1, (text.length >> 1) + 64) : text;
@@ -90435,8 +90805,8 @@ function trayIconKey(look, { dark = false } = {}) {
   if (typeof look?.image === "string" && look.image !== "") return `img:${shortFingerprint(look.image)}`;
   return `char:${shapeRevision()}:${shapeId(look?.shape)}|${String(look?.color ?? "")}|${dark ? 1 : 0}`;
 }
-function cachedTrayBotIcon(look, options) {
-  return lruGet(iconCache, trayIconKey(look, options));
+function cachedTrayBotIcon(look, options2) {
+  return lruGet(iconCache, trayIconKey(look, options2));
 }
 function loadImage(src) {
   return new Promise((resolve2, reject) => {
@@ -91403,8 +91773,8 @@ function resolveMouseShortcutEvent(event, {
   }
   return { id: null, matchedId: null, bound: false, binding };
 }
-function matchMouseShortcutEvent(event, options = {}) {
-  return resolveMouseShortcutEvent(event, options).id;
+function matchMouseShortcutEvent(event, options2 = {}) {
+  return resolveMouseShortcutEvent(event, options2).id;
 }
 function visibleSidebarTargets(roster, sessionsById = {}, activeId = null, sectionFolds) {
   if (!roster) return [];
@@ -92761,10 +93131,10 @@ function NewChat({ mode, sectionId = null, paneLeft, roster, actions }) {
     await sendDraft(actions.send, draftSend, sessionId, text);
     return pendingSend.current === draftSend;
   };
-  const roomFor = async (members, options2) => {
-    const key = JSON.stringify([members, options2]);
+  const roomFor = async (members, options3) => {
+    const key = JSON.stringify([members, options3]);
     if (pendingRoom.current?.key === key) return pendingRoom.current.room;
-    const room2 = await actions.createRoom(members, options2);
+    const room2 = await actions.createRoom(members, options3);
     pendingRoom.current = { key, room: room2 };
     return room2;
   };
@@ -92857,27 +93227,27 @@ function NewChat({ mode, sectionId = null, paneLeft, roster, actions }) {
     actions.openSession(room2.id);
     close();
   });
-  const options = [];
+  const options2 = [];
   if (!group && picked.length === 0 && mode !== "search" && wanted === "") {
-    options.push({ key: "new", icon: (0, import_react96.createElement)(PlusIcon), label: t("Create new Bot"), run: createBot });
-    options.push({ key: "group", icon: (0, import_react96.createElement)(PeopleIcon), label: t("Create group chat"), run: () => {
+    options2.push({ key: "new", icon: (0, import_react96.createElement)(PlusIcon), label: t("Create new Bot"), run: createBot });
+    options2.push({ key: "group", icon: (0, import_react96.createElement)(PeopleIcon), label: t("Create group chat"), run: () => {
       setGroup(true);
       setCursor(0);
       inputRef.current?.focus();
     } });
     if ((roster.agents ?? []).length === 0 && actions.addAgent) {
-      options.push({ key: "agent", icon: (0, import_react96.createElement)(import_dsh_client_ui_primitives.FishLogo, { size: 16 }), label: t("Add DSH Agent"), run: () => run2(async () => {
+      options2.push({ key: "agent", icon: (0, import_react96.createElement)(import_dsh_client_ui_primitives.FishLogo, { size: 16 }), label: t("Add DSH Agent"), run: () => run2(async () => {
         await actions.addAgent();
         close();
       }) });
     }
   }
   for (const bot of matches2) {
-    options.push({ key: bot.id, bot, label: bot.name, hint: choosingAdmin ? t("Make admin") : group || picked.length > 0 ? t("Add to group chat") : void 0, run: () => openBot(bot) });
+    options2.push({ key: bot.id, bot, label: bot.name, hint: choosingAdmin ? t("Make admin") : group || picked.length > 0 ? t("Add to group chat") : void 0, run: () => openBot(bot) });
   }
-  if (wanted !== "" && !exact && mode !== "search") options.push({ key: "create", icon: (0, import_react96.createElement)(PlusIcon), label: t("Create new Bot “{name}”", { name: query.trim() }), run: createBot });
-  const active = Math.min(cursor, Math.max(options.length - 1, 0));
-  const listed = options.map((option) => option.key).join("\n");
+  if (wanted !== "" && !exact && mode !== "search") options2.push({ key: "create", icon: (0, import_react96.createElement)(PlusIcon), label: t("Create new Bot “{name}”", { name: query.trim() }), run: createBot });
+  const active = Math.min(cursor, Math.max(options2.length - 1, 0));
+  const listed = options2.map((option) => option.key).join("\n");
   const glide2 = useGlide(`${active}
 ${listed}`, { axis: "y", ...QUICK_EDGES });
   useFlip(glide2.box, listed, "[data-flip]");
@@ -92959,14 +93329,14 @@ ${listed}`, { axis: "y", ...QUICK_EDGES });
               if (event.key === "ArrowDown") {
                 event.preventDefault();
                 scrollActiveRef.current = true;
-                setCursor(Math.min(active + 1, options.length - 1));
+                setCursor(Math.min(active + 1, options2.length - 1));
               } else if (event.key === "ArrowUp") {
                 event.preventDefault();
                 scrollActiveRef.current = true;
                 setCursor(Math.max(active - 1, 0));
-              } else if (event.key === "Enter" && options[active]) {
+              } else if (event.key === "Enter" && options2[active]) {
                 event.preventDefault();
-                options[active].run();
+                options2[active].run();
               } else if (event.key === "Backspace" && query === "") unpick();
             }
           }),
@@ -92983,7 +93353,7 @@ ${listed}`, { axis: "y", ...QUICK_EDGES });
           "div",
           { ref: glide2.box, role: "listbox", "aria-label": t("Recipients"), className: "bt-drop-list" },
           (0, import_react96.createElement)("span", { ref: glide2.thumb, className: "bt-thumb", "aria-hidden": true }),
-          options.length === 0 ? (0, import_react96.createElement)("div", { className: "bt-hint" }, mode === "search" ? t("No Bots match") : t("Type a name to create a Bot")) : options.map((option, index) => (0, import_react96.createElement)(
+          options2.length === 0 ? (0, import_react96.createElement)("div", { className: "bt-hint" }, mode === "search" ? t("No Bots match") : t("Type a name to create a Bot")) : options2.map((option, index) => (0, import_react96.createElement)(
             "button",
             {
               key: option.key,
@@ -93226,7 +93596,7 @@ function ItemBody({ item, bot, payload, locked, summary, roster, actions, hooks,
     return pending;
   };
   const open = () => openItem(item, actions);
-  const compact2 = (label2, onClick, { disabled = false, primary = true, dotTone = null, secondary = null } = {}) => (0, import_react97.createElement)(DeepView, {
+  const compact2 = (label2, onClick, { disabled = false, primary: primary2 = true, dotTone = null, secondary = null } = {}) => (0, import_react97.createElement)(DeepView, {
     as: "div",
     className: "bt-ib-compact-card",
     ariaLabel: summary || void 0,
@@ -93239,8 +93609,8 @@ function ItemBody({ item, bot, payload, locked, summary, roster, actions, hooks,
         "span",
         { className: "bt-ib-actions" },
         (0, import_react97.createElement)("button", { type: "button", className: "bt-q-btn bt-ib-btn", disabled: (secondary.disabled ?? disabled) || locked, onClick: secondary.onClick }, t(secondary.label)),
-        (0, import_react97.createElement)("button", { type: "button", className: primary ? "bt-q-submit bt-ib-btn" : "bt-q-btn bt-ib-btn", disabled: disabled || locked, onClick }, t(label2))
-      ) : (0, import_react97.createElement)("button", { type: "button", className: primary ? "bt-q-submit bt-ib-btn" : "bt-q-btn bt-ib-btn", disabled: disabled || locked, onClick }, t(label2))
+        (0, import_react97.createElement)("button", { type: "button", className: primary2 ? "bt-q-submit bt-ib-btn" : "bt-q-btn bt-ib-btn", disabled: disabled || locked, onClick }, t(label2))
+      ) : (0, import_react97.createElement)("button", { type: "button", className: primary2 ? "bt-q-submit bt-ib-btn" : "bt-q-btn bt-ib-btn", disabled: disabled || locked, onClick }, t(label2))
     )
   });
   const openFallback = () => compact2("Open in chat", open, { primary: false });
@@ -93630,14 +94000,14 @@ function InboxPane({ paneLeft, modal, roster, actions, useSessions, useWork, use
   }, [sourcesKey]);
   const activeWho = who !== "all" && !sources.includes(who) ? "all" : who;
   const shown = visible.filter((item) => activeWho === "all" || item.botId === activeWho || item.roomId === activeWho);
-  const scopeKey = `${tab}\0${activeWho}`;
-  const scopeChanged = seenRef.current === null || seenRef.current.scope !== scopeKey;
+  const scopeKey2 = `${tab}\0${activeWho}`;
+  const scopeChanged = seenRef.current === null || seenRef.current.scope !== scopeKey2;
   const freshIds = scopeChanged ? NONE4 : items.filter((item) => !seenRef.current.ids.has(item.id)).map((item) => item.id);
   const freshKey = freshIds.join("\0");
   const itemsKey = items.map((item) => item.id).join("\0");
   (0, import_react97.useEffect)(() => {
-    if (seenRef.current === null || seenRef.current.scope !== scopeKey) {
-      seenRef.current = { scope: scopeKey, ids: new Set(items.map((item) => item.id)) };
+    if (seenRef.current === null || seenRef.current.scope !== scopeKey2) {
+      seenRef.current = { scope: scopeKey2, ids: new Set(items.map((item) => item.id)) };
       bornLiveRef.current.clear();
       return;
     }
@@ -93645,7 +94015,7 @@ function InboxPane({ paneLeft, modal, roster, actions, useSessions, useWork, use
       seenRef.current.ids.add(id);
       bornLiveRef.current.add(id);
     }
-  }, [scopeKey, freshKey, itemsKey]);
+  }, [scopeKey2, freshKey, itemsKey]);
   const prevWhoRef = (0, import_react97.useRef)({ tab, who: activeWho });
   (0, import_react97.useLayoutEffect)(() => {
     const prev = prevWhoRef.current;
@@ -95276,8 +95646,8 @@ function findTourTarget(dialogEl, targetKey) {
 }
 function resolveStep(dialogEl, step) {
   if (!step) return { step: null, targetEl: null };
-  const primary = findTourTarget(dialogEl, step.target);
-  if (primary || !step.fallback) return { step, targetEl: primary };
+  const primary2 = findTourTarget(dialogEl, step.target);
+  if (primary2 || !step.fallback) return { step, targetEl: primary2 };
   const fallback = findTourTarget(dialogEl, step.fallback.target);
   return fallback ? { step: step.fallback, targetEl: fallback } : { step, targetEl: null };
 }
@@ -95653,12 +96023,12 @@ async function savePreference(form, field, value) {
   const snapshot = form.getSnapshot();
   if (snapshot.status !== "ready" || !snapshot.writable || !await form.set(field, value)) throw new Error("preference write refused");
 }
-function PreferenceSelect({ label: label2, value, options, disabled, pick: pick2 }) {
+function PreferenceSelect({ label: label2, value, options: options2, disabled, pick: pick2 }) {
   const menu = useAnchoredMenu();
   (0, import_react103.useEffect)(() => {
-    if (disabled || options.length === 0) menu.close();
-  }, [disabled, options.length]);
-  const selected = options.find((option) => option.id === value);
+    if (disabled || options2.length === 0) menu.close();
+  }, [disabled, options2.length]);
+  const selected = options2.find((option) => option.id === value);
   const choose = (id) => {
     menu.button.current?.focus({ preventScroll: true });
     menu.close();
@@ -95675,7 +96045,7 @@ function PreferenceSelect({ label: label2, value, options, disabled, pick: pick2
       "data-danger": selected?.danger ? "" : void 0,
       "aria-haspopup": "menu",
       "aria-expanded": menu.isOpen,
-      disabled: disabled || options.length === 0,
+      disabled: disabled || options2.length === 0,
       onClick: () => {
         if (menu.isOpen) menu.close();
         else menu.open();
@@ -95686,7 +96056,7 @@ function PreferenceSelect({ label: label2, value, options, disabled, pick: pick2
           menu.open();
         }
       }
-    }, selected?.label ?? (options.length === 0 ? t("Loading…") : value ?? "")),
+    }, selected?.label ?? (options2.length === 0 ? t("Loading…") : value ?? "")),
     menu.shownPlace ? (0, import_react_dom20.createPortal)((0, import_react103.createElement)("div", {
       ref: menu.menu,
       role: "menu",
@@ -95697,7 +96067,7 @@ function PreferenceSelect({ label: label2, value, options, disabled, pick: pick2
       onKeyDown: (event) => {
         if (event.key === "Tab") menu.close();
       }
-    }, options.map((option) => (0, import_react103.createElement)("button", {
+    }, options2.map((option) => (0, import_react103.createElement)("button", {
       key: option.id,
       type: "button",
       role: "menuitemradio",
@@ -95707,7 +96077,7 @@ function PreferenceSelect({ label: label2, value, options, disabled, pick: pick2
     }, (0, import_react103.createElement)("span", { className: "bt-menu-label" }, option.label), option.id === value ? (0, import_react103.createElement)(CheckIcon) : null))), document.body) : null
   );
 }
-function PreferenceRow({ title, description, value, options, disabled, save, saveUnchanged = false }) {
+function PreferenceRow({ title, description, value, options: options2, disabled, save, saveUnchanged = false }) {
   const [busy, setBusy] = (0, import_react103.useState)(false);
   const [failed, setFailed] = (0, import_react103.useState)(false);
   return (0, import_react103.createElement)(
@@ -95723,7 +96093,7 @@ function PreferenceRow({ title, description, value, options, disabled, save, sav
     (0, import_react103.createElement)("div", { className: "bt-set-control" }, (0, import_react103.createElement)(PreferenceSelect, {
       label: title,
       value,
-      options,
+      options: options2,
       disabled: disabled || busy,
       pick: (next) => {
         if (next === value && !saveUnchanged) return;
@@ -95831,14 +96201,14 @@ function PermissionPreference({ preferences }) {
   }, [snapshot.writable, snapshot.status]);
   if (snapshot.status === "unavailable" || schema === void 0 || preferences.schema.nodeAtPath(schema, ["defaultPreset"]) === void 0) return null;
   const value = snapshot.value?.defaultPreset ?? catalog?.defaultPreset;
-  const options = permissionOptions(catalog, tr3);
+  const options2 = permissionOptions(catalog, tr3);
   return (0, import_react103.createElement)(
     import_react103.Fragment,
     null,
     (0, import_react103.createElement)(PreferenceRow, {
       title: t("Default permissions"),
       value,
-      options,
+      options: options2,
       disabled: snapshot.status !== "ready" || !snapshot.writable || catalog === null,
       save: (next) => next !== "danger-full-access" ? savePreference(form, "defaultPreset", next) : new Promise((resolve2, reject) => {
         setAcknowledged(false);
@@ -97926,11 +98296,11 @@ function useCookieImportFlow({ imports, botId = null, botIds = null, pageUrl = "
     if (r?.needsRemoteDebugging) setFlowTracked({ stage: "remote-debug", source, info: r });
     else showPicked(r, token);
   });
-  const applyImport = (options) => job(async (token) => {
+  const applyImport = (options2) => job(async (token) => {
     const current2 = flowRef.current;
     if (!current2?.id || targetBotIds.length === 0) return;
     const target2 = targetBotIds.length === 1 ? targetBotIds[0] : targetBotIds;
-    const report = await imports.apply(target2, current2.id, options);
+    const report = await imports.apply(target2, current2.id, options2);
     if (token !== reqRef.current) return;
     const sourceId = current2.preview?.source?.id;
     if (sourceId) {
@@ -98667,8 +99037,8 @@ function localizedNameFrom(locales) {
   const exact = locales[lang]?.name;
   if (typeof exact === "string" && exact.trim()) return exact.trim();
   const base = lang.split("-")[0];
-  const primary = locales[base]?.name;
-  if (typeof primary === "string" && primary.trim()) return primary.trim();
+  const primary2 = locales[base]?.name;
+  if (typeof primary2 === "string" && primary2.trim()) return primary2.trim();
   return null;
 }
 function isExternalBrowserPlugin(plugin) {
@@ -104346,8 +104716,8 @@ function localizedField(plugin, field) {
     const exact = locales[lang]?.[field];
     if (exact) return exact;
     const base = lang.split("-")[0];
-    const primary = locales[base]?.[field];
-    if (primary) return primary;
+    const primary2 = locales[base]?.[field];
+    if (primary2) return primary2;
   }
   return plugin[field] ?? "";
 }
@@ -110924,8 +111294,8 @@ function Pill({ state, text }) {
     (0, import_react128.createElement)("span", null, text)
   );
 }
-function Choice2({ label: label2, value, options, disabled, pick: pick2, Segmented: Segmented3 }) {
-  return (0, import_react128.createElement)(Segmented3, { label: label2, value, className: "bt-svc-seg" }, options.map(([id, text]) => (0, import_react128.createElement)("button", {
+function Choice2({ label: label2, value, options: options2, disabled, pick: pick2, Segmented: Segmented3 }) {
+  return (0, import_react128.createElement)(Segmented3, { label: label2, value, className: "bt-svc-seg" }, options2.map(([id, text]) => (0, import_react128.createElement)("button", {
     key: id,
     type: "button",
     "aria-pressed": value === id,
@@ -112102,12 +112472,12 @@ var full = (count) => {
 };
 var hitRate = (sum) => percent2(sum.cacheRead, sum.input + sum.cacheRead);
 var dateCache = /* @__PURE__ */ new Map();
-var dates = (options) => {
+var dates = (options2) => {
   const locale = dateLocale();
-  const key = `${locale}|${JSON.stringify(options)}`;
+  const key = `${locale}|${JSON.stringify(options2)}`;
   let fmt2 = dateCache.get(key);
   if (!fmt2) {
-    fmt2 = new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options });
+    fmt2 = new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options2 });
     dateCache.set(key, fmt2);
   }
   return fmt2;
@@ -112223,15 +112593,15 @@ function kindLabel(kind, botFocus) {
   const labels2 = { chat: botFocus ? t("Own chat") : t("Conversations"), group: t("Group chats"), compaction: t("Compaction and handoff"), image: t("Image reading"), memory: t("Memory"), "session-title": t("Titles"), btw: t("Side chat"), side: t("Side chat"), other: t("Other") };
   return labels2[kind] ?? kind;
 }
-function Tabs({ label: label2, value, options, onChange, boxRef }) {
-  const names = options.map(([, text]) => text).join("\n");
+function Tabs({ label: label2, value, options: options2, onChange, boxRef }) {
+  const names = options2.map(([, text]) => text).join("\n");
   const glide2 = useGlide(`${value}
 ${names}`, { box: boxRef });
   return (0, import_react131.createElement)(
     "div",
     { ref: glide2.box, className: "bt-us-tabs", role: "group", "aria-label": label2 },
     (0, import_react131.createElement)("span", { ref: glide2.thumb, className: "bt-thumb", "aria-hidden": true }),
-    options.map(([id, text, icon4]) => (0, import_react131.createElement)("button", { key: id, type: "button", "aria-pressed": value === id, onClick: () => onChange(id) }, icon4 ? (0, import_react131.createElement)(icon4) : null, text))
+    options2.map(([id, text, icon4]) => (0, import_react131.createElement)("button", { key: id, type: "button", "aria-pressed": value === id, onClick: () => onChange(id) }, icon4 ? (0, import_react131.createElement)(icon4) : null, text))
   );
 }
 function Stats({ range, total, previous }) {
@@ -117022,7 +117392,7 @@ function menuItemFor(key, actions, subject) {
       return { sep: true };
   }
 }
-function sideAppMenuItems(subject, actions, onView, extraItems = [], options = void 0) {
+function sideAppMenuItems(subject, actions, onView, extraItems = [], options2 = void 0) {
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   for (const item of Array.isArray(extraItems) ? extraItems : []) {
@@ -117030,7 +117400,7 @@ function sideAppMenuItems(subject, actions, onView, extraItems = [], options = v
     if (item.key) seen.add(item.key);
     out.push(item);
   }
-  for (const app of menuSideApps(options)) {
+  for (const app of menuSideApps(options2)) {
     const key = `side-app:${app.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -123800,10 +124170,10 @@ function installAgentForks({ sessions: sessions2, ownerOf, hasAgent, pending, ad
   };
   const original = sessions2.fork;
   const descriptor = Object.getOwnPropertyDescriptor(sessions2, "fork");
-  const wrapped = function(options) {
-    if (stopped) return Reflect.apply(original, this, [options]);
+  const wrapped = function(options2) {
+    if (stopped) return Reflect.apply(original, this, [options2]);
     const receiver = this;
-    const captured = ownerOf(options.sessionId) ?? pending.get(options.sessionId);
+    const captured = ownerOf(options2.sessionId) ?? pending.get(options2.sessionId);
     const task = (async () => {
       if (captured === void 0) {
         try {
@@ -123811,17 +124181,17 @@ function installAgentForks({ sessions: sessions2, ownerOf, hasAgent, pending, ad
         } catch {
         }
       }
-      const agentId = captured ?? ownerOf(options.sessionId) ?? pending.get(options.sessionId);
-      if (agentId === void 0) return Reflect.apply(original, receiver, [options]);
+      const agentId = captured ?? ownerOf(options2.sessionId) ?? pending.get(options2.sessionId);
+      if (agentId === void 0) return Reflect.apply(original, receiver, [options2]);
       let created;
       let adoption;
       const onCreated = (sessionId) => {
         created = sessionId;
         adoption = persist(remember(agentId, sessionId));
-        options.onCreated?.(sessionId);
+        options2.onCreated?.(sessionId);
       };
       try {
-        const child = await Reflect.apply(original, receiver, [{ ...options, onCreated }]);
+        const child = await Reflect.apply(original, receiver, [{ ...options2, onCreated }]);
         if (created === void 0 && typeof child === "string") onCreated(child);
         if (adoption !== void 0) await adoption;
         return child;
@@ -123968,7 +124338,7 @@ init_i18n();
 var inject = ["remote", "remote.workspaceFiles", "sessions", "uiWorkspace", "uiConversation", "uiSession", "slots", "theme", "layout"];
 var WINDOWS = globalThis.navigator?.userAgentData?.platform === "Windows" || String(globalThis.navigator?.platform ?? "").startsWith("Win");
 var SuppressTakeover = () => (0, import_react150.createElement)("span", { "data-bt-suppress-takeover": "", hidden: true });
-function apply(ctx, options) {
+function apply(ctx, options2) {
   ctx.effect(() => {
     const initialLocale = ctx.get("locale");
     let offInitial = initialLocale ? installLocale(initialLocale) : null;
@@ -124488,8 +124858,8 @@ ${rules.join("\n")}` : rules.join("\n");
           else if (roster.getSnapshot().mainBotId) actions.openSession(roster.getSnapshot().mainBotId);
         },
         renameAgentSession: (agentId, sessionId, title) => after(call("agent-rename", { agentId, sessionId, title })),
-        forkSession: async (sessionId, options2 = {}) => {
-          const atSeq = Number.isInteger(options2?.atSeq) ? options2.atSeq : options2?.seq;
+        forkSession: async (sessionId, options3 = {}) => {
+          const atSeq = Number.isInteger(options3?.atSeq) ? options3.atSeq : options3?.seq;
           const res = await after(call("session-fork", {
             sessionId,
             ...Number.isInteger(atSeq) && atSeq > 0 ? { atSeq } : {}
@@ -124773,11 +125143,11 @@ ${rules.join("\n")}` : rules.join("\n");
     return Bound;
   };
   const BOT_PRIORITY = -100;
-  const shadow = (name2, options2, component) => ctx.slots.inject(name2, () => ctx.slots.register({
+  const shadow = (name2, options3, component) => ctx.slots.inject(name2, () => ctx.slots.register({
     name: name2,
-    ...options2,
-    ...options2.priority === void 0 ? {} : { priority: freePriority(ctx.slots.entries(name2), options2) }
-  }, options2.inject === void 0 ? component : pinActions(component)));
+    ...options3,
+    ...options3.priority === void 0 ? {} : { priority: freePriority(ctx.slots.entries(name2), options3) }
+  }, options3.inject === void 0 ? component : pinActions(component)));
   const installHeader = () => ctx.slots.inject("conversation.session.header", () => installHeaderNavigation(ctx.slots, () => ({ ...face(), PendingLearning, inlineCleanHistory: true }), pinActions(HeaderPill), BOT_PRIORITY));
   const installAtMenu = () => {
     const fiber = ctx.inject(["inputTriggers"], (scope) => {
@@ -124854,7 +125224,7 @@ ${rules.join("\n")}` : rules.join("\n");
     [BROWSER_CSS, "browser"],
     [SIDE_APP_CSS, "side-apps"]
   ];
-  ctx.effect(() => installNativeSidebar(ctx, { dashboard: options?.dashboard, pull, prefs: nativePrefs, roster, actions, ui, surface, work, botCompletions, status: sessionStatus.source }), "ds-bot: native sidebar");
+  ctx.effect(() => installNativeSidebar(ctx, { dashboard: options2?.dashboard, pull, prefs: nativePrefs, roster, actions, ui, surface, work, botCompletions, status: sessionStatus.source }), "ds-bot: native sidebar");
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), "ds-bot: " + tag);
   }

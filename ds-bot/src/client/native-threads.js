@@ -39,3 +39,26 @@ export function keepThreadWheel(event) {
     event.stopPropagation()
   }
 }
+
+// Unlike a direct chat's indicator, a member's status includes its work in rooms.
+export function memberStates(roster, statuses, sessions, work) {
+  const bots = new Set(Object.keys(work.bots ?? {}).filter(id => work.bots[id]))
+  const rooms = new Set(work.activeRooms)
+  for (const [room, tasks] of Object.entries(work.rooms ?? {})) {
+    if (tasks.length) rooms.add(room)
+    for (const task of tasks) if (task.botId) bots.add(task.botId)
+  }
+  const waiting = new Set()
+  for (const request of work.approvals ?? []) {
+    if (request.botId) waiting.add(request.botId)
+    if (request.roomId) waiting.add(request.roomId)
+  }
+  const state = (item, active) => {
+    const id = currentPart(item)
+    const status = statuses.get(id)
+    if (item.blocked || status?.pendingInteraction != null || waiting.has(item.id)) return '2'
+    if (status?.running || sessions.byId[id]?.running || active.has(item.id) || work.turns?.[id] > 0 || work.turns?.[item.id] > 0) return '1'
+    return '0'
+  }
+  return roster.bots.map(bot => state(bot, bots)).join('') + roster.rooms.map(room => state(room, rooms)).join('')
+}

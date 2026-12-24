@@ -1,4 +1,4 @@
-> [DS Bot Native 0.6.3 使用与构建说明](README.md) · 会话置顶、最近活动排序、状态提示、文件夹和记忆工作台。下文为旧版与上游说明。
+> [DS Bot Native 0.6.4 使用与构建说明](README.md) · 会话置顶、最近活动排序、状态提示、文件夹和记忆工作台。下文为旧版与上游说明。
 
 > 当前仓库为 DS Bot 原生侧栏版。[下载 Linux x64 离线插件 0.5.7（.tgz）](https://github.com/Yangshford/DS-Bot-Native/releases/download/v0.5.7/yangyuchen-ds-bot-native-0.5.7.tgz) · [安装与升级说明](README.md) · [设置对照和 CPU 测试](docs/native-settings.zh.md)。下文为上游项目介绍。
 

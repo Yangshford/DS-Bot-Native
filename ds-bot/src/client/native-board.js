@@ -1,7 +1,8 @@
-import { createElement as h, useState, useSyncExternalStore } from 'react'
+import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
 import { Memories, Weekly } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
+import { memberStates } from './native-threads.js'
 import { currentPart } from './text.js'
 import { BotAvatar, RoomAvatar } from './mark.js'
 import { modelLine } from './bot-models-page.js'
@@ -84,21 +85,23 @@ function Member({ entry, env, roster, schedule }) {
 }
 
 function Overview({ env, roster, schedule, go }) {
-  const status = useSource(env.status)
+  // Subscribe to state changes only; token streaming should not repaint the board.
+  const snapshot = () => memberStates(roster, env.status.getSnapshot(), env.sessions.getSnapshot(), env.work.getSnapshot())
+  const subscribe = useMemo(() => listener => {
+    const off = [env.work, env.status, env.sessions].map(source => source.subscribe(listener))
+    return () => off.forEach(dispose => dispose())
+  }, [env])
+  const stateKey = useSyncExternalStore(subscribe, snapshot)
   const [query, search] = useState('')
   const [filter, select] = useState('all')
   const states = [
-    { tone: 'green', text: label('空闲', 'Idle') },
-    { tone: 'blue', text: t('Working') },
+    { tone: 'idle', text: label('空闲', 'Idle') },
+    { tone: 'green', text: label('工作中', 'Working') },
     { tone: 'orange', text: label('待处理', 'Pending') },
   ]
-  const describe = (item, group) => {
-    const s = status.get(currentPart(item))
-    const state = states[item.blocked || s?.pendingInteraction !== undefined ? 2 : s?.running ? 1 : 0]
-    return { item, group, state }
-  }
-  const bots = roster.bots.map(item => describe(item, false))
-  const entries = [...bots, ...roster.rooms.map(item => describe(item, true))]
+  const describe = (item, group, index) => ({ item, group, state: states[Number(stateKey[index])] })
+  const bots = roster.bots.map((item, index) => describe(item, false, index))
+  const entries = [...bots, ...roster.rooms.map((item, index) => describe(item, true, bots.length + index))]
   const visible = entries.filter(({ item, group }) =>
     (filter === 'all' || group === (filter === 'groups')) && item.name.toLowerCase().includes(query.trim().toLowerCase()))
   const disabled = !roster.ready || roster.readOnly
