@@ -95,13 +95,28 @@ const PET_ZONE = ':is(.bt-row,.bt-tile)>:is(.bt-mark,.bt-cluster),.bt-pet-zone'
 // pointer), kept until the mark goes, so it plays its way back to rest instead of
 // jumping there when the state ends. Marks that follow the pointer share one listener
 // in the live clock (avatar/live.js).
+// Native can pause all avatar rigs at once without affecting the desktop app.
+let staticMarks = false
+const markListeners = new Set()
+export function setStaticMarks(value) {
+  if (staticMarks === value) return
+  staticMarks = value
+  for (const notify of markListeners) notify(value)
+}
+
 function useLive(ref, { look, image, size, state, live, gaze, pokeable, seed }) {
   const awake = useRef(false)
+  const [paused, pause] = useState(staticMarks)
+  useEffect(() => {
+    markListeners.add(pause)
+    pause(staticMarks)
+    return () => { markListeners.delete(pause) }
+  }, [])
   if (live || gaze || pokeable || state !== 'idle') awake.current = true
   const shape = image ? `image:${image}` : look.shape
   useEffect(() => {
     const node = ref.current
-    if (!awake.current || !node) return undefined
+    if (!awake.current || !node || paused) return undefined
     const def = image ? undefined : shapeOf(look.shape)
     const mark = new LiveMark(node, { look: { shape: image ? 'image' : shapeId(look.shape), color: look.color }, def, size, seed, live, state, canvas: !image, follow: gaze })
     const zone = live || pokeable ? node.parentElement?.closest(PET_ZONE) ?? (node.matches(PET_ZONE) ? node : pokeable ? node : null) : null
@@ -117,7 +132,7 @@ function useLive(ref, { look, image, size, state, live, gaze, pokeable, seed }) 
       zone?.removeEventListener('pointerleave', leave)
       mark.destroy()
     }
-  }, [awake.current, shape])
+  }, [awake.current, shape, paused])
   useEffect(() => { ref.current?.__btLive?.update({ look: image ? undefined : { shape: shapeId(look.shape), color: look.color }, def: image ? undefined : shapeOf(look.shape), size, live, state, follow: gaze }) }, [look.color, size, live, state, gaze])
 }
 

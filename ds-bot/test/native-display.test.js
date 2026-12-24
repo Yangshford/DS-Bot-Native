@@ -2,6 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { displayOptions, duplicateRows, duplicateCss } from '../src/client/native-display.js'
 
+test('chat width defaults to wide on upgrade and only persists supported choices', () => {
+  for (const chatWidth of ['standard', 'wide', 'full']) assert.equal(displayOptions({ chatWidth }).chatWidth, chatWidth)
+  for (const chatWidth of [undefined, true, 'toString', '__proto__', '3000px']) assert.equal(displayOptions({ chatWidth }).chatWidth, 'wide')
+})
+
 test('sidebar preferences migrate independently of chat typography', () => {
   const prefs = displayOptions({ previews: false, lowPower: false })
   assert.equal(prefs.previews, false)

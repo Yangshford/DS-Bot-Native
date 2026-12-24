@@ -1,13 +1,16 @@
 import { BoardLink, Dashboard } from './native-board.js'
-import { BOARD_CSS } from './native-board-css.js'
+import { BOARD_CSS, MEMORY_CSS } from './native-board-css.js'
 import { createElement as h, Fragment, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo } from './memo.js'
 import { createPortal } from 'react-dom'
 import { createSource, isMainOf } from './sources.js'
-import { currentPart, previewOf } from './text.js'
+import { activityKey, keepThreadWheel, threadList, threadSignal, threadWorking } from './native-threads.js'
+import { FolderDialog, caption } from './native-folders.js'
+import { currentPart, outlinePreview, turnOutlineOf } from './text.js'
 import { BotAvatar, RoomAvatar } from './mark.js'
-import { ChevronRightIcon, GearIcon, PlusIcon, SearchIcon } from './icons.js'
-import { SettingRow, SwitchRow } from './ui/controls.js'
-import { displayOptions, duplicateCss, nativeDefaults } from './native-display.js'
+import { ChevronRightIcon, FolderIcon, DotsIcon, PinIcon, GearIcon, OverviewIcon, PlusIcon, SearchIcon } from './icons.js'
+import { Choice, SettingRow, SwitchRow } from './ui/controls.js'
+import { displayOptions, duplicateCss, nativeDefaults, sidebarOrderCss } from './native-display.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
 import { nativePages } from './native-settings.js'
@@ -84,15 +87,31 @@ function editChat(actions, item) {
   actions.showDetails(currentPart(item), 'settings')
 }
 
-function row(item, group, { roster, list, status, actions, previews, inChat }) {
+const ChatRow = memo(function ChatRow({ item, group, env, roster, main, hidden, tail, dialog, previews, inChat, readOnly }) {
+  const { actions, sessions, status } = env
   const id = currentPart(item)
-  const active = inChat && (list.byId[id]?.retainedBy?.mainView ?? 0) > 0
-  const state = status.get(id)
-  const unread = !active && state?.completionUnread
-  const pending = state?.pendingInteraction !== undefined
-  const preview = group ? item.preview || previewOf(list, id)
-    : previewOf(list, id, roster.exchangeTurns?.[id]) || roster.botTails?.[item.id]?.preview
-  const note = pending ? t('Waiting for your answer') : state?.running ? t('Working') : preview || item.role
+  const active = useSyncExternalStore(sessions.subscribe, () => inChat && (sessions.getSnapshot().byId[id]?.retainedBy?.mainView ?? 0) > 0)
+  const pending = useSyncExternalStore(status.subscribe, () => status.getSnapshot().get(id)?.pendingInteraction !== undefined)
+  const live = useSyncExternalStore(status.subscribe, () => status.getSnapshot().get(id)?.running === true)
+  const sessionRunning = useSyncExternalStore(sessions.subscribe, () => sessions.getSnapshot().byId[id]?.running === true)
+  const working = useSyncExternalStore(env.work.subscribe, () => threadWorking(env.work.getSnapshot(), item.id, group))
+  const completed = useSyncExternalStore(env.botCompletions.subscribe, () => !group && env.botCompletions.getSnapshot()[id] === true)
+  const hostUnread = useSyncExternalStore(status.subscribe, () => status.getSnapshot().get(id)?.completionUnread === true)
+  const outline = useSyncExternalStore(sessions.subscribe, () => previews && turnOutlineOf(sessions.getSnapshot(), id))
+  const preview = useMemo(() => outline && outlinePreview(outline, hidden), [outline, hidden])
+  const running = live || sessionRunning || working
+  const signal = threadSignal({ pending, running, active, unread: completed || (hostUnread && (group || !hidden?.length)) })
+  const hint = pending ? t('Waiting for your answer') : running ? t('Working') : caption('已完成，未读', 'Completed, unread')
+  const pinLabel = (item.pinned ? caption('取消置顶', 'Unpin') : caption('置顶', 'Pin')) + ' · ' + item.name
+  const [saving, setSaving] = useState(false)
+  const togglePin = async () => {
+    setSaving(true)
+    try { await actions.setFlags(item.id, { pinned: !item.pinned }) }
+    catch (error) { actions.reportError(error, 'pin') }
+    finally { setSaving(false) }
+  }
+  const message = group ? item.preview || preview : preview || tail
+  const note = pending || running ? hint : message || item.role
   const edit = group ? t('Group settings') : t('Edit Bot')
   return h('div', { className: 'bt-native-row', key: item.id, 'data-active': active || undefined },
     h('button', {
@@ -101,47 +120,87 @@ function row(item, group, { roster, list, status, actions, previews, inChat }) {
       onClick: () => actions.openSession(item.id),
     },
     group ? h(RoomAvatar, { room: item, roster, size: 28 })
-      : h(BotAvatar, { bot: item, main: isMainOf(roster, item.id), live: false, size: 28 }),
+      : h(BotAvatar, { bot: item, main, live: false, size: 28 }),
     h('span', { className: 'bt-native-text' },
       h('span', null, item.name),
       previews && note ? h('small', null, note) : null),
-    unread || pending || state?.running ? h('i', { className: 'bt-native-dot', title: pending ? t('Waiting for your answer') : state?.running ? t('Working') : t('Unread activity') }) : null),
-    iconButton(edit + ' · ' + item.name, GearIcon, () => editChat(actions, item)))
+    signal && h('i', { className: 'bt-native-dot', 'data-state': signal, role: 'img', 'aria-label': hint, title: hint })),
+    iconButton(edit + ' · ' + item.name, GearIcon, () => editChat(actions, item)),
+    h('button', { type: 'button', className: 'bt-native-icon bt-native-pin', title: pinLabel, 'aria-label': pinLabel,
+      'aria-pressed': !!item.pinned, disabled: saving || readOnly, onClick: togglePin }, h(PinIcon)),
+    iconButton(caption('移动到文件夹', 'Move to folder') + ' · ' + item.name, FolderIcon, () => dialog({ group, member: item })))
+})
+
+function WorkspaceFilter({ env }) {
+  const { workspaces } = env
+  const roster = useSource(env.roster)
+  const enabled = useSyncExternalStore(env.prefs.subscribe, () => env.prefs.getSnapshot().hideDuplicates)
+  const subscribe = useMemo(() => listener => workspaces ? workspaces.subscribe(listener) : () => {}, [workspaces])
+  const catalog = useSyncExternalStore(subscribe, () => workspaces?.getSnapshot())
+  const { byId, roomsById, ready, workspaceId } = roster
+  const css = useMemo(() => duplicateCss({ byId, roomsById, ready, workspaceId }, catalog), [byId, roomsById, ready, workspaceId, catalog])
+  return enabled && css ? h('style', null, css) : null
 }
 
-function WorkspaceFilter({ roster, workspaces }) {
-  const subscribe = useMemo(() => listener => workspaces.subscribe(listener), [workspaces])
-  const catalog = useSyncExternalStore(subscribe, () => workspaces.getSnapshot())
-  const { byId, roomsById, ready } = roster
-  const css = useMemo(() => duplicateCss({ byId, roomsById, ready }, catalog), [byId, roomsById, ready, catalog])
-  return css ? h('style', null, css) : null
+function useThreads(sessions, expanded, items, folders, tails) {
+  const key = useSyncExternalStore(sessions.subscribe, () => expanded ? activityKey(items, sessions.getSnapshot()) : '')
+  return useMemo(() => expanded ? threadList(items, folders, key, tails) : null, [expanded, items, folders, key, tails])
 }
 
 function NativeTeam({ env }) {
+  const scroll = useRef(null)
+  useLayoutEffect(() => {
+    const node = scroll.current
+    node.addEventListener('wheel', keepThreadWheel, { passive: true })
+    return () => node.removeEventListener('wheel', keepThreadWheel)
+  }, [])
   const { actions, prefs } = env
   const roster = useSource(env.roster)
-  const list = useSource(env.sessions)
-  const inChat = useSource(env.surface).mode === 'bot'
-  const status = useSource(env.status)
+  const [target, dialog] = useState(null)
+  const inChat = useSyncExternalStore(env.surface.subscribe, () => env.surface.getSnapshot().mode === 'bot')
   const options = useSource(prefs)
   const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
+  const bots = useThreads(env.sessions, options.bots, roster.bots, options.botFolders, roster.botTails)
+  const rooms = useThreads(env.sessions, options.groups, roster.rooms, options.groupFolders)
   const section = (key, title, entries, group) => {
     const expanded = options[key]
+    const bucket = group ? 'groupFolders' : 'botFolders'
+    const folders = options[bucket]
+    const list = group ? rooms : bots
+    const renderRow = item => h(ChatRow, {
+      key: item.id, item, group, env, dialog, inChat, readOnly: roster.readOnly, previews: options.previews,
+      roster: group ? roster : null, main: !group && isMainOf(roster, item.id),
+      hidden: !group ? roster.exchangeTurns?.[currentPart(item)] : undefined,
+      tail: !group ? roster.botTails?.[item.id]?.preview : undefined,
+    })
+    const toggle = id => prefs.change(bucket, folders.map(f => f.id === id ? { ...f, folded: !f.folded } : f))
     const add = group ? t('Create group chat') : t('New Bot')
     return h('section', { 'aria-label': title },
       h('div', { className: 'bt-native-head' },
         h('button', { className: 'bt-native-fold', type: 'button', 'aria-expanded': expanded, onClick: () => prefs.change(key, !expanded) },
           h(ChevronRightIcon), title, h('span', null, entries.length)),
         group ? null : iconButton(t('Search Bots, chats and messages'), SearchIcon, () => actions.openPalette()),
+        iconButton(caption('新建文件夹', 'New folder') + ' · ' + title, FolderIcon, () => dialog({ group })),
         iconButton(add, PlusIcon, () => {
           prefs.change(key, true)
           actions.openNewChat(group ? 'group' : 'create')
         }, !roster.ready || roster.readOnly)),
-      expanded ? entries.map(item => row(item, group, { roster, list, status, actions, inChat, previews: options.previews })) : null)
+      list?.top.map(renderRow),
+      list?.groups.map(({ folder, items }) => h('div', { className: 'bt-folder', key: folder.id },
+        h('div', { className: 'bt-native-head' },
+          h('button', { type: 'button', className: 'bt-native-fold', 'aria-expanded': !folder.folded, onClick: () => toggle(folder.id) },
+            h(ChevronRightIcon), h(FolderIcon), h('b', null, folder.name), h('span', null, items.length)),
+          iconButton(caption('管理文件夹', 'Manage folder') + ' · ' + folder.name, DotsIcon, () => dialog({ group, folder }))),
+        !folder.folded && items.map(renderRow))))
   }
-  return h('div', { className: 'bt-native-team' },
-    options.hideDuplicates && env.workspaces && h(WorkspaceFilter, { roster, workspaces: env.workspaces }),
-    env.openBoard && h(BoardLink, { env }),
+  return h('div', { ref: scroll, className: 'bt-native-team', tabIndex: 0 },
+    target && h(FolderDialog, { ...target, folders: options[target.group ? 'groupFolders' : 'botFolders'], close: () => dialog(null),
+      save: folders => {
+        const key = target.group ? 'groups' : 'bots'
+        prefs.change(target.group ? 'groupFolders' : 'botFolders', folders)
+        if (!options[key]) prefs.change(key, true)
+        dialog(null)
+      } }),
     section('bots', 'Bots', roster.bots, false),
     !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
     section('groups', t('Group chats'), roster.rooms, true))
@@ -165,6 +224,7 @@ function FontSize({ prefs, size }) {
 function Preferences({ env }) {
   const { prefs } = env
   const options = useSource(prefs)
+  const widthLabel = caption('聊天宽度', 'Chat width')
   const setting = (key, label) => h(SwitchRow, { label, on: options[key], onChange: value => prefs.change(key, value) })
   return h(Fragment, null,
     h('h3', null, t('Sidebar')),
@@ -173,6 +233,10 @@ function Preferences({ env }) {
       setting('hideDuplicates', t('Hide duplicate Bot and group chats in workspaces'))),
     h('h3', null, t('Bot conversations')),
     h('div', { className: 'bt-native-prefs' },
+      h(SettingRow, { label: widthLabel },
+        h(Choice, { label: widthLabel, value: options.chatWidth, className: 'bt-native-width', translate: false,
+          options: [['standard', caption('标准', 'Standard')], ['wide', caption('加宽', 'Wide')], ['full', caption('全宽', 'Full')]],
+          pick: value => prefs.change('chatWidth', value) })),
       h(FontSize, { prefs, size: options.fontSize }),
       setting('bubbles', t('Show Bot replies in bubbles'))),
     h('h3', null, t('Performance')),
@@ -234,6 +298,7 @@ function SidebarLayer({ env, protect, wide, children }) {
   const team = wide ? h(NativeTeam, { env }) : null
   return h(Fragment, null,
     h('div', { ref: anchor, style: { display: 'contents' }, onClickCapture: protect }, children),
+    h(WorkspaceFilter, { env }),
     column ? createPortal(team, column) : team)
 }
 
@@ -248,8 +313,8 @@ export function installNativeSidebar(ctx, sources) {
     name, id: 'ds-bot', registrant: 'ds-bot', ...options,
   }, component))
   const key = 'ds-bot-native-dashboard'
-  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS, 'native')
-  let offBoard
+  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS + MEMORY_CSS, 'native')
+  let offBoard, offIcon
   if (ctx.layout.selectPanel && ctx.layout.panelInfo) {
     env.Preferences = Preferences
     env.editChat = editChat
@@ -258,13 +323,31 @@ export function installNativeSidebar(ctx, sources) {
       if (ctx.layout.panelInfo.getSnapshot().activePanelId === key) ctx.layout.selectPanel(null)
     }
     offBoard = add('main', { key, priority: 0 }, () => h(Dashboard, { env }))
+    offIcon = add('sidebar.panellist', { id: key, label: () => env.dashboard?.title || 'DS Bot', order: 25 }, OverviewIcon)
   }
   const offSettings = add('settings.section', { label: 'DS Bot', order: 55 }, section)
   const offLayer = add('sidebar.session.action', {}, layer)
-  return () => { env.closeBoard?.(); offBoard?.(); offLayer(); offSettings(); offStyle() }
+  return () => { env.closeBoard?.(); offIcon?.(); offBoard?.(); offLayer(); offSettings(); offStyle() }
 }
 
 const NATIVE_CSS = `
+.bt-folder .bt-native-row{margin-inline-start:15px;border-inline-start:1px solid var(--dsw-alias-border-l3)}
+.bt-folder .bt-native-fold{color:var(--dsw-alias-label-primary);gap:6px}
+.bt-folder .bt-native-fold b{font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-folder .bt-native-fold svg:nth-child(2){width:15px;height:15px;transform:none;flex:none}
+.bt-folder-dialog{padding:18px;max-width:95vw;color:var(--bt-ink);font-size:14px}
+.bt-folder-dialog :is(form,.bt-folder-choices){display:grid;gap:8px;margin-top:12px;max-height:55vh;overflow:auto}
+.bt-folder-dialog input{background:var(--bt-hover);color:inherit;border:1px solid var(--bt-line);border-radius:8px;font:inherit;padding:9px;min-width:0}
+.bt-folder-dialog footer{display:flex;gap:5px;justify-content:flex-end;margin-top:8px}
+.bt-folder-dialog :is(footer,.bt-folder-choices) button{display:flex;align-items:center;gap:8px;text-align:left;background:none;border:none;color:inherit;font:inherit;cursor:pointer;border-radius:8px;padding:8px;overflow-wrap:anywhere}
+.bt-folder-dialog button:disabled{opacity:.5;cursor:default}
+.bt-folder-dialog button:hover{background:var(--bt-hover)}
+.bt-folder-dialog footer .bt-folder-save{background:var(--bt-accent);color:var(--bt-accent-ink);padding-inline:16px}
+.bt-folder-dialog footer .bt-folder-danger{margin-inline-end:auto;color:var(--bt-danger)}
+body[data-bt-effects=off] .bt-ui-dialog-mask:has(>.bt-folder-dialog),
+body[data-bt-effects=off] :is(.bt-native-team,.bt-board,.bt-folder-dialog,.bt-mark,.bt-island) *,
+body[data-bt-effects=off] :is(.bt-folder-dialog,.bt-mark,.bt-island,.bt-dialog){transition:none;animation:none;backdrop-filter:none}
+
 .bt-settings.bt-native-detail{--bt-set-nav-w:0px;--bt-set-w:min(780px,calc(100vw - 48px))}
 .bt-native-detail .bt-settings-main{width:100%}
 body[data-bt-effects=off] .bt-ui-dialog-mask:has(>.bt-settings),
@@ -277,17 +360,20 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 
 :has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
 [data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
-.bt-native-team{flex:none;order:-1;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);overflow:auto;scrollbar-width:thin;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
+${sidebarOrderCss}
+.bt-native-team{flex:none;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none;scrollbar-width:auto;scrollbar-gutter:stable;-webkit-app-region:no-drag;touch-action:pan-y pinch-zoom;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
 .bt-native-team button,.bt-native-link{appearance:none;display:flex;align-items:center;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
 .bt-native-team button:disabled{opacity:.4;cursor:default}
 .bt-native-head,.bt-native-row{display:flex;align-items:center;gap:2px;border-radius:8px}
 .bt-native-head{color:var(--dsw-alias-label-secondary,var(--bt-ink-2));font-size:12px;font-weight:500;margin:3px 0}
 .bt-native-fold{flex:1;gap:4px;height:26px}
-.bt-native-fold[aria-expanded=true] svg{transform:rotate(90deg)}
+.bt-native-fold[aria-expanded=true] svg:first-child{transform:rotate(90deg)}
 .bt-native-fold span{font-size:11px;opacity:.7}
 .bt-native-icon{width:24px;height:24px;justify-content:center;border-radius:6px;flex:none}
 .bt-native-icon svg{width:15px;height:15px}
 .bt-native-row{padding:0 4px}
+.bt-native-row .bt-native-icon{width:21px}
+.bt-native-row .bt-native-pin[aria-pressed=true]{opacity:1;color:var(--bt-accent)}
 .bt-native-row:hover,.bt-native-icon:hover,.bt-native-link:hover{background:color-mix(in srgb,currentColor 6%,transparent)}
 .bt-native-row[data-active]{background:color-mix(in srgb,currentColor 10%,transparent)}
 .bt-native-row .bt-native-icon{opacity:0}
@@ -296,7 +382,10 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 .bt-native-text{min-width:0;flex:1;line-height:18px;font-weight:500}
 .bt-native-text>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bt-native-text small,.bt-native-note{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
-.bt-native-dot{width:6px;height:6px;border-radius:50%;background:var(--bt-accent);flex:none}
+.bt-native-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.bt-native-dot[data-state=running]{background:var(--bt-green)}
+.bt-native-dot[data-state=unread]{background:var(--bt-accent)}
+.bt-native-dot[data-state=waiting]{background:var(--bt-warn)}
 .bt-native-settings{color:var(--dsw-alias-label-primary);font-size:14px}
 .bt-native-build{margin-inline-start:10px;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--bt-ink-2))}
 .bt-native-settings h2{font-size:20px;margin:0 0 20px}
@@ -308,6 +397,7 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 .bt-native-member>span:nth-child(2){flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .bt-native-prefs>*+*{border-top:1px solid var(--dsw-alias-border-l3)}
 .bt-native-prefs .bt-set-row{gap:8px;flex-wrap:wrap}
+.bt-native-prefs .bt-native-width button{padding-inline:9px}
 .bt-native-size{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .bt-native-size button{color:inherit;background:var(--bt-hover);font:inherit;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
 .bt-native-size button[aria-pressed=true]{color:var(--bt-accent)}

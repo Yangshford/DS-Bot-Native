@@ -1371,11 +1371,28 @@ test('a native session, a Bot and a room share one stable sidebar without auto-n
     assert.notEqual(ordinaryRow(), 'none')
     assert.deepEqual(host.calls.openedSessions, [])
     assert.equal(host.slots.entries('conversation.session.header').length, 0)
+    const signal = selector => container.querySelector(selector + ' .bt-native-dot')?.dataset.state
+    const bot = '[data-bot-id="bot-main"]'
+    const room = '[data-room-id="room-1"]'
+    act(() => host.sessionStatusStore.set(new Map([
+      ['bot-main', { running: true }], ['room-1', { completionUnread: true }],
+    ])))
+    assert.equal(signal(bot), 'running')
+    assert.equal(signal(room), 'unread')
+    act(() => host.sessionStatusStore.set(new Map([
+      ['bot-main', { completionUnread: true }], ['room-1', { pendingInteraction: {} }],
+    ])))
+    assert.equal(signal(bot), 'unread')
+    assert.equal(signal(room), 'waiting')
+    act(() => host.sessionStatusStore.set(new Map([
+      ['bot-main', { completionUnread: true }], ['room-1', { completionUnread: true }],
+    ])))
     for (const [id, attr] of [['bot-main', 'bot'], ['room-1', 'room']]) {
       const button = container.querySelector('[data-' + attr + '-id="' + id + '"]')
       act(() => button.click())
       assert.equal(host.calls.openedSessions.at(-1), id)
       await act(async () => { select(id); await delay(15) })
+      assert.equal(button.querySelector('.bt-native-dot'), null)
       assert.equal(button.getAttribute('aria-current'), 'page')
       assert.ok(host.slots.entries('conversation.session.header').length)
       assert.equal(container.querySelector('#new-session'), originalButton)

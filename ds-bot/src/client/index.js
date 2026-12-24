@@ -27,6 +27,8 @@ import { installDshAdapter } from './adapter-dsh.js'
 import { lookOf } from './mark.js'
 import { SIDEBAR_CSS } from './sidebar.js'
 import { bindNativeSettings } from './native-settings.js'
+import { setStaticMarks } from './mark.js'
+import { chatWidths } from './native-display.js'
 import { installNativeSidebar, nativePreferences, teamTarget } from './native-sidebar.js'
 import { frameLayout } from './frame-layout.js'
 import { installFrameWatch } from './frame-watch.js'
@@ -371,14 +373,15 @@ export function apply(ctx, options) {
       const id = themes[prefs.theme] ? prefs.theme : 'deepseek'
       const accent = isHex(prefs.accent) ? prefs.accent : undefined
       const motion = lowPower() ? 'quiet' : prefs.motion === 'quiet' || prefs.motion === 'lively' ? prefs.motion : 'normal'
-      const { bubbles, fontSize } = nativePrefs.getSnapshot()
+      const { bubbles, fontSize, chatWidth } = nativePrefs.getSnapshot()
       const layout = bubbles ? 'bubble' : 'flat'
       const effects = lowPower() ? 'off' : effectsOf(prefs)
       const width = widthOf(prefs)
       const flatWidth = flatWidthOf(prefs)
-      const next = `${id}|${JSON.stringify(themes[id])}|${accent ?? ''}|${motion}|${layout}|${fontSize}|${effects}|${width}|${flatWidth}|${registry.getSnapshot()}`
+      const next = `${id}|${JSON.stringify(themes[id])}|${accent ?? ''}|${motion}|${layout}|${fontSize}|${chatWidth}|${effects}|${width}|${flatWidth}|${registry.getSnapshot()}`
       if (next === key) return
       key = next
+      setStaticMarks(lowPower())
       if (document.body.dataset.btMotion !== motion) document.body.dataset.btMotion = motion
       if (document.body.dataset.btLayout !== layout) document.body.dataset.btLayout = layout
       if (document.body.dataset.btEffects !== effects) document.body.dataset.btEffects = effects
@@ -389,7 +392,7 @@ export function apply(ctx, options) {
       if (document.body.style.getPropertyValue('--bt-flat-w') !== flatW) document.body.style.setProperty('--bt-flat-w', flatW)
       // Never override DSH theme tokens, background, user styles or chrome.
       style.textContent = botOwnCss(themeCss({ ...themes[id], css: '' }, accent))
-        + (fontSize ? 'html body{--bt-content-fs:' + fontSize + 'px}' : '')
+        + 'html body{--bt-reading-width:' + chatWidths[chatWidth] + ';' + (fontSize ? '--bt-content-fs:' + fontSize + 'px' : '') + '}'
     }
     render()
     const offRoster = roster.subscribe(render)
@@ -399,6 +402,7 @@ export function apply(ctx, options) {
       offRoster()
       offRegistry()
       offLocal()
+      setStaticMarks(false)
       for (const field of ['btMotion', 'btLayout', 'btEffects', 'btOs']) delete document.body.dataset[field]
       document.body.style.removeProperty('--bt-msg-w')
       document.body.style.removeProperty('--bt-flat-w')
@@ -1074,7 +1078,7 @@ export function apply(ctx, options) {
   ]
   // Keep the additive rows and dialogs available from ordinary chats. Only our own
   // selectors and variables survive here. Session overrides have a shorter lifetime.
-  ctx.effect(() => installNativeSidebar(ctx, { dashboard: options?.dashboard, pull, prefs: nativePrefs, roster, actions, ui, surface, status: sessionStatus.source }), 'ds-bot: native sidebar')
+  ctx.effect(() => installNativeSidebar(ctx, { dashboard: options?.dashboard, pull, prefs: nativePrefs, roster, actions, ui, surface, work, botCompletions, status: sessionStatus.source }), 'ds-bot: native sidebar')
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), 'ds-bot: ' + tag)
   }

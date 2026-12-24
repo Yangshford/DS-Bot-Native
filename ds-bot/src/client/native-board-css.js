@@ -85,3 +85,24 @@ export const BOARD_CSS = `
   .bt-board-toolbar label{margin-left:0}
 }
 `
+
+export const MEMORY_CSS = `
+.bt-mem-page{display:grid;gap:12px;max-width:980px;margin-inline:auto}
+.bt-mem-page>small{line-height:1.7}
+.bt-mem-page .bt-board-btn[aria-pressed=true],.bt-mem-page .bt-mem-primary{background:var(--bt-accent);color:var(--bt-accent-ink)}
+.bt-mem-page input[type=search],.bt-mem-page textarea{background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:8px;padding:8px 12px;color:inherit;font:inherit;box-sizing:border-box;cursor:text;width:100%;min-width:0}
+.bt-mem-page textarea{resize:vertical}
+.bt-mem-tools{flex-wrap:wrap}
+.bt-mem-tools input[type=search]{flex:1 1 180px;max-width:400px}
+.bt-mem-page footer,.bt-mem-scopes{display:flex;flex-wrap:wrap;gap:8px;margin-block:8px}
+.bt-mem-page footer{justify-content:flex-end}
+.bt-mem-entry{border-top:1px solid var(--bb-rule);margin-top:14px;padding-top:14px;overflow-wrap:anywhere}
+.bt-mem-entry small{color:var(--bb-blue);margin-bottom:6px}
+.bt-mem-entry>div{white-space:pre-wrap;font-size:14px}
+.bt-mem-page summary{cursor:pointer;padding-block:14px}
+.bt-mem-pick{max-height:44vh;overflow:auto}
+.bt-mem-pick label{display:flex;gap:10px;align-items:center;border-top:1px solid var(--bb-rule);padding:10px 4px;cursor:pointer}
+.bt-mem-pick span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+.bt-mem-pick input{accent-color:var(--bt-accent)}
+.bt-mem-page [role=alert]{color:var(--bt-warn)}
+`

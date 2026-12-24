@@ -485,7 +485,10 @@ export function turnOutlineOf(list, id) {
 
 // Latest visible line for a sidebar row; Bot-to-Bot exchange turns stay out of it.
 export function previewOf(list, id, hiddenTurns = []) {
-  const outline = turnOutlineOf(list, id)
+  return outlinePreview(turnOutlineOf(list, id), hiddenTurns)
+}
+
+export function outlinePreview(outline, hiddenTurns = []) {
   if (!Array.isArray(outline)) return ''
   for (let index = outline.length - 1; index >= 0; index -= 1) {
     const entry = outline[index]

@@ -1,4 +1,5 @@
-import { createElement as h, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { createElement as h, useState, useSyncExternalStore } from 'react'
+import { Memories, Weekly } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
 import { currentPart } from './text.js'
@@ -7,7 +8,7 @@ import { modelLine } from './bot-models-page.js'
 import { presetName } from './permission-picker.js'
 import { nativePages } from './native-settings.js'
 import { nextText, useSchedulesState } from './schedules.js'
-import { OWNER, RANGES, compact, summarize } from './usage-data.js'
+import { OWNER, RANGES, summarize } from './usage-data.js'
 import { OverviewIcon, GearIcon, RefreshIcon, ArrowUpRightIcon, CalendarIcon, SearchIcon,
   PlusIcon, CloseIcon, MemoryIcon, SlidersIcon, ConnectorIcon, ImIcon, ApiIcon, LockIcon, TerminalIcon, ChevronRightIcon } from './icons.js'
 
@@ -27,42 +28,6 @@ export function teamWeek(view) {
     const kind = view.owners[row[OWNER]]?.kind
     return kind === 'bot' || kind === 'room'
   })
-}
-
-// The host may still be indexing on first open. Never scan on sidebar renders.
-function Week({ actions, expanded, open }) {
-  const [view, setView] = useState()
-  useEffect(() => {
-    let stopped = false
-    let timer
-    let retries = 3
-    async function read() {
-      try {
-        const data = await actions.usage()
-        if (stopped) return
-        setView(data ?? null)
-        if (data?.scanning && retries-- > 0) timer = setTimeout(read, 2500)
-      } catch { if (!stopped) setView(null) }
-    }
-    read()
-    return () => { stopped = true; clearTimeout(timer) }
-  }, [actions])
-  const week = useMemo(() => view && teamWeek(view), [view])
-  const max = Math.max(1, ...week?.buckets.map(day => day.sum.total) ?? [])
-  return h('section', { className: 'bt-board-box bt-board-week' },
-    h('div', { className: 'bt-board-line' },
-      h('strong', null, label('近 7 天用量', 'Last 7 days')),
-      expanded ? 'Bot · ' + t('Group chats') : button('bt-board-more', open, label('明细', 'Details'), ArrowUpRightIcon)),
-    week ? h('div', { className: 'bt-board-line' },
-      h('div', null, h('b', null, compact(week.total.total)), ' Token',
-        h('small', null, view.scanning ? label('统计中…', 'Indexing…') : label('今日 ', 'Today ') + compact(week.buckets.at(-1).sum.total))),
-      h('div', { className: 'bt-board-bars' }, week.buckets.map(({ key, sum }) =>
-        h('div', { key, title: key + ' · ' + sum.total + ' Token' },
-          h('i', { style: { height: Math.max(2, 46 * sum.total / max) } }), key.slice(8))))) :
-      h('p', null, view === null ? label('用量暂不可用', 'Usage unavailable') : '…'),
-    expanded && week && (week.owners.size ? [...week.owners].sort((a, b) => b[1].total - a[1].total).map(([i, sum]) =>
-      h('div', { key: i, className: 'bt-board-rule' }, view.owners[i].name || t('Group chat'), h('strong', null, compact(sum.total) + ' Token')))
-      : h('p', null, label('暂无用量记录', 'No usage recorded'))))
 }
 
 const links = [
@@ -118,7 +83,7 @@ function Member({ entry, env, roster, schedule }) {
       button('bt-board-more', () => actions.openSession(item.id), label('进入会话', 'Open chat'), ArrowUpRightIcon)))
 }
 
-function Overview({ env, roster, schedule, go, revision }) {
+function Overview({ env, roster, schedule, go }) {
   const status = useSource(env.status)
   const [query, search] = useState('')
   const [filter, select] = useState('all')
@@ -148,7 +113,7 @@ function Overview({ env, roster, schedule, go, revision }) {
           style: { flex: counts[i] } }))),
         h('div', { className: 'bt-board-legend' }, states.map(({ tone, text }, i) =>
           h('span', { key: tone, 'data-tone': tone }, text, h('b', null, counts[i]))))),
-      h(Week, { actions, key: revision, open: () => go('usage') })),
+      h(Agenda, { schedule, roster, actions })),
     h('div', { className: 'bt-board-line bt-board-toolbar' },
       h('strong', null, label('成员看板', 'Team board')),
       h('div', { className: 'bt-board-filter' }, [['all', label('全部', 'All')], ['bots', 'Bots'], ['groups', t('Group chats')]].map(([id, text]) =>
@@ -165,7 +130,11 @@ function Overview({ env, roster, schedule, go, revision }) {
         h('div', { className: 'bt-board-line' }, h('strong', null, label('常用设置', 'Quick settings')),
           button('bt-board-more', () => go('settings'), label('全部设置', 'All settings'), ArrowUpRightIcon)),
         h(Tools, { actions })),
-      h(Agenda, { schedule, roster, actions })))
+      h('section', { className: 'bt-board-box' },
+        h('div', { className: 'bt-board-line' }, h('strong', null, label('记忆', 'Memory'))),
+        h('div', { className: 'bt-mem-scopes' },
+          button('bt-board-btn', () => go('memory'), label('管理长期记忆', 'Manage memories'), MemoryIcon),
+          button('bt-board-btn', () => go('review'), label('回顾最近 7 天', 'Review last 7 days'), CalendarIcon)))))
 }
 
 export function Dashboard({ env }) {
@@ -181,18 +150,20 @@ export function Dashboard({ env }) {
     catch (error) { actions.reportError(error, 'dashboard') }
     finally { setBusy(false) }
   }
-  const tabs = [['overview', label('仪表盘', 'Overview')], ['schedule', t('Scheduled tasks')], ['usage', label('用量', 'Usage')],
+  const tabs = [['overview', label('看板', 'Overview')], ['memory', label('长期记忆', 'Long-term memory')],
+    ['review', label('每周回顾', 'Weekly review')], ['schedule', t('Scheduled tasks')],
     ...(dashboard?.extra ? [['extra', dashboard.label]] : []), ['settings', label('设置', 'Settings')]]
   return h('div', { className: 'bt-board' },
     h('header', { className: 'bt-board-line' },
       h('span', { className: 'bt-board-logo' }, h(OverviewIcon)),
-      h('div', { className: 'bt-board-identity' }, h('strong', null, name(env)), h('small', null, label('团队看板 · 任务调度 · 用量分析', 'Team · Schedules · Usage'))),
+      h('div', { className: 'bt-board-identity' }, h('strong', null, name(env)), h('small', null, label('团队与记忆', 'Team and memory'))),
       button('bt-board-btn', refresh, label('刷新', 'Refresh'), RefreshIcon, { disabled: busy }),
       button('bt-board-btn', env.closeBoard, null, CloseIcon, { 'aria-label': label('返回会话', 'Back to chat') })),
     h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': tab === key ? 'page' : undefined }))),
     h('div', { className: 'bt-board-body', key: tab },
-      tab === 'overview' && h(Overview, { env, roster, schedule, go, revision }),
-      tab === 'usage' && h(Week, { key: revision, actions, expanded: true }),
+      tab === 'overview' && h(Overview, { env, roster, schedule, go }),
+      tab === 'memory' && h(Memories, { roster, actions, revision }),
+      tab === 'review' && (roster.ready ? h(Weekly, { env, roster }) : '…'),
       tab === 'schedule' && h(Agenda, { schedule, roster, actions, full: true }),
       tab === 'extra' && h(dashboard.extra),
       tab === 'settings' && h('div', { className: 'bt-board-grid' },
