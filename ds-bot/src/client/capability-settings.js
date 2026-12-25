@@ -1,4 +1,5 @@
 import { createElement as h, Fragment, useEffect, useRef, useState } from 'react'
+import { caption } from './native-folders.js'
 import { PlusIcon } from './icons.js'
 import { t } from './i18n.js'
 import { Segmented } from './motion.js'
@@ -176,6 +177,9 @@ export function CapabilitiesPage({ roster, actions, run }) {
 }
 
 export function BotCapabilitiesCard({ bot, roster, actions, run, Card, disabled = false }) {
+  const [expanded, expand] = useState(false)
+  const [query, search] = useState('')
+  const [activeOnly, filter] = useState(false)
   const pending = useRef(new Map())
   const [, redraw] = useState(0)
   const refresh = () => redraw(value => value + 1)
@@ -213,9 +217,21 @@ export function BotCapabilitiesCard({ bot, roster, actions, run, Card, disabled 
   const modeOf = name => pending.current.get(name)?.desired ?? savedMode(name)
   const statuses = roster.capabilityStatuses?.[bot.id] ?? {}
   if (items.length === 0) return null
+  const active = items.filter(item => modeOf(item.name) !== 'off')
+  const matches = (activeOnly ? active : items).filter(item =>
+    [item.name, item.description].some(value => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase())))
   return h(Card, { title: t('Capabilities') },
+    h('div', { className: 'bt-set-row' },
+      h('span', { className: 'bt-set-hint' }, caption('已选 ', 'Selected ') + active.length + ' / ' + items.length),
+      h('button', { type: 'button', className: 'bt-soft', 'aria-expanded': expanded, onClick: () => expand(!expanded) },
+        expanded ? caption('收起', 'Collapse') : caption('配置能力', 'Configure capabilities'))),
+    expanded && h(Fragment, null,
+    h('div', { className: 'bt-set-row bt-cap-filter' },
+      h('input', { type: 'search', placeholder: caption('搜索名称或说明', 'Search name or description'), value: query, onChange: e => search(e.target.value) }),
+      h('label', null, h('input', { type: 'checkbox', checked: activeOnly, onChange: e => filter(e.target.checked) }), caption('仅已选', 'Selected only'))),
+    !matches.length && h('div', { className: 'bt-set-row' }, caption('没有匹配的能力', 'No matching capabilities')),
     h('div', { className: 'bt-set-row' }, h('span', { className: 'bt-set-hint bt-capability-hint' }, t('In catalog: the Bot loads this only when it needs it.'))),
-    items.map(item => {
+    matches.map(item => {
       const saved = savedMode(item.name)
       const mode = modeOf(item.name)
       const sources = mode !== 'always' ? items.filter(pack => pack.kind === 'pack' && pack.items?.includes(item.name)
@@ -236,5 +252,5 @@ export function BotCapabilitiesCard({ bot, roster, actions, run, Card, disabled 
           key: value, type: 'button', 'aria-pressed': mode === value, disabled,
           onClick: () => choose(item.name, saved, value),
         }, t(label)))))
-    }))
+    })))
 }

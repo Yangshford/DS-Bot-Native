@@ -1,9 +1,9 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
+import { ChiefEntry } from './native-chief.js'
 import { Memories, Weekly } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
 import { memberStates } from './native-threads.js'
-import { currentPart } from './text.js'
 import { BotAvatar, RoomAvatar } from './mark.js'
 import { modelLine } from './bot-models-page.js'
 import { presetName } from './permission-picker.js'
@@ -11,18 +11,13 @@ import { nativePages } from './native-settings.js'
 import { nextText, useSchedulesState } from './schedules.js'
 import { OWNER, RANGES, summarize } from './usage-data.js'
 import { OverviewIcon, GearIcon, RefreshIcon, ArrowUpRightIcon, CalendarIcon, SearchIcon,
-  PlusIcon, CloseIcon, MemoryIcon, SlidersIcon, ConnectorIcon, ImIcon, ApiIcon, LockIcon, TerminalIcon, ChevronRightIcon } from './icons.js'
+  PlusIcon, CloseIcon, MemoryIcon, SlidersIcon, LockIcon, TerminalIcon, ChevronRightIcon } from './icons.js'
 
 const useSource = source => useSyncExternalStore(source.subscribe, source.getSnapshot)
 const label = (zh, en) => language().startsWith('zh') ? zh : en
 const name = env => env.dashboard?.title || 'DS Bot'
 const button = (className, onClick, text, Icon, props) =>
   h('button', { type: 'button', className, onClick, ...props }, Icon && h(Icon), text)
-
-export function BoardLink({ env, close }) {
-  return button('bt-board-launch', () => { close?.(); env.openBoard() },
-    name(env) + label(' 看板', ' dashboard'), OverviewIcon)
-}
 
 export function teamWeek(view) {
   return summarize(view, RANGES.find(range => range.id === '7d'), row => {
@@ -33,7 +28,7 @@ export function teamWeek(view) {
 
 const links = [
   ['general', MemoryIcon], ['bot-models', SlidersIcon], ['schedules', CalendarIcon],
-  ['connectors', ConnectorIcon], ['im', ImIcon], ['local-agents', TerminalIcon], ['api', ApiIcon], ['secrets', LockIcon],
+  ['local-agents', TerminalIcon], ['secrets', LockIcon],
 ]
 
 function Tools({ actions, full }) {
@@ -71,7 +66,7 @@ function Member({ entry, env, roster, schedule }) {
       h('span', { className: 'bt-board-tag', 'data-tone': state.tone }, state.text)),
     h('button', {
       className: 'bt-board-member-info', type: 'button', title: label('打开详情与配置', 'Open details'),
-      onClick: () => { actions.openSession(item.id); actions.showDetails(currentPart(item)) },
+      onClick: () => actions.openSettings(group ? 'groups' : 'bots', item.id),
     },
     h('div', { className: 'bt-board-rule' }, group ? label('成员', 'Members') : label('模型', 'Model'), h('span', { title: info }, info || '—')),
     h('div', { className: 'bt-board-line' }, label('权限', 'Permissions'),
@@ -80,7 +75,7 @@ function Member({ entry, env, roster, schedule }) {
       h('span', null, (typeof item.workDir === 'string' ? item.workDir : '').split(/[\\/]/).filter(Boolean).at(-1) || label('总工作区', 'Main workspace'))),
     h('div', { className: 'bt-board-line' }, t('Scheduled tasks'), h('span', null, tasks?.length ?? '—'))),
     h('div', { className: 'bt-board-rule' },
-      button('bt-board-more', () => env.editChat(actions, item), edit, GearIcon),
+      button('bt-board-more', () => actions.openSettings(group ? 'groups' : 'bots', item.id), edit, GearIcon),
       button('bt-board-more', () => actions.openSession(item.id), label('进入会话', 'Open chat'), ArrowUpRightIcon)))
 }
 
@@ -145,6 +140,7 @@ export function Dashboard({ env }) {
   const [revision, update] = useState(0)
   const [busy, setBusy] = useState(false)
   const roster = useSource(env.roster)
+  const chief = roster.byId[roster.mainBotIds?.[0] ?? roster.mainBotId]
   const { actions, dashboard, Preferences } = env
   const schedule = useSchedulesState(actions)
   const refresh = async () => {
@@ -160,6 +156,7 @@ export function Dashboard({ env }) {
     h('header', { className: 'bt-board-line' },
       h('span', { className: 'bt-board-logo' }, h(OverviewIcon)),
       h('div', { className: 'bt-board-identity' }, h('strong', null, name(env)), h('small', null, label('团队与记忆', 'Team and memory'))),
+      roster.ready && !roster.readOnly && chief && h(ChiefEntry, { key: chief.id, env, bot: chief }),
       button('bt-board-btn', refresh, label('刷新', 'Refresh'), RefreshIcon, { disabled: busy }),
       button('bt-board-btn', env.closeBoard, null, CloseIcon, { 'aria-label': label('返回会话', 'Back to chat') })),
     h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': tab === key ? 'page' : undefined }))),

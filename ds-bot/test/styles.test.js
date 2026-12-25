@@ -301,7 +301,7 @@ test('the panel strip and strip-less drawer top rows carry the shell window drag
   const drawer = readFileSync(new URL('../src/client/details-drawer.js', import.meta.url), 'utf8')
   assert.match(pane, /className: 'bt-ptabs'[^}]*'data-window-drag': true/)
   assert.match(drawer, /className: 'bt-drawer-top'[^}]*'data-window-drag': !hasStrip \|\| undefined/)
-  assert.match(drawer, /className: 'bt-subhead'[^}]*'data-window-drag': !hasStrip \|\| undefined/)
+  assert.doesNotMatch(drawer, /BotSettingsForm|GroupSettingsForm|bt-subhead/)
 })
 
 test('DSH Go drawer reserves the host chrome around Settings, the sidebar and the chat header', async () => {

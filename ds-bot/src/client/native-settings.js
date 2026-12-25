@@ -5,12 +5,12 @@ import { t } from './i18n.js'
 export const nativePages = new Map([
   ['bots', 'Bots'], ['groups', 'Group chats'],
   ['general', 'Bot defaults and memory'], ['bot-models', 'Bot model assignments'],
-  ['schedules', 'Bot schedules'], ['connectors', 'Bot connectors'],
-  ['im', 'Bot messaging'], ['api', 'Bot API'], ['secrets', 'Bot secrets'],
+  ['schedules', 'Bot schedules'],
+  ['secrets', 'Bot secrets'],
   ['local-agents', 'Local agents'],
 ])
 
-export function bindNativeSettings(actions) {
+export function bindNativeSettings(actions, source) {
   const open = actions.openSettings
   actions.openSettings = (page, id) => {
     if (!page || page === 'overview' || page === 'team') return open('bots')
@@ -18,6 +18,16 @@ export function bindNativeSettings(actions) {
     if (page === 'models' || page === 'deepseek-services') return actions.notice(t('Manage providers and API keys in DSH Settings → Models.'))
     if (page === 'plugins' || page === 'dsh') return actions.notice(t('Manage plugins in DSH.'))
     return actions.notice(t('Use DSH settings for this option.'))
+  }
+  // The host owns the right rail. Explicit computer/browser views keep their own tabs.
+  const details = actions.showDetails
+  actions.showDetails = (id, tab) => {
+    if (tab && tab !== 'settings') return details(id, tab)
+    const roster = source?.getSnapshot()
+    const room = roster?.roomsById[id]
+    const bot = roster?.byId[id]
+    if (room || bot) return open(room ? 'groups' : 'bots', (room ?? bot).id)
+    return details(id, tab)
   }
   actions.openModels = () => actions.openSettings('models')
   actions.openPlugins = () => actions.openSettings('plugins')

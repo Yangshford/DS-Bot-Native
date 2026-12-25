@@ -1,9 +1,9 @@
+import { senderTint } from './native-display.js'
 import { createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MarkdownText, writeClipboard } from './dsh-primitives.js'
 import { ReplyMarkdown } from './reply-markdown.js'
 import { linkReplyFiles } from './reply-files.js'
-import { inkText } from './inks.js'
 import { linkMentions, normalizeFileLinks, mentionTarget, dayLabel, contentText, stripHeader, stripToolCallTags, isHiddenTurn, isRelayContext, relaysBefore, relayPart, commRunOf, toolName, toolArgs, reminderPrompts, isScheduleChangeText, elapsedLabel, clockLabel, messageClock } from './text.js'
 import { messageAnchor, sessionEventMessageId } from './message-jump.js'
 import { SmileIcon, ReplyIcon, DotsIcon, CheckIcon, DownloadIcon, CopyIcon, EyeIcon, HideIcon, GoalIcon, MemoryIcon } from './icons.js'
@@ -11,13 +11,12 @@ import { detectSecrets, projectSecretsToSlice } from '../shared/secret-mask.js'
 import { ChangesCard } from './changes-card.js'
 import { SideAppCard } from './side-app-card.js'
 import { goalEventText } from './goal-model.js'
-import { colorOf, toolState, BotMark, RoomAvatar } from './mark.js'
+import { toolState, BotMark, RoomAvatar } from './mark.js'
 import { CellEmpty } from './cell-empty.js'
 import { syncHostAncestors } from './chat-room.js'
 import { AskUserCell, SettledQuestion } from './questions.js'
 import { AnsweredReply, ClosedView, TranscriptView, WidgetCell } from './widget-cell.js'
 import { SecretToolCell } from './secret-card.js'
-import { ConnectorToolCell, MailToolCell } from './connectors.js'
 import { HandoffCall } from './handoff-card.js'
 import { AppAccessCall, ComputerCallRow, ComputerHandoffCall } from './computer.js'
 import { InlineToolApprovals } from './approval-card.js'
@@ -141,7 +140,7 @@ export const Bubbles = memo(function Bubbles({ texts, speaker, roster, selfId, a
   useEffect(() => {
     if (firstLegacyKey && msgKey) actions?.migrateReactions?.(msgKey, legacyMsgKeys)
   }, [firstLegacyKey, msgKey, legacyMsgKeys, actions])
-  return h('div', { className: 'bt-astack', 'data-lead': lead ? '' : undefined, ...(anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, 'response', messageId) : undefined), onClickCapture: onClick },
+  return h('div', { className: 'bt-astack', style: selfId ? { '--bt-sender': senderTint(roster, selfId) } : undefined, 'data-lead': lead ? '' : undefined, ...(anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, 'response', messageId) : undefined), onClickCapture: onClick },
     speaker ? h(SpeakerHead, { bot: speaker, time: mentionTime }) : null,
     cleaned.map(({ text, sourceIndex }, index) => {
       const first = index === 0
@@ -743,8 +742,9 @@ export function GroupMessage({ bot, text, texts = [text], files = [], openFile, 
   const fileList = presentedFiles(safeFiles).filter(file => file !== null && typeof file === 'object')
   const filesOnly = visibleTexts.length === 0 && fileList.length > 0
   const fileCards = fileList.length > 0 ? h(PresentedFiles, { files: fileList, openFile, actions }) : null
-  return h('div', { ref, className: 'bt-group-msg', 'data-bot-id': safeBot.id, ...messageAnchor(anchorSessionId, turn, 'response', messageId, messageIds) },
-    h('span', { className: 'bt-group-name', style: { '--bt-sender': inkText(colorOf(safeBot)) } }, lead, safeBot.name,
+  const tint = senderTint(roster, safeBot.id)
+  return h('div', { ref, className: 'bt-group-msg', style: { '--bt-sender': tint }, 'data-bot-id': safeBot.id, ...messageAnchor(anchorSessionId, turn, 'response', messageId, messageIds) },
+    h('span', { className: 'bt-group-name' }, lead, safeBot.name,
       room?.admin === safeBot.id ? h('span', { className: 'bt-group-role' }, t('Admin')) : null,
       Number.isFinite(time) ? h('span', { className: 'bt-group-time', title: clockLabel(time) }, messageClock(time)) : null,
       took ? h('span', { className: 'bt-group-took', title: t('Ran for {duration}', { duration: took }) }, took) : null),
@@ -2546,10 +2546,6 @@ function renderCall(call, { sessionId, roster, actions, useRoster, useUi, useWor
       return h(WidgetCell, { sessionId, callId: call.callId, args: { text: arg, value: argValue }, done, isError: call.isError, roster, actions, heldCards })
     case 'request_secret':
       return h(SecretToolCell, { sessionId, callId: call.callId, name: arg('name'), done, content: call.content, roster, actions, heldCards })
-    case 'request_connector':
-      return h(ConnectorToolCell, { sessionId, callId: call.callId, done, content: call.content, roster, actions, heldCards })
-    case 'mail_send':
-      return h(MailToolCell, { sessionId, callId: call.callId, done, content: call.content, roster, actions, heldCards })
     case 'open_canvas':
     case 'open_reader':
       return h(SideAppCard, { tool, done, isError: call.isError === true, content: call.content, arg, sessionId, actions })

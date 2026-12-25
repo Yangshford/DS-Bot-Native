@@ -25,6 +25,9 @@ export const BOARD_CSS = `
 }
 .bt-board-logo{display:grid;place-items:center;background:color-mix(in srgb,var(--bb-blue) 14%,transparent);color:var(--bb-blue);width:36px;height:36px;border-radius:10px}
 .bt-board-logo svg{width:21px;height:21px}
+.bt-native-detail .bt-cap-filter{gap:16px;flex-wrap:wrap}
+.bt-native-detail .bt-cap-filter input[type=search]{flex:1;min-width:120px;background:var(--bt-main);border:1px solid var(--bt-line-2);border-radius:8px;color:inherit;padding:8px}
+.bt-native-detail .bt-cap-filter label{display:flex;align-items:center;gap:6px}
 .bt-board-identity{min-width:0;flex:1}
 .bt-board-identity>*{display:block}
 .bt-board nav{display:flex;gap:32px;border-bottom:1px solid var(--bb-rule);overflow:auto;flex:none}
@@ -116,11 +119,29 @@ export const MEMORY_CSS = `
 .bt-import-list label{display:flex;align-items:center;gap:12px}
 .bt-import-list textarea{min-height:96px;font-size:14px;padding:10px 12px;line-height:1.65}
 .bt-import-list input{accent-color:var(--bt-accent)}
-.bt-review-deck{padding:24px 0 32px;overflow:hidden}
-.bt-review-deck article{max-width:530px;min-height:250px;margin:auto;background:var(--bt-card);box-shadow:0 9px 0 -4px var(--bb-rule),0 18px 0 -8px var(--bb-fill);touch-action:pan-y;user-select:none;cursor:grab}
-.bt-review-deck article:active{cursor:grabbing}
-.bt-review-deck .bt-library-content{display:grid;align-items:center;font-size:18px;padding:14px 2px}
-.bt-review-deck footer{justify-content:space-between}
+.bt-review-deck{overflow:hidden}
+.bt-deck-stage{padding:22px 4px 12px;--choice:var(--bb-ink)}
+.bt-deck-stack{position:relative;isolation:isolate;max-width:490px;margin:auto}
+.bt-deck-stack[data-more]::before,.bt-deck-stack[data-more]::after{content:"";position:absolute;inset:10px 14px -9px;border:1px solid var(--bb-rule);border-radius:20px;background:var(--bt-card);z-index:-1}
+.bt-deck-stack[data-more]::before{inset:16px 28px -17px;z-index:-2;opacity:.6}
+.bt-deck-stack article{position:relative;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;gap:28px;min-height:clamp(235px,31vh,310px);padding:24px;overflow-wrap:anywhere;border-radius:20px;--tint:var(--bb-blue);background:linear-gradient(145deg,color-mix(in srgb,var(--tint) 11%,transparent),transparent 70%),var(--bt-card);border:1px solid color-mix(in srgb,var(--tint) 28%,var(--bb-rule));touch-action:pan-y;user-select:none;cursor:grab}
+.bt-deck-stack article:active{cursor:grabbing}
+.bt-deck-stack .bt-board-line>span{display:flex;align-items:center;gap:7px;color:var(--bb-blue);font-weight:600}
+.bt-deck-stack svg{width:18px;height:18px;flex:none}
+.bt-deck-stack .bt-board-line small{flex:none}
+.bt-board .bt-deck-stack strong{text-align:center;white-space:pre-wrap;font-size:clamp(18px,2.6cqw,23px);line-height:1.6;font-weight:600}
+.bt-board .bt-deck-stack strong[data-long]{font-size:16px;font-weight:500}
+.bt-deck-stack article>small{text-align:center}
+.bt-deck-stage [data-action=keep],.bt-deck-stack article[data-choice=keep]{--choice:color-mix(in srgb,var(--bt-green) 75%,var(--bt-ink))}
+.bt-deck-stage [data-action=dismiss],.bt-deck-stack article[data-choice=dismiss]{--choice:color-mix(in srgb,var(--bt-ink-rose) 80%,var(--bt-ink))}
+.bt-deck-stamp{display:none;position:absolute;top:14px;border:2px solid currentColor;padding:4px 12px;border-radius:8px;background:var(--bt-card);letter-spacing:2px;font-size:19px;color:var(--choice)}
+.bt-deck-stack article:is([data-choice=keep],[data-choice=dismiss]){--tint:var(--choice);border-color:var(--choice)}
+.bt-deck-stack article[data-choice=keep] [data-action=keep]{display:block;left:16px;transform:rotate(-9deg)}
+.bt-deck-stack article[data-choice=dismiss] [data-action=dismiss]{display:block;right:16px;transform:rotate(9deg)}
+.bt-deck-actions{display:flex;justify-content:center;gap:clamp(6px,2cqw,20px);margin-top:44px;flex-wrap:wrap}
+.bt-board .bt-deck-actions button{padding:11px 17px;border-radius:999px;font-weight:600;color:var(--choice);border-color:color-mix(in srgb,var(--choice) 25%,transparent);background:color-mix(in srgb,var(--choice) 7%,transparent)}
+.bt-board .bt-deck-actions button:hover{background:color-mix(in srgb,var(--choice) 16%,transparent)}
+@container (max-width:440px){.bt-board .bt-deck-actions button{padding:9px}.bt-deck-stack article{padding:16px}}
 .bt-mem-page .bt-mem-primary:hover{color:var(--bt-accent-ink);filter:brightness(1.1)}
 @container (max-width:520px){.bt-mem-filters{grid-template-columns:1fr}.bt-library-row{padding:12px}}
 .bt-mem-page summary{cursor:pointer;padding-block:14px}

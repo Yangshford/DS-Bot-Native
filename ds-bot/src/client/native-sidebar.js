@@ -1,4 +1,4 @@
-import { BoardLink, Dashboard } from './native-board.js'
+import { Dashboard } from './native-board.js'
 import { BOARD_CSS, MEMORY_CSS } from './native-board-css.js'
 import { createElement as h, Fragment, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { memo } from './memo.js'
@@ -8,13 +8,12 @@ import { activityKey, keepThreadWheel, threadList, threadSignal, threadWorking }
 import { FolderDialog, caption } from './native-folders.js'
 import { currentPart, outlinePreview, turnOutlineOf } from './text.js'
 import { BotAvatar, RoomAvatar } from './mark.js'
-import { ChevronRightIcon, FolderIcon, DotsIcon, PinIcon, GearIcon, OverviewIcon, PlusIcon, SearchIcon } from './icons.js'
+import { ChevronRightIcon, FolderIcon, DotsIcon, PinIcon, OverviewIcon, PlusIcon, SearchIcon } from './icons.js'
 import { Choice, SettingRow, SwitchRow } from './ui/controls.js'
 import { displayOptions, duplicateCss, nativeDefaults, sidebarOrderCss } from './native-display.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
-import { nativePages } from './native-settings.js'
-import { version } from '../../package.json'
+import { ChiefEntry, CHIEF_CSS } from './native-chief.js'
 import { t } from './i18n.js'
 
 const KEY = 'ds-bot.native-sidebar.v1'
@@ -67,24 +66,20 @@ export function nativePreferences() {
   const state = createSource(nativeDefaults)
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
-    state.set(displayOptions(saved))
+    // v1 persisted a false default even when the user only changed a folder.
+    state.set(displayOptions(saved?.layoutVersion === 2 ? saved : { ...saved, bubbles: true }))
   } catch { /* Private storage is optional. */ }
   return {
     ...state,
     change(key, value) {
       state.set(old => displayOptions({ ...old, [key]: value }))
-      try { localStorage.setItem(KEY, JSON.stringify(state.getSnapshot())) } catch { /* window only */ }
+      try { localStorage.setItem(KEY, JSON.stringify({ ...state.getSnapshot(), layoutVersion: 2 })) } catch { /* window only */ }
     },
   }
 }
 
 function iconButton(label, Icon, onClick, disabled = false) {
   return h('button', { type: 'button', className: 'bt-native-icon', 'aria-label': label, title: label, onClick, disabled }, h(Icon))
-}
-
-function editChat(actions, item) {
-  actions.openSession(item.id)
-  actions.showDetails(currentPart(item), 'settings')
 }
 
 const ChatRow = memo(function ChatRow({ item, group, env, roster, main, hidden, tail, dialog, previews, inChat, readOnly }) {
@@ -112,7 +107,6 @@ const ChatRow = memo(function ChatRow({ item, group, env, roster, main, hidden, 
   }
   const message = group ? item.preview || preview : preview || tail
   const note = pending || running ? hint : message || item.role
-  const edit = group ? t('Group settings') : t('Edit Bot')
   return h('div', { className: 'bt-native-row', key: item.id, 'data-active': active || undefined },
     h('button', {
       className: 'bt-native-open', type: 'button', 'aria-current': active ? 'page' : undefined,
@@ -125,7 +119,7 @@ const ChatRow = memo(function ChatRow({ item, group, env, roster, main, hidden, 
       h('span', null, item.name),
       previews && note ? h('small', null, note) : null),
     signal && h('i', { className: 'bt-native-dot', 'data-state': signal, role: 'img', 'aria-label': hint, title: hint })),
-    iconButton(edit + ' · ' + item.name, GearIcon, () => editChat(actions, item)),
+    group && iconButton(t('Search this group'), SearchIcon, () => { actions.openSession(item.id); actions.openGroupSearch(item.id) }),
     h('button', { type: 'button', className: 'bt-native-icon bt-native-pin', title: pinLabel, 'aria-label': pinLabel,
       'aria-pressed': !!item.pinned, disabled: saving || readOnly, onClick: togglePin }, h(PinIcon)),
     iconButton(caption('移动到文件夹', 'Move to folder') + ' · ' + item.name, FolderIcon, () => dialog({ group, member: item })))
@@ -158,6 +152,8 @@ function NativeTeam({ env }) {
   const roster = useSource(env.roster)
   const [target, dialog] = useState(null)
   const inChat = useSyncExternalStore(env.surface.subscribe, () => env.surface.getSnapshot().mode === 'bot')
+  const chief = roster.byId[roster.mainBotIds?.[0] ?? roster.mainBotId]
+  const invite = useSyncExternalStore(env.sessions.subscribe, () => !!(inChat && chief && env.sessions.getSnapshot().byId[currentPart(chief)]?.retainedBy?.mainView))
   const options = useSource(prefs)
   const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
   const bots = useThreads(env.sessions, options.bots, roster.bots, options.botFolders, roster.botTails)
@@ -194,6 +190,7 @@ function NativeTeam({ env }) {
         !folder.folded && items.map(renderRow))))
   }
   return h('div', { ref: scroll, className: 'bt-native-team', tabIndex: 0 },
+    invite && roster.ready && !roster.readOnly && h(ChiefEntry, { key: chief.id, env, bot: chief, chat: true }),
     target && h(FolderDialog, { ...target, folders: options[target.group ? 'groupFolders' : 'botFolders'], close: () => dialog(null),
       save: folders => {
         const key = target.group ? 'groups' : 'bots'
@@ -243,38 +240,6 @@ function Preferences({ env }) {
     h('div', { className: 'bt-native-prefs' }, setting('lowPower', t('Reduce animations and blur on this device'))))
 }
 
-function NativeSettings({ env, close }) {
-  const { actions } = env
-  const roster = useSource(env.roster)
-  const team = (label, entries, group) => h('details', null,
-    h('summary', { className: 'bt-native-link' }, label + ' · ' + entries.length, h(ChevronRightIcon)),
-    entries.map(item => h('button', {
-      key: item.id, type: 'button', className: 'bt-native-link bt-native-member',
-      onClick: () => { close?.(); editChat(actions, item) },
-    }, group ? h(RoomAvatar, { room: item, roster, size: 24 }) : h(BotAvatar, { bot: item, live: false, size: 24 }),
-    h('span', null, item.name), h(GearIcon))),
-    !roster.readOnly && roster.ready ? h('button', {
-      className: 'bt-native-link', type: 'button',
-      onClick: () => { close?.(); actions.openNewChat(group ? 'group' : 'create') },
-    }, group ? t('Create group chat') : t('New Bot'), h(PlusIcon)) : null)
-  const page = key => h('button', {
-    className: 'bt-native-link', type: 'button',
-    onClick: () => { close?.(); actions.openSettings(key) },
-  }, t(nativePages.get(key)), h(ChevronRightIcon))
-  return h('div', { className: 'bt-native-settings' },
-    h('h2', null, 'DS Bot', h('small', { className: 'bt-native-build' }, version)),
-    env.openBoard && h(BoardLink, { env, close }),
-    h(Preferences, { env }),
-    h('h3', null, t('DS Bot settings')),
-    h('div', { className: 'bt-native-prefs' },
-      team(t('Bots'), roster.bots, false),
-      team(t('Group chats'), roster.rooms, true),
-      page('general'), page('bot-models'), page('schedules')),
-    h('h3', null, t('Bot integrations')),
-    h('div', { className: 'bt-native-prefs' },
-      page('connectors'), page('im'), page('api'), page('secrets')))
-}
-
 // The workspace slot is single-owner. Put our section in the same column, ahead
 // of that slot, without replacing its component or moving the host's nodes.
 function SidebarLayer({ env, protect, wide, children }) {
@@ -308,16 +273,14 @@ export function installNativeSidebar(ctx, sources) {
   // The HOC keeps New session, Import and any other plugin's children intact.
   const protect = protectNewSession(ctx, env)
   const layer = ({ wide, children }) => h(SidebarLayer, { env, protect, wide }, children)
-  const section = ({ close }) => h(NativeSettings, { env, close })
   const add = (name, options, component) => ctx.slots.inject(name, () => ctx.slots.register({
     name, id: 'ds-bot', registrant: 'ds-bot', ...options,
   }, component))
   const key = 'ds-bot-native-dashboard'
-  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS + MEMORY_CSS, 'native')
+  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS + MEMORY_CSS + CHIEF_CSS, 'native')
   let offBoard, offIcon
   if (ctx.layout.selectPanel && ctx.layout.panelInfo) {
     env.Preferences = Preferences
-    env.editChat = editChat
     env.openBoard = () => ctx.layout.selectPanel(key)
     env.closeBoard = () => {
       if (ctx.layout.panelInfo.getSnapshot().activePanelId === key) ctx.layout.selectPanel(null)
@@ -325,9 +288,8 @@ export function installNativeSidebar(ctx, sources) {
     offBoard = add('main', { key, priority: 0 }, () => h(Dashboard, { env }))
     offIcon = add('sidebar.panellist', { id: key, label: () => env.dashboard?.title || 'DS Bot', order: 25 }, OverviewIcon)
   }
-  const offSettings = add('settings.section', { label: 'DS Bot', order: 55 }, section)
   const offLayer = add('sidebar.session.action', {}, layer)
-  return () => { env.closeBoard?.(); offIcon?.(); offBoard?.(); offLayer(); offSettings(); offStyle() }
+  return () => { env.closeBoard?.(); offIcon?.(); offBoard?.(); offLayer(); offStyle() }
 }
 
 const NATIVE_CSS = `

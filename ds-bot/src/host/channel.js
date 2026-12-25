@@ -50,9 +50,6 @@ export const INLINE_CHANNEL_ROUTES = Object.freeze([
   'goal-draft', 'goal-control', 'task-note', 'task-cancel',
   'stop-chat', 'stop-agent', 'stop-subagent', 'dismiss-question', 'dismiss-view',
   'secret-set', 'secret-allow', 'secret-cancel', 'secret-update', 'secret-delete', 'secret-store', 'secret-unlock', 'secret-encrypt', 'secret-decrypt', 'secret-refresh-external',
-  'connector-connect', 'connector-disconnect', 'connector-retry', 'connector-sign-in-code', 'connector-cancel', 'connector-client', 'connector-set', 'connector-add', 'connector-remove', 'connector-import-scan', 'connector-import', 'connector-request-cancel',
-  'mail-account-add', 'mail-account-remove', 'mail-rule-set', 'mail-send-answer', 'mail-sign-in-code',
-  'api-set', 'api-token-create', 'api-token-update', 'api-token-revoke', 'api-audit', 'api-audit-clear',
   'capability-save', 'capability-delete', 'capability-approve', 'bot-capability',
   'schedules', 'schedule-enable', 'schedule-create', 'schedule-delete', 'schedule-pause',
   'memory-view', 'memory-ask', 'memory-pin', 'memory-tidy-undo', 'memory-layer', 'memory-move', 'memory-forget', 'memory-history', 'memory-restore',
@@ -62,7 +59,6 @@ export const INLINE_CHANNEL_ROUTES = Object.freeze([
   'side-new', 'side-ask', 'side-cancel', 'side-close',
   'update-check', 'update-install', 'release-notes-claim', 'dsh-update-install', 'repo-stars',
   'browser-frame', 'browser-wait', 'browser-result', 'browser-takeover', 'browser-give-back', 'browser-stop',
-  'im-add', 'im-update', 'im-remove', 'im-pair', 'im-unpair', 'im-chat', 'im-retry', 'im-login-start', 'im-login-wait',
   'local-agents', 'local-agent-models', 'local-agent-quota', 'local-agent-quotas', 'local-agent-refresh', 'local-agent-add', 'local-agent-update', 'local-agent-remove', 'local-agent-profile-add', 'local-agent-profile-update', 'local-agent-profile-remove',
   'bot-move-to-background', 'bot-steer-queue', 'bot-stop-task', 'bot-task-send', 'bot-task-read',
   'deepseek-services', 'deepseek-services-config', 'deepseek-synthesize',
@@ -622,8 +618,6 @@ export function install(rt) {
         || rt.isLocalAgentSession?.(rt.groupSecretSession(botId, request)) !== true)
         .map(request => request.answerPending === true ? { ...request, status: 'pending' } : request),
     ])),
-    connectorRequests: state.connectorRequests ?? {},
-    mailRequests: state.mailRequests ?? {},
     colors: [...COLORS, ...EXTRA_COLORS],
     models: rt.cachedCatalog(),
     defaultModel: rt.cachedDefault() ?? null,
@@ -666,8 +660,6 @@ export function install(rt) {
     learningAvailable: rt.learningAvailable?.() === true,
     // Set while another dsh host holds the team (store.js): why this one cannot change it.
     readOnly: rt.readOnly() ?? null,
-    // IM connections (settings → IM): one per chat-app bot the user added.
-    im: rt.imView?.() ?? { connections: [], platforms: [] },
     // The computer-use switch, the provider it mounts, and each Bot's level and app grants.
     computer: rt.computerView?.() ?? { enabled: false },
   })
@@ -693,14 +685,9 @@ export function install(rt) {
       memoryReviews: rt.memoryReviews(),
       learning,
       learningSettled: rt.learningSettledView(),
-      connectors: rt.connectorsView(),
       capabilityStatuses: rt.capabilityStatusesView(),
       phone: rt.phoneView(),
       cloudAuth: rt.cloudAuthView?.() ?? null,
-      api: rt.apiView?.() ?? null,
-      imStatus: rt.imStatusView?.() ?? {},
-      imVia: rt.imViaView?.() ?? {},
-      apiVia: rt.apiViaView?.() ?? {},
       // Why this host cannot write the team, or null. It changes without a save — the
       // other dsh can quit while this window stays open and this host takes the lock
       // over — so a window learns that it may write again without a reload.
@@ -763,7 +750,7 @@ export function install(rt) {
   // What a host that only reads the team may still answer.
   // Updates change the dsh profile, not the team, so a reading host may run them too.
   // Explicitly registered domain routes declare `readOnly: true` on their own entries.
-  const READS = new Set(['secret-store', 'secret-unlock', 'secret-refresh-external', 'state', 'models', 'presets', 'efforts', 'providers', 'provider-detail', 'provider-models', 'earlier', 'chat', 'agent-chat', 'bot-task-read', 'run-stats', 'room-progress', 'group-rows', 'group-relay-replies', 'exchange', 'exchange-text', 'file-text', 'usage', 'schedules', 'memory-view', 'memory-history', 'browser-wait', 'browser-result', 'update-check', 'update-install', 'dsh-update-install', 'repo-stars', 'approval-answer', 'thinking', 'avatar-library', 'computer-system-status', 'computer-shot', 'local-agents', 'local-agent-models', 'browser-frame', 'hello', 'notices', 'avatar', 'room-chat', 'usage-summary', 'image', 'markdown-image', 'file-download', 'changes-check', 'deepseek-services', 'deepseek-synthesize', 'speech-catalog', 'api-audit', 'background-picture', 'session-page', 'session-mentions', 'job-list', 'job-read', 'session-controls', 'session-commands', 'session-skills', 'session-files', 'workspace-list', 'workspace-search', 'workspace-read', 'workspace-changes', 'workspace-watch', 'workspace-unwatch', 'workspace-open', 'terminal-shells', 'engine-settings-list', 'engine-account-state', 'engine-account-running-tasks', 'engine-plugins-list', 'engine-plugins-inventory', 'engine-presets-list', 'engine-presets-read', 'engine-archived-list', 'engine-classic-sessions', 'engine-feedback-list', 'engine-web-providers', 'engine-credentials-describe', 'engine-model-catalog', 'plugins-list', 'plugins-catalog-refresh', 'plugins-versions', 'plugins-detail'])
+  const READS = new Set(['secret-store', 'secret-unlock', 'secret-refresh-external', 'state', 'models', 'presets', 'efforts', 'providers', 'provider-detail', 'provider-models', 'earlier', 'chat', 'agent-chat', 'bot-task-read', 'run-stats', 'room-progress', 'group-rows', 'group-relay-replies', 'exchange', 'exchange-text', 'file-text', 'usage', 'schedules', 'memory-view', 'memory-history', 'browser-wait', 'browser-result', 'update-check', 'update-install', 'dsh-update-install', 'repo-stars', 'approval-answer', 'thinking', 'avatar-library', 'computer-system-status', 'computer-shot', 'local-agents', 'local-agent-models', 'browser-frame', 'hello', 'notices', 'avatar', 'room-chat', 'usage-summary', 'image', 'markdown-image', 'file-download', 'changes-check', 'deepseek-services', 'deepseek-synthesize', 'speech-catalog', 'background-picture', 'session-page', 'session-mentions', 'job-list', 'job-read', 'session-controls', 'session-commands', 'session-skills', 'session-files', 'workspace-list', 'workspace-search', 'workspace-read', 'workspace-changes', 'workspace-watch', 'workspace-unwatch', 'workspace-open', 'terminal-shells', 'engine-settings-list', 'engine-account-state', 'engine-account-running-tasks', 'engine-plugins-list', 'engine-plugins-inventory', 'engine-presets-list', 'engine-presets-read', 'engine-archived-list', 'engine-classic-sessions', 'engine-feedback-list', 'engine-web-providers', 'engine-credentials-describe', 'engine-model-catalog', 'plugins-list', 'plugins-catalog-refresh', 'plugins-versions', 'plugins-detail'])
   READS.add('engine-inactive-sessions')
   READS.add('chatgpt')
   READS.add('local-agent-quota')
@@ -1574,33 +1561,6 @@ export function install(rt) {
         case 'secret-refresh-external':
           await rt.load()
           return ok(await rt.secretEndpoint(endpoint, body))
-        case 'connector-connect':
-        case 'connector-disconnect':
-        case 'connector-retry':
-        case 'connector-sign-in-code':
-        case 'connector-cancel':
-        case 'connector-client':
-        case 'connector-set':
-        case 'connector-add':
-        case 'connector-remove':
-        case 'connector-import-scan':
-        case 'connector-import':
-        case 'connector-request-cancel':
-        case 'mail-account-add':
-        case 'mail-account-remove':
-        case 'mail-rule-set':
-        case 'mail-send-answer':
-        case 'mail-sign-in-code':
-          await rt.load()
-          return ok(await rt.connectorEndpoint(endpoint, body))
-        case 'api-set':
-        case 'api-token-create':
-        case 'api-token-update':
-        case 'api-token-revoke':
-        case 'api-audit':
-        case 'api-audit-clear':
-          await rt.load()
-          return ok(await rt.apiEndpoint(endpoint, body))
         case 'capability-save':
         case 'capability-delete':
         case 'capability-approve':
@@ -1955,17 +1915,6 @@ export function install(rt) {
           rt.browserChannel?.setHold(botId, { by: 'user', reason: 'stopped', note: 'The user is controlling this browser.' })
           return ok(true)
         }
-        case 'im-add':
-        case 'im-update':
-        case 'im-remove':
-        case 'im-pair':
-        case 'im-unpair':
-        case 'im-chat':
-        case 'im-retry':
-        case 'im-login-start':
-        case 'im-login-wait':
-          await rt.load()
-          return ok(await rt.imEndpoint(endpoint, body))
         case 'local-agents':
         case 'local-agent-models':
         case 'local-agent-quota':

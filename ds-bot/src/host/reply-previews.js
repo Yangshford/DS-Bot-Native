@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { extractLocalMarkdownImages } from './im/outbound-images.js'
+import { extractLocalMarkdownImages } from './outbound-images.js'
 import { cleanLocalTarget } from './local-targets.js'
 import { drainFileHandle, openFileWithinRoot, readFileWithinRoot } from './safe-file.js'
 

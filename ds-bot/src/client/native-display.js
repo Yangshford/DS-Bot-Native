@@ -4,7 +4,7 @@ export const chatWidths = { standard: '880px', wide: '1120px', full: '100%' }
 
 export const nativeDefaults = {
   botFolders: [], groupFolders: [], bots: true, groups: true, previews: true, lowPower: true,
-  hideDuplicates: true, bubbles: false, fontSize: 0, chatWidth: 'wide',
+  hideDuplicates: true, bubbles: true, fontSize: 0, chatWidth: 'wide',
 }
 
 export function displayOptions(saved) {
@@ -65,3 +65,19 @@ export const sidebarOrderCss = `
 .bt-native-team{order:-1}
 :has(> .bt-native-team) > [data-co-team-sidebar]{order:-2}
 `
+
+// Share colors across direct and group chats. Sidebar sorting never changes them.
+const tones = ['violet', 'sky', 'tangerine', 'rose', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'red', 'graphite']
+const teamTints = new WeakMap()
+export function senderTint(roster, id) {
+  const team = roster?.bots
+  if (!team) return 'var(--bt-accent)'
+  let colors = teamTints.get(team)
+  if (!colors) {
+    colors = new Map(team.map(bot => bot.id).sort().map((key, i) =>
+      [key, i < tones.length ? 'var(--bt-ink-' + tones[i] + ')'
+        : 'color-mix(in srgb,var(--bt-ink-' + tones[i % tones.length] + ') 58%,var(--bt-ink-' + tones[(i + 1 + Math.floor(i / tones.length)) % tones.length] + '))']))
+    teamTints.set(team, colors)
+  }
+  return colors.get(id) ?? 'var(--bt-accent)'
+}

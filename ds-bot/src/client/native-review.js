@@ -71,3 +71,9 @@ export async function decisionKey(item) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(item.key))
   return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('')
 }
+
+// Only mount pointer handlers for the current card. No React updates per pixel.
+export function swipeChoice(x, y, width) {
+  if (Math.abs(x) < Math.max(48, Math.min(88, width * 0.2)) || Math.abs(x) < Math.abs(y) * 1.4) return ''
+  return x > 0 ? 'keep' : 'dismiss'
+}

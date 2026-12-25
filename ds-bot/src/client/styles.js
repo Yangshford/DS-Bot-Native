@@ -1094,37 +1094,6 @@ button.bt-set-row:hover .bt-chevron{transform:translateX(2px);color:var(--bt-ink
 .bt-cloud-manual{display:flex;align-items:center;gap:8px;padding:12px 16px}
 .bt-cloud-manual-input{flex:1;min-width:0}
 .bt-cloud-error{font-size:12px;line-height:16px;color:var(--bt-danger);padding:10px 16px 12px}
-.bt-api{display:flex;flex-direction:column;gap:16px}
-.bt-api-bind{gap:10px;align-items:flex-end}
-.bt-api-bind-fields{display:flex;flex:1;gap:10px;min-width:0}
-.bt-api-field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;font-size:12px;color:var(--bt-ink-3)}
-.bt-api-port{flex:0 0 110px}
-.bt-api-endpoints{padding:10px 14px;border-top:1px solid var(--bt-line);display:flex;flex-direction:column;gap:8px}
-.bt-api-endpoint-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.bt-api-endpoint-row code{font-size:12px;padding:3px 7px;border-radius:6px;background:var(--bt-hover);color:var(--bt-ink);margin-right:auto}
-.bt-api-reveal{padding:12px 14px;border-radius:10px;border:1px solid var(--bt-accent);background:var(--bt-card);display:flex;flex-direction:column;gap:8px}
-.bt-api-reveal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-.bt-api-reveal-code{display:flex;align-items:center;gap:8px}
-.bt-api-reveal-code code{flex:1;min-width:0;overflow:auto;padding:6px 8px;border-radius:6px;background:var(--bt-hover);font-size:12px;user-select:all}
-.bt-api-form{padding:14px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--bt-line)}
-.bt-api-group{display:flex;flex-direction:column;gap:6px}
-.bt-api-group-label{font-size:12px;font-weight:500;color:var(--bt-ink)}
-.bt-api-radios{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
-.bt-api-targets{display:flex;flex-direction:column;gap:8px}
-.bt-api-checks{display:flex;flex-direction:column;gap:4px}
-.bt-api-chip-grid{display:flex;flex-wrap:wrap;gap:6px}
-.bt-api-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--bt-line);font-size:12px;cursor:pointer;user-select:none}
-.bt-api-chip-warn{border-color:color-mix(in srgb,var(--bt-danger) 45%,var(--bt-line))}
-.bt-api-private-box{padding:10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--bt-danger) 35%,var(--bt-line));display:flex;flex-direction:column;gap:6px}
-.bt-api-warn-check{display:flex;align-items:flex-start;gap:6px;padding:6px 14px 10px;font-size:12px;color:var(--bt-danger)}
-.bt-api-form .bt-api-warn-check{padding:2px 0 0}
-.bt-api-limits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.bt-api-form-actions{display:flex;justify-content:flex-end;gap:8px}
-.bt-api-token-row,.bt-api-audit-row{align-items:center}
-.bt-api-token-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.bt-api-token-actions,.bt-api-audit-actions{display:flex;align-items:center;gap:6px}
-.bt-api-status-err{color:var(--bt-danger)}
-@media(max-width:700px){.bt-api-bind{flex-direction:column;align-items:stretch}.bt-api-limits{grid-template-columns:1fr}}
 
 /* Settings → Connectors. */
 .bt-connector{display:flex;flex-direction:column;gap:12px;padding:14px 16px}
@@ -1156,16 +1125,6 @@ button.bt-set-row:hover .bt-chevron{transform:translateX(2px);color:var(--bt-ink
 .bt-connector-aside{align-self:flex-start}
 .bt-connector-error{padding-left:48px;font-size:12px;line-height:16px;color:var(--bt-danger)}
 .bt-connector-banner{padding:0 0 8px}
-.bt-mail-form{gap:10px}
-.bt-mail-seg{align-self:flex-start}
-.bt-mail-guide{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bt-hover);font-size:12px;line-height:18px;color:var(--bt-ink-2)}
-.bt-mail-guide ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px}
-.bt-mail-links{display:flex;gap:16px}
-.bt-mail-error{font-size:12px;line-height:16px;color:var(--bt-danger)}
-.bt-mail-rules{gap:4px}
-.bt-mail-rules-title{font-size:12px;line-height:16px;font-weight:500;color:var(--bt-ink-2)}
-.bt-mail-rule{display:flex;align-items:center;gap:12px;min-height:36px}
-.bt-mail-rule-name{font-size:13px;line-height:18px;color:var(--bt-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 html[data-windows-titlebar] .bt-side-collapse{display:none}
 /* Under a Windows title bar our own switch takes the shell's place in the band. A host

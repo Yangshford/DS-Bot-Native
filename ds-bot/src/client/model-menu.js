@@ -641,6 +641,7 @@ export function ModelChoiceTail({ ctx }) {
       ? t("Hi, I'm {name}. I need a {provider} API key before I can start.", { name: bot.name, provider: keyFor.providerName ?? keyFor.provider })
       : usable.length === 0
         ? t("Hi, I'm {name}. I don't have a model yet. How do you want to set one up?", { name: bot.name })
+        : actions.nativeSidebar ? t('Pick a model and {name} can start.', { name: bot.name })
         : t("Hi, I'm {name}. Pick a model for me first. You can change it later in my details.", { name: bot.name })
 
   if (keyFor) {

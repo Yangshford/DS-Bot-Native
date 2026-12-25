@@ -971,9 +971,7 @@ test('built client.js mounts cleanly on strict split-service DSH host (#2383/#23
   // Only the additive slots and the open Bot's conversation belong to us.
   const requiredSlots = [
     'sidebar.session.action',
-    'settings.section',
     'shell.overlay',
-    'conversation.session.header',
     'conversation.chat.node',
     'conversation.chat.turnTail',
     'conversation.composer',
@@ -1022,8 +1020,7 @@ test('built client.js mounts cleanly on strict split-service DSH host (#2383/#23
   const offTurns = actions.watchTurns('bot-main', () => {})
   offTurns()
 
-  const settingsEntry = host.slots.entries('settings.section')[0]
-  for (const name of ['sidebar.workspaces', 'sidebar.settings', 'settings.trigger', 'settings.launcher', 'sidebar.brand.name', 'sidebar.brand.mark']) {
+  for (const name of ['settings.section', 'conversation.session.header', 'sidebar.workspaces', 'sidebar.settings', 'settings.trigger', 'settings.launcher', 'sidebar.brand.name', 'sidebar.brand.mark']) {
     assert.equal(host.slots.entries(name).length, 0, name)
   }
   assert.deepEqual(host.calls.themeOverrides, [])
@@ -1048,9 +1045,6 @@ test('built client.js mounts cleanly on strict split-service DSH host (#2383/#23
   assert.match(sidebarHtml, /Team Room/)
 
   // 2. Chat view (header, chat nodes, turn tails, composer controls, docks)
-  const headerEntry = findEntry('conversation.session.header')
-  const headerHtml = renderInDom(document, headerEntry.component, buildSlotProps(host, headerEntry).props)
-  assert.match(headerHtml, /DeepSeek/, 'HeaderPill should render active Bot name')
 
   const turnDataHook = makeKeyedSelectorHook(() => observable(null))
   for (const key of ['assistant-step', 'turn-trigger', 'tool-call', 'turn-process', 'turn-error', 'compaction', 'context']) {
@@ -1119,10 +1113,6 @@ test('built client.js mounts cleanly on strict split-service DSH host (#2383/#23
     },
   }).props)
 
-  // 3. DS Bot contributes a page to the host's settings dialog.
-  const settingsHtml = renderInDom(document, settingsEntry.component, buildSlotProps(host, settingsEntry).props)
-  assert.match(settingsHtml, /DS Bot/)
-  assert.match(settingsHtml, /role="switch"/)
 
     // 4. Overlays & Modals
     const overlayEntry = findEntry('shell.overlay', e => e.options.id === 'bot')
@@ -1394,12 +1384,13 @@ test('a native session, a Bot and a room share one stable sidebar without auto-n
       await act(async () => { select(id); await delay(15) })
       assert.equal(button.querySelector('.bt-native-dot'), null)
       assert.equal(button.getAttribute('aria-current'), 'page')
-      assert.ok(host.slots.entries('conversation.session.header').length)
+      assert.equal(host.slots.entries('conversation.session.header').length, 0)
+      assert.ok(host.slots.entries('conversation.chat.node').length)
       assert.equal(container.querySelector('#new-session'), originalButton)
     }
-    act(() => container.querySelector('[data-active] .bt-native-icon').click())
     const { hooks } = host.slots.entries('shell.overlay').find(e => e.options.id === 'bot').options.inject()
-    assert.equal(hooks.ui.getSnapshot().tab, 'settings')
+    assert.equal(container.querySelector('[data-active] button[title^="Edit Bot"]'), null)
+    assert.equal(hooks.ui.getSnapshot().details, null)
     const layout = host.root.get('layout')
     for (const panel of ['dsh-market', 'schedules']) {
       await act(async () => { layout.selectPanel(panel); select('room-1'); await delay(20) })
@@ -1465,17 +1456,7 @@ test('#2278: Native settings and Overlays keep actions.openSettings when outer s
     })
     await delay(40)
 
-    const settingsEntry = host.slots.entries('settings.section')[0]
     const { actions, hooks } = host.slots.entries('shell.overlay').find(e => e.options.id === 'bot').options.inject()
-    let closed = false
-    act(() => root.render(h(settingsEntry.component, { actions: {}, close: () => { closed = true } })))
-    act(() => container.querySelector('summary').click())
-    assert.equal(closed, false)
-    act(() => container.querySelector('.bt-native-member').click())
-    assert.equal(closed, true)
-    assert.equal(hooks.ui.getSnapshot().details, 'bot-main')
-    assert.equal(hooks.ui.getSnapshot().tab, 'settings')
-    act(() => actions.closePanel())
     const overlayEntry = host.slots.entries('shell.overlay').find(e => e.options.id === 'bot')
     assert.ok(overlayEntry, 'shell.overlay bot entry must be registered')
     const overlayProps = buildSlotProps(host, overlayEntry).props

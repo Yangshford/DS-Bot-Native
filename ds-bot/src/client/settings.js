@@ -30,7 +30,6 @@ import { isImeComposing } from './enter-key.js'
 import { closeActiveQuotaPopover, warmClientQuotas } from './quota-strip.js'
 import {
   AboutPage,
-  ApiPage,
   AppearancePage,
   BotModelsPage,
   BotSettingsForm,
@@ -38,12 +37,10 @@ import {
   CapabilitiesPage,
   CloudAccountPage,
   ComputerPage,
-  ConnectorsPage,
   CreateBot,
   DeepSeekServicesPage,
   FeedbackPage,
   GroupSettingsForm,
-  ImPage,
   KeptPrivateSection,
   LocalAgentsPage,
   NewGroupForm,
@@ -90,7 +87,7 @@ const NAV_GROUPS = [
     id: 'connect',
     label: 'Connect',
     icon: 'connectors',
-    pages: [['connectors', 'Connectors'], ['im', 'IM'], ['phone', 'Phone'], ['api', 'API']],
+    pages: [['phone', 'Phone']],
     section: 'main',
   },
   {
@@ -112,7 +109,7 @@ const NAV_GROUPS = [
 ]
 
 // `guide` was the landing page before Overview.
-const GROUP_ALIASES = { team: 'bots', connect: 'connectors', tools: 'computer', guide: 'overview' }
+const GROUP_ALIASES = { team: 'bots', connect: 'phone', tools: 'computer', guide: 'overview' }
 
 // DSH sections DS Bot's own pages already hold.
 const MERGED_SECTIONS = new Set(['general', 'models', 'plugins', 'web-search', 'engine-diagnostics', 'account'])
@@ -1311,10 +1308,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
       case 'bots': return h(BotsPage, { roster, actions, run })
       case 'groups': return h(GroupsPage, { roster, actions, run })
       case 'schedules': return h(SchedulesPage, { key: request('schedules')?.key ?? 'schedules', roster, actions, start: request('schedules')?.id })
-      case 'connectors': return h(ConnectorsPage, { roster, actions })
-      case 'im': return h(ImPage, { roster, actions })
       case 'phone': return h(PhonePage, { roster, actions, Section: SetSection, Row: SetRow })
-      case 'api': return h(ApiPage, { roster, actions, Section: SetSection, Row: SetRow })
       case 'computer': return h(ComputerPage, { roster, actions, run, Section: SetSection, Row: SetRow, Switch })
       case 'browser': return h(BrowserPage, { roster, actions, run, Section: SetSection, Row: SetRow })
       case 'web-search': return hasWebSearch ? dsh.renderSlot('settings.section', { close }, { only: 'web-search' }) : null

@@ -1,9 +1,9 @@
 import { createElement as h, useEffect, useMemo, useRef, useState } from 'react'
 import { caption as l } from './native-folders.js'
-import { reviewSources, scanWeek, decisionKey } from './native-review.js'
+import { reviewSources, scanWeek, decisionKey, swipeChoice } from './native-review.js'
 import { entryLimit, loadLibrary, oneLine, splitProfile } from './native-library.js'
 import { Switch, SelectMenu } from './ui/controls.js'
-import { RefreshIcon, PlusIcon } from './icons.js'
+import { RefreshIcon, PlusIcon, MemoryIcon, CloseIcon, PencilIcon } from './icons.js'
 
 const button = (text, onClick, props, icon) => h('button', { type: 'button', className: 'bt-board-btn', onClick, ...props }, icon && h(icon), text)
 const primary = 'bt-board-btn bt-mem-primary'
@@ -174,37 +174,74 @@ export function Memories({ roster, actions, revision }) {
     visible?.length > limit && button(l('显示更多', 'Show more'), () => more(n => n + 60)))
 }
 
-function ReviewCard({ item, swipe, editing, edit, busy, readOnly, decide }) {
+function Heart() {
+  return h('svg', { viewBox: '0 0 20 20', fill: 'currentColor', 'aria-hidden': true },
+    h('path', { d: 'M10 17.5C7 15 1.5 11 1.5 6.8C1.5 2 7 1 10 4.8C13 1 18.5 2 18.5 6.8C18.5 11 13 15 10 17.5Z' }))
+}
+
+function SwipeCard({ item, remaining, busy, readOnly, decide, edit }) {
   const drag = useRef(null)
-  const [offset, move] = useState(0)
-  const end = e => {
-    const start = drag.current
-    if (start?.id !== e.pointerId) return
+  const locked = busy || readOnly
+  const reset = () => {
+    const node = drag.current?.node
+    if (!node) return
     drag.current = null
-    move(0)
-    const dx = e.clientX - start.x
-    if (e.type === 'pointerup' && Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(e.clientY - start.y) * 1.5) {
-      decide(item, dx > 0 ? item.text : undefined)
-    }
+    node.style.removeProperty('transform')
+    delete node.dataset.choice
   }
-  const gesture = swipe && !busy && !editing && !readOnly ? {
-    onPointerDown(e) {
-      if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return
-      e.currentTarget.setPointerCapture(e.pointerId)
-      drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
-    },
-    onPointerMove(e) {
-      if (drag.current?.id === e.pointerId) move(Math.max(-105, Math.min(105, e.clientX - drag.current.x)))
-    },
-    onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end,
-  } : {}
+  useEffect(() => {
+    if (locked) reset()
+    window.addEventListener('blur', reset)
+    return () => { window.removeEventListener('blur', reset); reset() }
+  }, [locked])
+  const start = e => {
+    if (locked || drag.current || !e.isPrimary || e.button !== 0) return
+    const node = e.currentTarget
+    node.setPointerCapture(e.pointerId)
+    drag.current = { node, id: e.pointerId, x: e.clientX, y: e.clientY, width: node.offsetWidth,
+      quiet: document.body.dataset.btEffects === 'off' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches }
+  }
+  const track = e => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const x = e.clientX - d.x, y = e.clientY - d.y
+    if (locked || (!d.horizontal && Math.abs(y) > 8 && Math.abs(y) > Math.abs(x))) return reset()
+    const choice = swipeChoice(x, y, d.width)
+    if (e.type === 'pointerup') {
+      reset()
+      if (choice) decide(item, choice === 'keep' ? item.text : undefined)
+      return
+    }
+    if (Math.abs(x) > 6) d.horizontal = true
+    const offset = Math.sign(x) * Math.min(Math.abs(x), d.width * 0.72)
+    d.node.style.transform = 'translateX(' + offset + 'px) rotate(' + (d.quiet ? 0 : offset / d.width * 14) + 'deg)'
+    if (choice !== d.choice) { d.choice = choice; d.node.dataset.choice = choice }
+  }
+  const { source } = item
+  const keep = l('保留', 'Keep'), discard = l('舍弃', 'Dismiss')
+  return h('div', { className: 'bt-deck-stage' },
+    h('div', { className: 'bt-deck-stack', 'data-more': remaining > 1 || undefined },
+      h('article', { 'aria-label': l('待确认的记忆', 'Memory suggestion'), onPointerDown: start, onPointerMove: track,
+        onPointerUp: track, onPointerCancel: reset, onLostPointerCapture: reset },
+      h('div', { className: 'bt-board-line' }, h('span', null, h(MemoryIcon), scopeLabel(source)),
+        h('small', null, l('剩余 ', 'Remaining ') + remaining)),
+      h('b', { className: 'bt-deck-stamp', 'data-action': 'keep', 'aria-hidden': true }, keep),
+      h('b', { className: 'bt-deck-stamp', 'data-action': 'dismiss', 'aria-hidden': true }, discard),
+      h('strong', { 'aria-live': 'polite', 'data-long': item.text.length > 55 || undefined }, item.text),
+      h('small', null, source.title + l(' · 最近 7 天', ' · Last 7 days')))),
+    h('div', { className: 'bt-deck-actions' },
+      button(l('左滑舍弃', 'Dismiss'), () => decide(item), { disabled: busy, 'aria-label': discard, 'data-action': 'dismiss' }, CloseIcon),
+      button(l('编辑', 'Edit'), () => edit(item.hash), { disabled: locked }, PencilIcon),
+      button(l('右滑保留', 'Keep'), () => decide(item, item.text), { disabled: locked, 'aria-label': keep, 'data-action': 'keep' }, Heart)))
+}
+
+function ReviewCard({ item, swipe, remaining, editing, edit, busy, readOnly, decide }) {
   const { source } = item
   if (editing === item.hash) return h(Editor, { title: l('编辑后保留 · ', 'Edit and keep · ') + scopeLabel(source),
     initial: item.text, cancel: () => edit(null), save: text => decide(item, text), busy: busy || readOnly })
-  return h('article', { className: 'bt-library-row', 'data-swipe': swipe || undefined, ...gesture,
-    style: offset ? { transform: 'translateX(' + offset + 'px) rotate(' + offset / 26 + 'deg)' } : undefined },
-    h('div', { className: 'bt-board-line' }, h('small', null, scopeLabel(source)),
-      swipe && h('small', null, offset >= 80 ? l('松开保留', 'Release to keep') : offset <= -80 ? l('松开舍弃', 'Release to dismiss') : l('← 左滑舍弃　右滑保留 →', '← Dismiss　Keep →'))),
+  if (swipe) return h(SwipeCard, { item, remaining, edit, busy, readOnly, decide })
+  return h('article', { className: 'bt-library-row' },
+    h('div', { className: 'bt-board-line' }, h('small', null, scopeLabel(source))),
     source.name !== source.title && h('small', null, source.title),
     h('div', { className: 'bt-library-content' }, item.text),
     !editing && h('footer', null,
@@ -279,7 +316,7 @@ export function Weekly({ env, roster }) {
   }
   return h('div', { className: 'bt-mem-page' },
     h('div', { className: 'bt-board-line bt-mem-tools' }, h('strong', null, l('每周回顾 · 最近 7 天', 'Weekly review · Last 7 days')),
-      h('div', { className: 'bt-mem-mode' }, l('滑卡模式', 'Swipe mode'),
+      h('div', { className: 'bt-mem-mode' }, swipe ? l('滑卡模式', 'Swipe mode') : l('轻量列表 · 开启滑卡', 'List · Enable cards'),
         h(Switch, { on: swipe, label: l('滑卡模式', 'Swipe mode'), disabled: busy || !!editing, onChange: value => {
           toggle(value)
           try { localStorage.setItem('ds-bot.review.swipe', String(value)) } catch { /* Keep this tab usable. */ }
@@ -314,6 +351,6 @@ export function Weekly({ env, roster }) {
         !items.length && h('p', null, l('没有待确认的新建议', 'No new suggestions to review')),
         h('div', { className: swipe ? 'bt-review-deck' : 'bt-library-grid' },
           (swipe ? items.slice(0, 1) : items).map(item => h(ReviewCard, {
-            key: item.hash, item, swipe, editing, edit, busy, readOnly: roster.readOnly, decide,
+            key: item.hash, item, swipe, remaining: items.length, editing, edit, busy, readOnly: roster.readOnly, decide,
           })))))
 }
