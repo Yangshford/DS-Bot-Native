@@ -302,7 +302,7 @@ export function ReplyGuide({ box, active }) {
   const headingsRef = useRef([])
   useEffect(() => {
     const node = box.current
-    if (active && node) syncHostAncestors(node)
+    if (active && node) syncHostAncestors(node, 'scroll')
     const own = active && node ? node.closest('[data-bt-scroll]') : null
     setScroller(own)
     if (!own) {

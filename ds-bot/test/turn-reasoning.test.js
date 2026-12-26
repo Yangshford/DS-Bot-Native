@@ -6,6 +6,26 @@ const step = (n, blocks, status = 'settled') => ({ turn: 1, step: n, status, blo
 const think = text => ({ kind: 'reasoning', text })
 const tool = { kind: 'tool-call', name: 'read' }
 
+test('settled tool steps share a summary and a new snapshot gets fresh text', () => {
+  let reads = 0
+  const steps = Array.from({ length: 100 }, (_, i) => step(i, [
+    { kind: 'reasoning', get text() { reads++; return 'Thought ' + i } }, tool,
+  ]))
+  for (const current of steps) {
+    turnReasoning(steps, current)
+    turnActivity(steps, current)
+    opensReply(steps, current)
+  }
+  assert.ok(reads <= 3 * steps.length, 'each row must not parse every step again')
+  const updated = [...steps.slice(0, -1), step(99, [think('Updated')])]
+  assert.match(turnReasoning(updated, updated.at(-1)), /Updated$/)
+  const live = step(100, [think('Draft')], 'running')
+  const streaming = [...updated, live]
+  assert.match(turnReasoning(streaming, live), /Draft$/)
+  live.blocks[0].text = 'Next'
+  assert.match(turnReasoning(streaming, live), /Next$/)
+})
+
 test('a long tool Turn shows its reasoning once, on the last step, in order', () => {
   const steps = Array.from({ length: 24 }, (_, i) => step(i + 1, [think(`Reasoning ${i + 1}`), tool]))
   const shown = steps.map(current => turnReasoning(steps, current))

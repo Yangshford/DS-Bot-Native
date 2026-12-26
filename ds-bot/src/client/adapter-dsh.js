@@ -78,7 +78,27 @@ function stampOne(el) {
   syncTailState(el)
 }
 
-export function syncDshAncestors(node) {
+export function syncDshAncestors(node, target) {
+  // Layout effects run once per mounted row, before the shared observer.
+  // Only bridge the attributes the row needs synchronously. Walking to the
+  // root here would also search the entire scroll area for its tail per cell.
+  if (target === 'slot') {
+    const slot = node.closest('[data-slot]')
+    if (slot) setAttrIfChanged(slot, 'data-bt-slot', slot.getAttribute('data-slot'))
+    return
+  }
+  if (target === 'flow') {
+    const flow = node.closest('[data-chat-flow]')
+    if (flow) setAttrIfChanged(flow, 'data-bt-flow', '')
+    const turn = node.closest('[data-chat-group-key]')
+    if (turn) setAttrIfChanged(turn, 'data-bt-group-key', turn.getAttribute('data-chat-group-key'))
+    return
+  }
+  if (target === 'scroll') {
+    const scroll = node.closest('[data-conversation-scroll]')
+    if (scroll) setAttrIfChanged(scroll, 'data-bt-scroll', '')
+    return
+  }
   for (let cur = isElement(node) ? node : node?.parentElement; isElement(cur); cur = cur.parentElement) {
     stampOne(cur)
   }

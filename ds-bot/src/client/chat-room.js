@@ -27,8 +27,8 @@ export function registerHostNodeSync(sync) {
   }
 }
 
-export function syncHostAncestors(node) {
-  if (hostNodeSync && node) hostNodeSync(node)
+export function syncHostAncestors(node, target) {
+  if (hostNodeSync && node) hostNodeSync(node, target)
 }
 
 const room = { rule: null }

@@ -456,27 +456,37 @@ export function relaysBefore(contexts, steps, step) {
 // never show in a one-to-one chat, so they do not break a run.
 // `order` lists the Session's turns; `peers` maps each relayed turn to its sender's id.
 // Returns null (unknown), 'folded', or { count, peerIds } for the run's first line.
-export function commRunOf(order, peers, turn, hiddenTurns = []) {
-  const turns = []
+export function commRuns(order, peers, hiddenTurns = []) {
+  const runs = new Map()
+  const hiddenSet = new Set(hiddenTurns)
+  let run
+  let seen
   for (const entry of order) {
     const peer = peers[entry]
-    const hidden = hiddenTurns.includes(entry)
+    const hidden = hiddenSet.has(entry)
     if (hidden && peer === undefined) continue
-    turns.push({ turn: entry, peer, hidden })
+    if (peer === undefined) {
+      run = undefined
+      continue
+    }
+    if (run) runs.set(entry, 'folded')
+    else {
+      run = { count: 0, peerIds: [] }
+      seen = new Set()
+      runs.set(entry, run)
+    }
+    run.count += hidden ? 2 : 1
+    if (!seen.has(peer)) {
+      seen.add(peer)
+      run.peerIds.push(peer)
+    }
+    if (!hidden) run = undefined
   }
-  const at = turns.findIndex(entry => entry.turn === turn)
-  if (at === -1 || turns[at].peer === undefined) return null
-  const previous = turns[at - 1]
-  if (previous?.peer !== undefined && previous.hidden) return 'folded'
-  let count = 0
-  const peerIds = []
-  for (let index = at; index < turns.length; index += 1) {
-    const entry = turns[index]
-    if (entry.peer === undefined || (index > at && !turns[index - 1].hidden)) break
-    count += entry.hidden ? 2 : 1
-    if (!peerIds.includes(entry.peer)) peerIds.push(entry.peer)
-  }
-  return { count, peerIds }
+  return runs
+}
+
+export function commRunOf(order, peers, turn, hiddenTurns) {
+  return commRuns(order, peers, hiddenTurns).get(turn) ?? null
 }
 
 export function turnOutlineOf(list, id) {

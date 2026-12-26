@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { MarkdownText, writeClipboard } from './dsh-primitives.js'
 import { ReplyMarkdown } from './reply-markdown.js'
 import { linkReplyFiles } from './reply-files.js'
-import { linkMentions, normalizeFileLinks, mentionTarget, dayLabel, contentText, stripHeader, stripToolCallTags, isHiddenTurn, isRelayContext, relaysBefore, relayPart, commRunOf, toolName, toolArgs, reminderPrompts, isScheduleChangeText, elapsedLabel, clockLabel, messageClock } from './text.js'
+import { linkMentions, normalizeFileLinks, mentionTarget, dayLabel, contentText, stripHeader, stripToolCallTags, isHiddenTurn, isRelayContext, relaysBefore, relayPart, commRuns, turnOutlineOf, toolName, toolArgs, reminderPrompts, isScheduleChangeText, elapsedLabel, clockLabel, messageClock } from './text.js'
 import { messageAnchor, sessionEventMessageId } from './message-jump.js'
 import { SmileIcon, ReplyIcon, DotsIcon, CheckIcon, DownloadIcon, CopyIcon, EyeIcon, HideIcon, GoalIcon, MemoryIcon } from './icons.js'
 import { detectSecrets, projectSecretsToSlice } from '../shared/secret-mask.js'
@@ -527,9 +527,9 @@ export function AssistantCell({ node, groupPart, renderSlot, renderMessageImages
   const data = node.data
   const steps = useTurnSteps(String(data.turn))
   const contexts = useTurnContext(String(data.turn))
-  const mentions = useFileMentions({ node, openFile, fileMentions, useTurnData })
   const hidden = Boolean(roster.roomsById[sessionId]) || isHiddenTurn(roster, sessionId, data.turn)
-  const texts = groupPart === 'reasoning' ? [] : data.blocks
+  const mentions = useFileMentions({ node, openFile, fileMentions: hidden ? undefined : fileMentions, useTurnData })
+  const texts = hidden || groupPart === 'reasoning' ? [] : data.blocks
     .filter(block => block.kind === 'text')
     .map(block => stripToolCallTags(block.text))
     .filter(text => text.trim() !== '')
@@ -537,14 +537,14 @@ export function AssistantCell({ node, groupPart, renderSlot, renderMessageImages
   const mentionRefs = useSessionMentions(sessionId, !running && !hidden && texts.some(text => text.includes('@')) ? data.finalNode?.seq ?? data.seq : undefined)?.assistant
   const textInteractionSource = data.status === 'settled' && data.finalNode?.messageId !== undefined
   const members = steps.length ? steps : [data]
-  const shown = thinkingShown(roster.prefs)
+  const shown = !hidden && thinkingShown(roster.prefs)
   const reasoning = groupPart === 'response' || !shown ? '' : turnReasoning(steps, data)
   const activity = groupPart === 'response' || !shown ? [] : turnActivity(steps, data)
-  const liveActivity = groupPart === 'response' || !running ? undefined : stepLiveActivity(data)
+  const liveActivity = hidden || groupPart === 'response' || !running ? undefined : stepLiveActivity(data)
   // A live step of the same Turn keeps the row ticking even when it sits on an
   // earlier step's cell.
   const thinking = groupPart === 'response' || !shown ? undefined : thinkingStep(members)
-  const ms = useThinkingMs({ sessionId, turn: data.turn, settledSteps: members.filter(step => step.status !== 'running').length, skip: hidden || reasoning === '' })
+  const ms = useThinkingMs({ sessionId, turn: data.turn, settledSteps: reasoning ? members.filter(step => step.status !== 'running').length : 0, skip: !reasoning })
   const serverTurnAt = useWork?.(work => (thinking !== undefined ? work?.turns?.[sessionId] : undefined))
   // A streaming reply stands in for the activity row; an in-flight local-agent
   // action feeds it a quiet status phrase while the transcript stays clean.
@@ -568,7 +568,7 @@ export function AssistantCell({ node, groupPart, renderSlot, renderMessageImages
   // The flat layout heads a reply with who speaks, once per Turn: in the step that opens
   // it, in that step's reasoning part when the reasoning or collapsed actions show there.
   const speaker = roster.byId[sessionId]
-  const hasLeadingThought = shown && (turnReasoning(steps, data) !== '' || turnActivity(steps, data).length > 0)
+  const hasLeadingThought = groupPart === 'response' && shown && (turnReasoning(steps, data) !== '' || turnActivity(steps, data).length > 0)
   const head = speaker !== undefined && opensReply(steps, data, shown)
     && (reasoning !== '' || activity.length > 0 || (texts.length > 0 && !(groupPart === 'response' && hasLeadingThought)))
   return h(Fragment, null,
@@ -676,7 +676,7 @@ export function syncGroupChains(flow) {
     // (avoid O(M^2) full-scroller queries across every existing message on each append).
     let turn = curr.closest('[data-bt-group-key]')
     if (!turn) {
-      syncHostAncestors(curr)
+      syncHostAncestors(curr, 'flow')
       turn = curr.closest('[data-bt-group-key]')
     }
     if (turn) {
@@ -721,7 +721,7 @@ export function GroupMessage({ bot, text, texts = [text], files = [], openFile, 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el?.closest) return undefined
-    syncHostAncestors(el)
+    syncHostAncestors(el, 'flow')
     const flow = el.closest('[data-bt-flow]')
     if (!flow) return undefined
     scheduleGroupChains(flow)
@@ -1657,6 +1657,23 @@ export function ProfileUpdateCell({ node }) {
     : h(CellEmpty)
 }
 
+// All relays in a commit share the same immutable session snapshots. Index
+// them once instead of serializing and parsing the entire chat in every row.
+const relayCache = new WeakMap()
+function relayRun(turns, outline, hidden, turn) {
+  if (!turns || !Array.isArray(outline)) return null
+  let cache = relayCache.get(turns)
+  if (!cache || cache.outline !== outline || cache.hidden !== hidden) {
+    const peers = Object.create(null)
+    for (const key of Object.keys(turns)) {
+      if (turns[key].peer !== undefined) peers[key] = turns[key].peer
+    }
+    cache = { outline, hidden, runs: commRuns(outline.map(entry => entry.turn), peers, hidden) }
+    relayCache.set(turns, cache)
+  }
+  return cache.runs.get(turn) ?? null
+}
+
 export function TriggerCell({ node, sessionId, openFile, useRoster, useSessions, useTurnClock, useUi, actions }) {
   const roster = useRosterPick(useRoster, TRIGGER_ROSTER_FIELDS)
   const data = node.data
@@ -1675,23 +1692,20 @@ export function TriggerCell({ node, sessionId, openFile, useRoster, useSessions,
   useLayoutEffect(() => {
     if (relayed) actions.noteTurnPeer(sessionId, turn, source.senderSessionId)
   }, [relayed, sessionId, turn, source.senderSessionId])
-  const order = useSessions((list) => {
-    const outline = list.projectionsBySession?.[sessionId]?.values?.turnOutline ?? list.byId[sessionId]?.projectionValues?.turnOutline
-    return Array.isArray(outline) ? outline.map(entry => entry.turn).join(',') : ''
-  })
-  const peers = useTurnClock((state) => {
-    if (!relayed) return ''
-    const turns = state[sessionId] ?? {}
-    return Object.keys(turns).filter(key => turns[key].peer !== undefined).map(key => `${key}:${turns[key].peer}`).join(',')
-  })
   // A conversation opened for the first time since it began starts under the
   // unread divider, with its opening time below it.
   const visit = useUi(state => state.visits?.[sessionId])
   const hiddenTurns = roster.exchangeTurns[sessionId]
-  const unreadOpening = useTurnClock((state) => {
-    const first = openingTurn(state[sessionId], order, hiddenTurns)
-    return first !== null && first.turn === turn && unseenSince(visit, first.start) ? clockLabel(first.start) : ''
+  const opening = useTurnClock(state => {
+    const turns = state[sessionId]
+    if (!turns || typeof visit?.seen !== 'number') return null
+    const first = turnStartIndexOf(turns).ordered[0]
+    return first && first[0] === turn && unseenSince(visit, first[1]) ? first[1] : null
   })
+  const outline = useSessions(list => relayed || opening !== null ? turnOutlineOf(list, sessionId) : null)
+  const run = useTurnClock(state => relayed ? relayRun(state[sessionId], outline, hiddenTurns, turn) : null)
+  const unreadOpening = opening !== null && Array.isArray(outline)
+    && isOpeningTurn(turn, outline.map(entry => entry.turn), hiddenTurns) ? clockLabel(opening) : ''
   const renderEarlierAttachments = useCallback(
     row => h(EarlierUserAttachments, { row, sessionId }),
     [sessionId],
@@ -1756,12 +1770,6 @@ export function TriggerCell({ node, sessionId, openFile, useRoster, useSessions,
       if (source.role === 'retry' || source.retried === true) return h('div', { className: 'bt-event' }, t('Asked to make the tool call it wrote as text'))
       // The repair card's Retry: the user's message is not sent again, nor is the note to the Bot.
       if (source.role === 'continue') return h('div', { className: 'bt-event' }, t('Went on after the failed turn'))
-      const run = relayed ? commRunOf(
-        order.split(',').filter(Boolean).map(Number),
-        Object.fromEntries(peers.split(',').filter(Boolean).map(pair => [Number(pair.slice(0, pair.indexOf(':'))), pair.slice(pair.indexOf(':') + 1)])),
-        turn,
-        hiddenTurns,
-      ) : null
       if (run === 'folded') return null
       const sender = roster.byId[source.senderSessionId] ?? { id: source.senderSessionId, name: source.senderName ?? t('a Bot'), color: 'gray' }
       const count = run?.count ?? (isHiddenTurn(roster, sessionId, turn) ? 2 : 1)
@@ -1884,14 +1892,16 @@ function nextTurnStart(turns, turn) {
 }
 // The first turn the transcript shows: the earliest rendered start, with only hidden
 // exchange turns before it. `firstTurns` lists the outline's first turns.
+function isOpeningTurn(turn, listed, hiddenTurns) {
+  return listed.includes(turn) && listed.every(entry => entry >= turn || hiddenTurns?.includes(entry))
+}
+
 export function openingTurn(turns, firstTurns, hiddenTurns) {
   if (!turns || !firstTurns) return null
-  const start = nextTurnStart(turns, -Infinity)
-  if (start === undefined) return null
-  const turn = Number(Object.keys(turns).filter(key => turns[key].first === start)[0])
-  const listed = firstTurns.split(',').map(Number)
-  const earlier = listed.filter(entry => entry < turn)
-  return listed.includes(turn) && earlier.every(entry => hiddenTurns?.includes(entry)) ? { turn, start } : null
+  const first = turnStartIndexOf(turns).ordered[0]
+  if (!first) return null
+  const [turn, start] = first
+  return isOpeningTurn(turn, firstTurns.split(',').map(Number), hiddenTurns) ? { turn, start } : null
 }
 // Began after the user last left the conversation and before this visit opened it.
 export const unseenSince = (visit, time) => typeof visit?.seen === 'number' && time > visit.seen && time <= visit.entered

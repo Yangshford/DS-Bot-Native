@@ -28254,27 +28254,36 @@ function relaysBefore(contexts, steps, step) {
   }
   return (contexts ?? []).filter((data) => isRelayContext(data) && typeof data.time === "number" && data.time >= prev && data.time < step.time);
 }
-function commRunOf(order, peers, turn, hiddenTurns = []) {
-  const turns2 = [];
+function commRuns(order, peers, hiddenTurns = []) {
+  const runs = /* @__PURE__ */ new Map();
+  const hiddenSet = new Set(hiddenTurns);
+  let run2;
+  let seen;
   for (const entry of order) {
     const peer = peers[entry];
-    const hidden = hiddenTurns.includes(entry);
+    const hidden = hiddenSet.has(entry);
     if (hidden && peer === void 0) continue;
-    turns2.push({ turn: entry, peer, hidden });
+    if (peer === void 0) {
+      run2 = void 0;
+      continue;
+    }
+    if (run2) runs.set(entry, "folded");
+    else {
+      run2 = { count: 0, peerIds: [] };
+      seen = /* @__PURE__ */ new Set();
+      runs.set(entry, run2);
+    }
+    run2.count += hidden ? 2 : 1;
+    if (!seen.has(peer)) {
+      seen.add(peer);
+      run2.peerIds.push(peer);
+    }
+    if (!hidden) run2 = void 0;
   }
-  const at3 = turns2.findIndex((entry) => entry.turn === turn);
-  if (at3 === -1 || turns2[at3].peer === void 0) return null;
-  const previous = turns2[at3 - 1];
-  if (previous?.peer !== void 0 && previous.hidden) return "folded";
-  let count = 0;
-  const peerIds = [];
-  for (let index = at3; index < turns2.length; index += 1) {
-    const entry = turns2[index];
-    if (entry.peer === void 0 || index > at3 && !turns2[index - 1].hidden) break;
-    count += entry.hidden ? 2 : 1;
-    if (!peerIds.includes(entry.peer)) peerIds.push(entry.peer);
-  }
-  return { count, peerIds };
+  return runs;
+}
+function commRunOf(order, peers, turn, hiddenTurns) {
+  return commRuns(order, peers, hiddenTurns).get(turn) ?? null;
 }
 function turnOutlineOf(list, id) {
   return list.projectionsBySession?.[id]?.values?.turnOutline ?? list.byId[id]?.projectionValues?.turnOutline;
@@ -49041,8 +49050,8 @@ function registerHostNodeSync(sync2) {
     if (hostNodeSync === sync2) hostNodeSync = null;
   };
 }
-function syncHostAncestors(node) {
-  if (hostNodeSync && node) hostNodeSync(node);
+function syncHostAncestors(node, target2) {
+  if (hostNodeSync && node) hostNodeSync(node, target2);
 }
 var room = { rule: null };
 var roomRule = () => {
@@ -49166,7 +49175,24 @@ function stampOne(el) {
   }
   syncTailState(el);
 }
-function syncDshAncestors(node) {
+function syncDshAncestors(node, target2) {
+  if (target2 === "slot") {
+    const slot = node.closest("[data-slot]");
+    if (slot) setAttrIfChanged(slot, "data-bt-slot", slot.getAttribute("data-slot"));
+    return;
+  }
+  if (target2 === "flow") {
+    const flow = node.closest("[data-chat-flow]");
+    if (flow) setAttrIfChanged(flow, "data-bt-flow", "");
+    const turn = node.closest("[data-chat-group-key]");
+    if (turn) setAttrIfChanged(turn, "data-bt-group-key", turn.getAttribute("data-chat-group-key"));
+    return;
+  }
+  if (target2 === "scroll") {
+    const scroll = node.closest("[data-conversation-scroll]");
+    if (scroll) setAttrIfChanged(scroll, "data-bt-scroll", "");
+    return;
+  }
   for (let cur = isElement(node) ? node : node?.parentElement; isElement(cur); cur = cur.parentElement) {
     stampOne(cur);
   }
@@ -50385,7 +50411,7 @@ function CellEmpty({ className }) {
   const ref = (0, import_react20.useRef)(null);
   (0, import_react20.useLayoutEffect)(() => {
     const marker = ref.current;
-    syncHostAncestors(marker);
+    syncHostAncestors(marker, "slot");
     const slot = marker?.closest("[data-bt-slot]");
     if (!slot) return void 0;
     const sync2 = (gone) => emptied(slot, gone) ? slot.dataset.btEmptied = "" : delete slot.dataset.btEmptied;
@@ -69500,17 +69526,59 @@ var TURN_ERROR_CSS = `
 `;
 
 // src/client/turn-reasoning.js
+var summaries = /* @__PURE__ */ new WeakMap();
+function settledSummary(steps) {
+  if (steps.length < 2) return null;
+  const cached = summaries.get(steps);
+  if (cached && cached.length === steps.length && cached.last === steps.at(-1)) return cached;
+  if (!steps.every((step) => step.status === "settled")) return null;
+  const reasoning = [];
+  const activity = [];
+  let reasoner, actor, firstText;
+  for (const step of steps) {
+    const text = stepReasoning(step);
+    if (text) {
+      reasoner = step;
+      reasoning.push(text);
+    }
+    const lines = stepActivity(step);
+    if (lines.length) {
+      actor = step;
+      for (const line of lines) activity.push(line);
+    }
+    if (!firstText && texts(step).length) firstText = step;
+  }
+  const first = steps.find((step) => step === firstText || step === actor || step === reasoner);
+  const summary = {
+    length: steps.length,
+    last: steps.at(-1),
+    first,
+    firstText,
+    reasoner,
+    actor,
+    reasoning: reasoning.join("\n\n"),
+    activity
+  };
+  summaries.set(steps, summary);
+  return summary;
+}
 function turnReasoning(steps, current2) {
+  const summary = settledSummary(steps);
+  if (summary) return summary.reasoner?.step === current2.step ? summary.reasoning : "";
   const members = steps.length ? steps : [current2];
   if (members.findLast((step) => stepReasoning(step) !== "")?.step !== current2.step) return "";
   return members.map(stepReasoning).filter(Boolean).join("\n\n");
 }
 function turnActivity(steps, current2) {
+  const summary = settledSummary(steps);
+  if (summary) return summary.actor?.step === current2.step ? summary.activity : [];
   const members = steps.length ? steps : [current2];
   if (members.findLast((step) => stepActivity(step).length > 0)?.step !== current2.step) return [];
   return members.flatMap(stepActivity);
 }
 function opensReply(steps, current2, withReasoning = true) {
+  const summary = withReasoning && settledSummary(steps);
+  if (summary) return summary.first?.step === current2.step;
   const members = steps.length ? steps : [current2];
   const reasoner = withReasoning ? members.findLast((step) => stepReasoning(step) !== "") : void 0;
   const actor = withReasoning ? members.findLast((step) => stepActivity(step).length > 0) : void 0;
@@ -70476,7 +70544,7 @@ function ReplyGuide({ box, active }) {
   const headingsRef = (0, import_react49.useRef)([]);
   (0, import_react49.useEffect)(() => {
     const node = box.current;
-    if (active && node) syncHostAncestors(node);
+    if (active && node) syncHostAncestors(node, "scroll");
     const own = active && node ? node.closest("[data-bt-scroll]") : null;
     setScroller(own);
     if (!own) {
@@ -72097,19 +72165,19 @@ function AssistantCell({ node, groupPart, renderSlot, renderMessageImages, loadI
   const data = node.data;
   const steps = useTurnSteps(String(data.turn));
   const contexts = useTurnContext(String(data.turn));
-  const mentions = useFileMentions({ node, openFile, fileMentions, useTurnData });
   const hidden = Boolean(roster.roomsById[sessionId]) || isHiddenTurn(roster, sessionId, data.turn);
-  const texts2 = groupPart === "reasoning" ? [] : data.blocks.filter((block) => block.kind === "text").map((block) => stripToolCallTags(block.text)).filter((text) => text.trim() !== "");
+  const mentions = useFileMentions({ node, openFile, fileMentions: hidden ? void 0 : fileMentions, useTurnData });
+  const texts2 = hidden || groupPart === "reasoning" ? [] : data.blocks.filter((block) => block.kind === "text").map((block) => stripToolCallTags(block.text)).filter((text) => text.trim() !== "");
   const running = data.status === "running";
   const mentionRefs = useSessionMentions(sessionId, !running && !hidden && texts2.some((text) => text.includes("@")) ? data.finalNode?.seq ?? data.seq : void 0)?.assistant;
   const textInteractionSource = data.status === "settled" && data.finalNode?.messageId !== void 0;
   const members = steps.length ? steps : [data];
-  const shown = thinkingShown(roster.prefs);
+  const shown = !hidden && thinkingShown(roster.prefs);
   const reasoning = groupPart === "response" || !shown ? "" : turnReasoning(steps, data);
   const activity = groupPart === "response" || !shown ? [] : turnActivity(steps, data);
-  const liveActivity = groupPart === "response" || !running ? void 0 : stepLiveActivity(data);
+  const liveActivity = hidden || groupPart === "response" || !running ? void 0 : stepLiveActivity(data);
   const thinking = groupPart === "response" || !shown ? void 0 : thinkingStep(members);
-  const ms = useThinkingMs({ sessionId, turn: data.turn, settledSteps: members.filter((step) => step.status !== "running").length, skip: hidden || reasoning === "" });
+  const ms = useThinkingMs({ sessionId, turn: data.turn, settledSteps: reasoning ? members.filter((step) => step.status !== "running").length : 0, skip: !reasoning });
   const serverTurnAt = useWork?.((work) => thinking !== void 0 ? work?.turns?.[sessionId] : void 0);
   const hasSubagent = running && data.blocks.some((block) => block.kind === "reasoning" && String(block.text ?? "").includes("▸ Subagent"));
   const textLen = hasSubagent ? texts2.reduce((sum, text) => sum + text.length, 0) : 0;
@@ -72122,7 +72190,7 @@ function AssistantCell({ node, groupPart, renderSlot, renderMessageImages, loadI
   if (!gallery && texts2.length === 0 && !reasoning && relays.length === 0 && activity.length === 0) return (0, import_react52.createElement)(CellEmpty);
   const selfId = roster.byId[sessionId]?.id ?? sessionId;
   const speaker = roster.byId[sessionId];
-  const hasLeadingThought = shown && (turnReasoning(steps, data) !== "" || turnActivity(steps, data).length > 0);
+  const hasLeadingThought = groupPart === "response" && shown && (turnReasoning(steps, data) !== "" || turnActivity(steps, data).length > 0);
   const head = speaker !== void 0 && opensReply(steps, data, shown) && (reasoning !== "" || activity.length > 0 || texts2.length > 0 && !(groupPart === "response" && hasLeadingThought));
   return (0, import_react52.createElement)(
     import_react52.Fragment,
@@ -72240,7 +72308,7 @@ function syncGroupChains(flow) {
     else delete curr.dataset.chainNext;
     let turn = curr.closest("[data-bt-group-key]");
     if (!turn) {
-      syncHostAncestors(curr);
+      syncHostAncestors(curr, "flow");
       turn = curr.closest("[data-bt-group-key]");
     }
     if (turn) {
@@ -72279,7 +72347,7 @@ function GroupMessage({ bot, text, texts: texts2 = [text], files = [], openFile,
   (0, import_react52.useLayoutEffect)(() => {
     const el = ref.current;
     if (!el?.closest) return void 0;
-    syncHostAncestors(el);
+    syncHostAncestors(el, "flow");
     const flow = el.closest("[data-bt-flow]");
     if (!flow) return void 0;
     scheduleGroupChains(flow);
@@ -73125,6 +73193,20 @@ function ProfileUpdateCell({ node }) {
   const source = node?.data?.source;
   return source?.kind === "bot" && source.role === "update" ? (0, import_react52.createElement)("div", { className: "bt-event" }, t("Profile updated")) : (0, import_react52.createElement)(CellEmpty);
 }
+var relayCache = /* @__PURE__ */ new WeakMap();
+function relayRun(turns2, outline2, hidden, turn) {
+  if (!turns2 || !Array.isArray(outline2)) return null;
+  let cache2 = relayCache.get(turns2);
+  if (!cache2 || cache2.outline !== outline2 || cache2.hidden !== hidden) {
+    const peers = /* @__PURE__ */ Object.create(null);
+    for (const key of Object.keys(turns2)) {
+      if (turns2[key].peer !== void 0) peers[key] = turns2[key].peer;
+    }
+    cache2 = { outline: outline2, hidden, runs: commRuns(outline2.map((entry) => entry.turn), peers, hidden) };
+    relayCache.set(turns2, cache2);
+  }
+  return cache2.runs.get(turn) ?? null;
+}
 function TriggerCell({ node, sessionId, openFile, useRoster, useSessions, useTurnClock, useUi, actions }) {
   const roster = useRosterPick(useRoster, TRIGGER_ROSTER_FIELDS);
   const data = node.data;
@@ -73137,21 +73219,17 @@ function TriggerCell({ node, sessionId, openFile, useRoster, useSessions, useTur
   (0, import_react52.useLayoutEffect)(() => {
     if (relayed) actions.noteTurnPeer(sessionId, turn, source.senderSessionId);
   }, [relayed, sessionId, turn, source.senderSessionId]);
-  const order = useSessions((list) => {
-    const outline2 = list.projectionsBySession?.[sessionId]?.values?.turnOutline ?? list.byId[sessionId]?.projectionValues?.turnOutline;
-    return Array.isArray(outline2) ? outline2.map((entry) => entry.turn).join(",") : "";
-  });
-  const peers = useTurnClock((state) => {
-    if (!relayed) return "";
-    const turns2 = state[sessionId] ?? {};
-    return Object.keys(turns2).filter((key) => turns2[key].peer !== void 0).map((key) => `${key}:${turns2[key].peer}`).join(",");
-  });
   const visit = useUi((state) => state.visits?.[sessionId]);
   const hiddenTurns = roster.exchangeTurns[sessionId];
-  const unreadOpening = useTurnClock((state) => {
-    const first = openingTurn(state[sessionId], order, hiddenTurns);
-    return first !== null && first.turn === turn && unseenSince(visit, first.start) ? clockLabel(first.start) : "";
+  const opening = useTurnClock((state) => {
+    const turns2 = state[sessionId];
+    if (!turns2 || typeof visit?.seen !== "number") return null;
+    const first = turnStartIndexOf(turns2).ordered[0];
+    return first && first[0] === turn && unseenSince(visit, first[1]) ? first[1] : null;
   });
+  const outline2 = useSessions((list) => relayed || opening !== null ? turnOutlineOf(list, sessionId) : null);
+  const run2 = useTurnClock((state) => relayed ? relayRun(state[sessionId], outline2, hiddenTurns, turn) : null);
+  const unreadOpening = opening !== null && Array.isArray(outline2) && isOpeningTurn(turn, outline2.map((entry) => entry.turn), hiddenTurns) ? clockLabel(opening) : "";
   const renderEarlierAttachments = (0, import_react52.useCallback)(
     (row) => (0, import_react52.createElement)(EarlierUserAttachments, { row, sessionId }),
     [sessionId]
@@ -73214,12 +73292,6 @@ function TriggerCell({ node, sessionId, openFile, useRoster, useSessions, useTur
       if (source.role === "resume" || source.resumed === true) return (0, import_react52.createElement)("div", { className: "bt-event" }, t("Picked up its work after a restart"));
       if (source.role === "retry" || source.retried === true) return (0, import_react52.createElement)("div", { className: "bt-event" }, t("Asked to make the tool call it wrote as text"));
       if (source.role === "continue") return (0, import_react52.createElement)("div", { className: "bt-event" }, t("Went on after the failed turn"));
-      const run2 = relayed ? commRunOf(
-        order.split(",").filter(Boolean).map(Number),
-        Object.fromEntries(peers.split(",").filter(Boolean).map((pair2) => [Number(pair2.slice(0, pair2.indexOf(":"))), pair2.slice(pair2.indexOf(":") + 1)])),
-        turn,
-        hiddenTurns
-      ) : null;
       if (run2 === "folded") return null;
       const sender = roster.byId[source.senderSessionId] ?? { id: source.senderSessionId, name: source.senderName ?? t("a Bot"), color: "gray" };
       const count = run2?.count ?? (isHiddenTurn(roster, sessionId, turn) ? 2 : 1);
@@ -73319,14 +73391,15 @@ function nextTurnStart(turns2, turn) {
   }
   return lo < ordered.length ? ordered[lo][1] : void 0;
 }
+function isOpeningTurn(turn, listed, hiddenTurns) {
+  return listed.includes(turn) && listed.every((entry) => entry >= turn || hiddenTurns?.includes(entry));
+}
 function openingTurn(turns2, firstTurns, hiddenTurns) {
   if (!turns2 || !firstTurns) return null;
-  const start = nextTurnStart(turns2, -Infinity);
-  if (start === void 0) return null;
-  const turn = Number(Object.keys(turns2).filter((key) => turns2[key].first === start)[0]);
-  const listed = firstTurns.split(",").map(Number);
-  const earlier = listed.filter((entry) => entry < turn);
-  return listed.includes(turn) && earlier.every((entry) => hiddenTurns?.includes(entry)) ? { turn, start } : null;
+  const first = turnStartIndexOf(turns2).ordered[0];
+  if (!first) return null;
+  const [turn, start] = first;
+  return isOpeningTurn(turn, firstTurns.split(",").map(Number), hiddenTurns) ? { turn, start } : null;
 }
 var unseenSince = (visit, time) => typeof visit?.seen === "number" && time > visit.seen && time <= visit.entered;
 function TurnTailCell({ turn: location2, sessionId, useTurnClock, useUi, actions }) {

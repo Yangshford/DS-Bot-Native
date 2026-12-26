@@ -1,7 +1,42 @@
+// A page can mount many cells for one tool-heavy turn. Share the work only
+// for settled snapshots. Live blocks may still change in place.
+const summaries = new WeakMap()
+function settledSummary(steps) {
+  if (steps.length < 2) return null
+  const cached = summaries.get(steps)
+  if (cached && cached.length === steps.length && cached.last === steps.at(-1)) return cached
+  if (!steps.every(step => step.status === 'settled')) return null
+  const reasoning = []
+  const activity = []
+  let reasoner, actor, firstText
+  for (const step of steps) {
+    const text = stepReasoning(step)
+    if (text) {
+      reasoner = step
+      reasoning.push(text)
+    }
+    const lines = stepActivity(step)
+    if (lines.length) {
+      actor = step
+      for (const line of lines) activity.push(line)
+    }
+    if (!firstText && texts(step).length) firstText = step
+  }
+  const first = steps.find(step => step === firstText || step === actor || step === reasoner)
+  const summary = {
+    length: steps.length, last: steps.at(-1), first, firstText,
+    reasoner, actor, reasoning: reasoning.join('\n\n'), activity,
+  }
+  summaries.set(steps, summary)
+  return summary
+}
+
 // Settled and live reasoning of every loaded step in a Turn, shown once on the last
 // step that has reasoning: only steps with reasoning get a reasoning part to render
 // it. Sitting under the Turn's tool lines keeps the row directly above the reply.
 export function turnReasoning(steps, current) {
+  const summary = settledSummary(steps)
+  if (summary) return summary.reasoner?.step === current.step ? summary.reasoning : ''
   const members = steps.length ? steps : [current]
   if (members.findLast(step => stepReasoning(step) !== '')?.step !== current.step) return ''
   return members.map(stepReasoning).filter(Boolean).join('\n\n')
@@ -10,6 +45,8 @@ export function turnReasoning(steps, current) {
 // Local-agent activity lines across every loaded step in a Turn, collected once on
 // the last step that has activity so a multi-step turn collapses into a single row.
 export function turnActivity(steps, current) {
+  const summary = settledSummary(steps)
+  if (summary) return summary.actor?.step === current.step ? summary.activity : []
   const members = steps.length ? steps : [current]
   if (members.findLast(step => stepActivity(step).length > 0)?.step !== current.step) return []
   return members.flatMap(stepActivity)
@@ -19,6 +56,8 @@ export function turnActivity(steps, current) {
 // or — while the reasoning shows — the step that renders the Turn's reasoning or
 // aggregated local-agent activity, whichever comes first.
 export function opensReply(steps, current, withReasoning = true) {
+  const summary = withReasoning && settledSummary(steps)
+  if (summary) return summary.first?.step === current.step
   const members = steps.length ? steps : [current]
   const reasoner = withReasoning ? members.findLast(step => stepReasoning(step) !== '') : undefined
   const actor = withReasoning ? members.findLast(step => stepActivity(step).length > 0) : undefined

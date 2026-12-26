@@ -210,6 +210,30 @@ test('a final reply with a missing file and no work running draws both markers',
   ])
 })
 
+test('only an unread opening or a relay reads the outline, even on a long page', () => {
+  let reads = 0
+  const outline = Array.from({ length: 1000 }, (_, i) => ({ get turn() { reads++; return i + 1 } }))
+  const sessions = { byId: { s: { projectionValues: { turnOutline: outline } } } }
+  const clock = { s: { 1: { first: 100 }, 2: { first: 110 } } }
+  const team = { ...roster, exchangeTurns: {} }
+  const render = (turn, role = 'room') => TriggerCell({
+    node: { data: { turn, source: { kind: 'bot', role, senderSessionId: 'b' } } },
+    sessionId: 's', useRoster: pick => pick(team), useSessions: pick => pick(sessions),
+    useTurnClock: pick => pick(clock), useUi: pick => pick({ visits: { s: { seen: 90, entered: 120 } } }), actions: {},
+  })
+  for (let i = 2; i <= 250; i++) render(i)
+  assert.equal(reads, 0)
+  assert.equal(render(1).children[0].props.className, 'bt-open-new')
+  reads = 0
+  clock.s = { 1: { first: 100 }, 2: { peer: 'b' }, 3: { peer: 'b' } }
+  team.exchangeTurns.s = [2]
+  assert.match(render(2, 'request').props.prefix, /3/)
+  assert.equal(render(3, 'reply').type.name, 'CellEmpty')
+  assert.equal(reads, 1000)
+  team.exchangeTurns.s = []
+  assert.ok(render(3, 'reply').props.bots)
+})
+
 test('a group post carries claims both live and in earlier chat rows', () => {
   const claims = { missingFiles: ['./missing.md'] }
   const source = { kind: 'bot', role: 'post', senderSessionId: 'b', claims }

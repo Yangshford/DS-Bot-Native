@@ -107,6 +107,43 @@ function loadAdapterEnv(html = '<!doctype html><body></body>') {
 
 const flushMicrotasks = () => new Promise(resolve => setTimeout(resolve, 0))
 
+test('mounting a page of markers and group messages does not rescan the scroller per row', async () => {
+  const env = loadAdapterEnv('<body><div data-conversation-scroll><div data-chat-flow></div></div></body>')
+  const { document } = env.dom.window
+  const { installDshAdapter, syncHostAncestors } = env.exports
+  const stop = installDshAdapter(document)
+  try {
+    const scroll = document.querySelector('[data-conversation-scroll]')
+    const flow = scroll.firstElementChild
+    const query = scroll.querySelector.bind(scroll)
+    let scans = 0
+    scroll.querySelector = selector => { scans++; return query(selector) }
+    for (let i = 0; i < 80; i++) {
+      const row = document.createElement('div')
+      row.setAttribute('data-chat-group-key', String(i))
+      row.innerHTML = '<div data-slot="message"><span></span></div>'
+      flow.appendChild(row)
+      const marker = row.firstChild.firstChild
+      syncHostAncestors(marker, 'slot')
+      syncHostAncestors(marker, 'flow')
+      syncHostAncestors(marker, 'scroll')
+      assert.equal(row.firstChild.dataset.btSlot, 'message')
+      assert.equal(row.dataset.btGroupKey, String(i))
+    }
+    await flushMicrotasks()
+    assert.equal(scans, 0)
+    const button = document.createElement('div')
+    button.className = 'chat_toBottomSlot'
+    button.innerHTML = '<button>Jump</button>'
+    scroll.appendChild(button)
+    await flushMicrotasks()
+    assert.equal(scroll.dataset.btFollowingTail, 'false')
+  } finally {
+    stop()
+    env.dom.window.close()
+  }
+})
+
 test('synchronous bridge stamps newly mounted DSH ancestors in useLayoutEffect before MutationObserver fires (CellEmpty & GroupMessage)', async () => {
   const env = loadAdapterEnv()
   const { document } = env.dom.window
