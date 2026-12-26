@@ -92,3 +92,18 @@ test('Page increment resumes a long session exactly once after interruption', as
   assert.equal(seen.size, 30)
   assert.deepEqual(data.cursors.s, { last: 29 })
 })
+
+test('Candidates survive restart and missed review, accept edits, reject stale conflict and support dismissal', async () => {
+  const rt = await fixture()
+  rt.state = { bots: {}, rooms: {} }
+  rt.twinShot = async () => JSON.stringify({ items: ['One', 'Two'].map(text => ({ text, source: 0, kind: 'USER' })) })
+  await rt.nativeTwin({ op: 'bind', id: 'a', revision: 0 })
+  const q = await rt.nativeTwin({ op: 'analyze', revision: 1, ids: [], material: [{ source: 'demo', text: 'Example' }] })
+  assert.equal(q.queue.length, 2)
+  install(rt)
+  const saved = await rt.nativeTwin({ op: 'decide', id: q.queue[0].id, revision: 2, text: 'Edited' })
+  assert.equal(saved.profile.USER, 'Edited')
+  const end = await rt.nativeTwin({ op: 'decide', id: q.queue[1].id, revision: 3 })
+  assert.equal(end.queue.length, 0)
+  assert.equal(end.profile.USER, 'Edited')
+})

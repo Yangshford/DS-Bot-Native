@@ -1,6 +1,6 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
 import { ChiefPanel } from './native-chief.js'
-import { MemoryHub } from './native-memory.js'
+import { MemoryHub, SwipeCard } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
 import { memberStates } from './native-threads.js'
@@ -159,7 +159,7 @@ export function Dashboard({ env }) {
       button('bt-board-btn', env.closeBoard, null, CloseIcon, { 'aria-label': label('返回会话', 'Back to chat') })),
     h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': (tab === 'review' ? 'memory' : tab) === key ? 'page' : undefined }))),
     h('div', { className: 'bt-board-body', key: tab },
-      tab === 'chief' && h(ChiefPanel, { env, roster, key: revision }),
+      tab === 'chief' && h(ChiefPanel, { env, roster, SwipeCard, key: revision }),
       tab === 'overview' && h(Overview, { env, roster, schedule, go }),
       (tab === 'memory' || tab === 'review') && h(MemoryHub, { env, roster, revision, initial: tab === 'review' ? 'review' : 'long' }),
       tab === 'schedule' && h(Agenda, { schedule, roster, actions, full: true }),

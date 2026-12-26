@@ -2,6 +2,7 @@ import { createElement as h, useEffect, useMemo, useRef, useState } from 'react'
 import { caption as l } from './native-folders.js'
 import { reviewSources, scanWeek, decisionKey, swipeChoice } from './native-review.js'
 import { entryLimit, loadLibrary, oneLine, splitProfile, originOf, keepMemory, splitInstructions, instructionsOf, historyMatch } from './native-library.js'
+import { ChiefPanel, useChiefId } from './native-chief.js'
 import { Switch, SelectMenu } from './ui/controls.js'
 import { RefreshIcon, PlusIcon, MemoryIcon, CloseIcon, PencilIcon, ClockIcon, CalendarIcon, FileIcon, ChevronDownIcon, SearchIcon } from './icons.js'
 
@@ -163,6 +164,7 @@ function InstructionForm({ env, bot, locked }) {
 
 export function MemoryHub({ env, roster, revision, initial }) {
   const [page, go] = useState(initial)
+  const chiefId = useChiefId(env, roster)
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const toggle = async memoryReview => {
@@ -176,11 +178,11 @@ export function MemoryHub({ env, roster, revision, initial }) {
     h('div', { className: 'bt-mem-bar' },
       h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, Icon, text]) =>
         h('button', { type: 'button', key, 'data-tab': key, 'aria-pressed': page === key, onClick: () => go(key) }, h(Icon), text))),
-      roster.memoryReviewAvailable && h('div', { className: 'bt-mem-mode', title: l('对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。', 'After-turn review is separate from Bot memory tools.') },
+      !chiefId && roster.memoryReviewAvailable && h('div', { className: 'bt-mem-mode', title: l('对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。', 'After-turn review is separate from Bot memory tools.') },
         l('对话后自动整理', 'Auto review'), h(Switch, { label: l('对话后自动整理', 'Auto review'), on: roster.memoryReview === true, disabled: busy || roster.readOnly, onChange: toggle }))),
     error && h('div', { role: 'alert' }, error),
     !roster.ready ? '…' : page === 'profile' ? h(Instructions, { env, roster })
-      : page === 'review' ? h(Weekly, { env, roster })
+      : page === 'review' ? (chiefId ? h(ChiefPanel, { env, roster, weekly: true, SwipeCard, key: revision }) : h(Weekly, { env, roster }))
         : h(Memories, { key: page, roster, actions: env.actions, revision, duration: page }))
 }
 
@@ -292,7 +294,7 @@ function Heart() {
     h('path', { d: 'M10 17.5C7 15 1.5 11 1.5 6.8C1.5 2 7 1 10 4.8C13 1 18.5 2 18.5 6.8C18.5 11 13 15 10 17.5Z' }))
 }
 
-function SwipeCard({ item, remaining, busy, readOnly, decide, edit }) {
+export function SwipeCard({ item, remaining, busy, readOnly, decide, edit }) {
   const drag = useRef(null)
   const locked = busy || readOnly
   const reset = () => {
@@ -336,12 +338,12 @@ function SwipeCard({ item, remaining, busy, readOnly, decide, edit }) {
     h('div', { className: 'bt-deck-stack', 'data-more': remaining > 1 || undefined },
       h('article', { 'aria-label': l('待确认的记忆', 'Memory suggestion'), onPointerDown: start, onPointerMove: track,
         onPointerUp: track, onPointerCancel: reset, onLostPointerCapture: reset },
-      h('div', { className: 'bt-board-line' }, h('span', null, h(MemoryIcon), scopeLabel(source)),
+      h('div', { className: 'bt-board-line' }, h('span', null, h(MemoryIcon), source.twin ? source.name : scopeLabel(source)),
         h('small', null, l('剩余 ', 'Remaining ') + remaining)),
       h('b', { className: 'bt-deck-stamp', 'data-action': 'keep', 'aria-hidden': true }, keep),
       h('b', { className: 'bt-deck-stamp', 'data-action': 'dismiss', 'aria-hidden': true }, discard),
       h('strong', { 'aria-live': 'polite', 'data-long': item.text.length > 55 || undefined }, item.text),
-      h('small', null, source.title + l(' · 最近 7 天', ' · Last 7 days')))),
+      h('small', null, source.twin ? source.title : source.title + l(' · 最近 7 天', ' · Last 7 days')))),
     h('div', { className: 'bt-deck-actions' },
       button(l('左滑舍弃', 'Dismiss'), () => decide(item), { disabled: busy, 'aria-label': discard, 'data-action': 'dismiss' }, CloseIcon),
       button(l('编辑', 'Edit'), () => edit(item.hash), { disabled: locked }, PencilIcon),

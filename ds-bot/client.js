@@ -77111,24 +77111,82 @@ function Profile({ data, run: run2, busy }) {
     )
   );
 }
-function CandidateList({ data, busy, run: run2 }) {
-  return (0, import_react59.createElement)("div", { className: "bt-twin-grid" }, ...data.queue.map((q2) => (0, import_react59.createElement)(
-    "article",
-    { key: q2.id, className: "bt-library-row" },
-    (0, import_react59.createElement)("strong", null, titleFor(q2.kind)),
-    (0, import_react59.createElement)("small", null, q2.source),
-    q2.conflict && (0, import_react59.createElement)("small", null, caption("现有规则 · ", "Existing · ") + q2.conflict),
-    (0, import_react59.createElement)("div", { className: "bt-library-content" }, q2.text),
+function CandidateList({ data, busy, run: run2, SwipeCard: SwipeCard2 }) {
+  const [swipe, toggle] = (0, import_react59.useState)(() => {
+    try {
+      return localStorage.getItem("ds-bot.review.swipe") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [editing, edit] = (0, import_react59.useState)(null);
+  const [draft, type] = (0, import_react59.useState)("");
+  const [limit, more] = (0, import_react59.useState)(16);
+  const accept = async (row, text) => {
+    if (await run2({ op: "decide", id: row.id, text })) edit(null);
+  };
+  const start = (row) => {
+    edit(row.id);
+    type(row.text);
+  };
+  const active = data.queue[0];
+  const targets = (row) => row.audience.map((id) => data.targets.find((t2) => t2.id === id)?.label).filter(Boolean).join(" · ");
+  const previous = (row) => row.conflict && (0, import_react59.createElement)("small", null, caption("现有规则 · ", "Previous · ") + row.conflict);
+  const audience = (row) => row.kind === "KNOWLEDGE" && (0, import_react59.createElement)("small", null, caption("授权建议 · ", "Suggested readers · ") + (targets(row) || caption("暂不授权", "None")));
+  return (0, import_react59.createElement)(
+    "div",
+    { className: "bt-mem-page bt-twin-inner" },
     line(
-      btn(caption("忽略", "Ignore"), () => run2({ op: "decide", id: q2.id }), busy),
-      btn(caption("采纳", "Accept"), () => run2({ op: "decide", id: q2.id, text: q2.text }), busy, true)
-    )
-  )));
+      (0, import_react59.createElement)("strong", null, caption("每周回顾", "Weekly review") + " · " + data.queue.length),
+      (0, import_react59.createElement)("small", null, caption("未处理的建议将保留到下次回顾。", "Suggestions stay pending until reviewed.")),
+      (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-mode" },
+        swipe ? caption("滑卡模式", "Cards") : caption("轻量列表", "List"),
+        (0, import_react59.createElement)(Switch, { label: caption("滑卡模式", "Cards"), on: swipe, disabled: busy || !!editing, onChange: (on2) => {
+          toggle(on2);
+          try {
+            localStorage.setItem("ds-bot.review.swipe", String(on2));
+          } catch {
+          }
+        } })
+      )
+    ),
+    swipe && active && !editing ? (0, import_react59.createElement)(
+      "div",
+      null,
+      previous(active),
+      audience(active),
+      (0, import_react59.createElement)(SwipeCard2, {
+        item: { ...active, hash: active.id, source: { name: titleFor(active.kind), title: active.source, twin: true } },
+        remaining: data.queue.length,
+        busy,
+        decide: accept,
+        edit: () => start(active)
+      })
+    ) : (0, import_react59.createElement)("div", { className: "bt-twin-grid" }, ...data.queue.filter((row) => !editing || editing === row.id).slice(0, limit).map((q2) => (0, import_react59.createElement)(
+      "article",
+      { key: q2.id, className: "bt-library-row" },
+      line((0, import_react59.createElement)("strong", null, titleFor(q2.kind)), (0, import_react59.createElement)("small", null, new Date(q2.at).toLocaleDateString())),
+      (0, import_react59.createElement)("small", null, q2.source),
+      previous(q2),
+      audience(q2),
+      editing ? (0, import_react59.createElement)("textarea", { rows: 7, maxLength: 1200, autoFocus: true, value: draft, onChange: (e) => type(e.target.value) }) : (0, import_react59.createElement)("div", { className: "bt-library-content" }, q2.text),
+      (0, import_react59.createElement)(
+        "footer",
+        null,
+        editing ? btn(caption("取消", "Cancel"), () => edit(null), busy) : btn(caption("忽略", "Ignore"), () => accept(q2), busy),
+        !editing && btn(caption("编辑", "Edit"), () => start(q2), busy),
+        btn(caption("采纳", "Accept"), () => accept(q2, editing ? draft : q2.text), busy || editing && !draft.trim(), true)
+      )
+    ))),
+    !editing && !swipe && data.queue.length > limit && btn(caption("加载更多", "More"), () => more(limit + 16))
+  );
 }
-function ChiefPanel({ env, roster }) {
+function ChiefPanel({ env, roster, weekly, SwipeCard: SwipeCard2 }) {
   const [data, set] = (0, import_react59.useState)(null);
   const [rows2, list] = (0, import_react59.useState)([]);
-  const [page, go] = (0, import_react59.useState)("profile");
+  const [page, go] = (0, import_react59.useState)(weekly ? "queue" : "profile");
   const [busy, wait] = (0, import_react59.useState)(false);
   const [error, fail2] = (0, import_react59.useState)("");
   const controller = (0, import_react59.useRef)(null);
@@ -77170,7 +77228,7 @@ function ChiefPanel({ env, roster }) {
     }
   };
   const bot = roster.byId[data?.active];
-  const props = { data, rows: rows2, busy, run: run2, fail: fail2, env };
+  const props = { data, rows: rows2, busy, run: run2, fail: fail2, env, SwipeCard: SwipeCard2 };
   const tabs = [["profile", caption("分身档案", "Profile")], ["setup", caption("初始化与学习", "Set up")], ["queue", caption("待确认", "Review") + " · " + (data?.queue.length ?? 0)], ["learning", caption("持续学习", "Learning")], ["history", caption("变更记录", "History")]];
   return (0, import_react59.createElement)(
     "div",
@@ -77195,7 +77253,7 @@ function ChiefPanel({ env, roster }) {
         (0, import_react59.createElement)("small", null, caption("我的数字分身", "My Chief")),
         busy && btn(caption("取消操作", "Cancel operation"), () => controller.current?.abort())
       ),
-      (0, import_react59.createElement)("div", { className: "bt-mem-tabs" }, tabs.map(([key, title]) => (0, import_react59.createElement)("button", {
+      !weekly && (0, import_react59.createElement)("div", { className: "bt-mem-tabs" }, tabs.map(([key, title]) => (0, import_react59.createElement)("button", {
         type: "button",
         key,
         "data-chief": key,
@@ -77206,7 +77264,7 @@ function ChiefPanel({ env, roster }) {
       page === "setup" && (0, import_react59.createElement)(Inputs, { ...props, model: data.model, submit: (body) => run2({ op: "analyze", ...body }, "queue") }),
       page === "learning" && (0, import_react59.createElement)(Learning, props),
       page === "profile" && (0, import_react59.createElement)(Profile, props),
-      page === "queue" && data.question && (0, import_react59.createElement)(Interview, { ...props, key: data.question }),
+      page === "queue" && !weekly && data.question && (0, import_react59.createElement)(Interview, { ...props, key: data.question }),
       page === "queue" && (data.queue.length ? (0, import_react59.createElement)(CandidateList, props) : box(caption("没有待确认内容", "No pending suggestions"))),
       page === "history" && (data.history.length ? data.history.map((r) => (0, import_react59.createElement)(
         "article",
@@ -77694,6 +77752,7 @@ function InstructionForm({ env, bot, locked }) {
 }
 function MemoryHub({ env, roster, revision, initial }) {
   const [page, go] = (0, import_react60.useState)(initial);
+  const chiefId = useChiefId(env, roster);
   const [busy, wait] = (0, import_react60.useState)(false);
   const [error, fail2] = (0, import_react60.useState)("");
   const toggle = async (memoryReview) => {
@@ -77720,7 +77779,7 @@ function MemoryHub({ env, roster, revision, initial }) {
       "div",
       { className: "bt-mem-bar" },
       (0, import_react60.createElement)("div", { className: "bt-mem-tabs" }, tabs.map(([key, Icon, text]) => (0, import_react60.createElement)("button", { type: "button", key, "data-tab": key, "aria-pressed": page === key, onClick: () => go(key) }, (0, import_react60.createElement)(Icon), text))),
-      roster.memoryReviewAvailable && (0, import_react60.createElement)(
+      !chiefId && roster.memoryReviewAvailable && (0, import_react60.createElement)(
         "div",
         { className: "bt-mem-mode", title: caption("对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。", "After-turn review is separate from Bot memory tools.") },
         caption("对话后自动整理", "Auto review"),
@@ -77728,7 +77787,7 @@ function MemoryHub({ env, roster, revision, initial }) {
       )
     ),
     error && (0, import_react60.createElement)("div", { role: "alert" }, error),
-    !roster.ready ? "…" : page === "profile" ? (0, import_react60.createElement)(Instructions, { env, roster }) : page === "review" ? (0, import_react60.createElement)(Weekly, { env, roster }) : (0, import_react60.createElement)(Memories, { key: page, roster, actions: env.actions, revision, duration: page })
+    !roster.ready ? "…" : page === "profile" ? (0, import_react60.createElement)(Instructions, { env, roster }) : page === "review" ? chiefId ? (0, import_react60.createElement)(ChiefPanel, { env, roster, weekly: true, SwipeCard, key: revision }) : (0, import_react60.createElement)(Weekly, { env, roster }) : (0, import_react60.createElement)(Memories, { key: page, roster, actions: env.actions, revision, duration: page })
   );
 }
 function Memories({ roster, actions, revision, duration }) {
@@ -77997,13 +78056,13 @@ function SwipeCard({ item, remaining, busy, readOnly, decide, edit }) {
         (0, import_react60.createElement)(
           "div",
           { className: "bt-board-line" },
-          (0, import_react60.createElement)("span", null, (0, import_react60.createElement)(MemoryIcon), scopeLabel2(source)),
+          (0, import_react60.createElement)("span", null, (0, import_react60.createElement)(MemoryIcon), source.twin ? source.name : scopeLabel2(source)),
           (0, import_react60.createElement)("small", null, caption("剩余 ", "Remaining ") + remaining)
         ),
         (0, import_react60.createElement)("b", { className: "bt-deck-stamp", "data-action": "keep", "aria-hidden": true }, keep),
         (0, import_react60.createElement)("b", { className: "bt-deck-stamp", "data-action": "dismiss", "aria-hidden": true }, discard),
         (0, import_react60.createElement)("strong", { "aria-live": "polite", "data-long": item.text.length > 55 || void 0 }, item.text),
-        (0, import_react60.createElement)("small", null, source.title + caption(" · 最近 7 天", " · Last 7 days"))
+        (0, import_react60.createElement)("small", null, source.twin ? source.title : source.title + caption(" · 最近 7 天", " · Last 7 days"))
       )
     ),
     (0, import_react60.createElement)(
@@ -79792,7 +79851,7 @@ function Dashboard({ env }) {
     (0, import_react64.createElement)(
       "div",
       { className: "bt-board-body", key: tab },
-      tab === "chief" && (0, import_react64.createElement)(ChiefPanel, { env, roster, key: revision }),
+      tab === "chief" && (0, import_react64.createElement)(ChiefPanel, { env, roster, SwipeCard, key: revision }),
       tab === "overview" && (0, import_react64.createElement)(Overview, { env, roster, schedule, go }),
       (tab === "memory" || tab === "review") && (0, import_react64.createElement)(MemoryHub, { env, roster, revision, initial: tab === "review" ? "review" : "long" }),
       tab === "schedule" && (0, import_react64.createElement)(Agenda, { schedule, roster, actions, full: true }),

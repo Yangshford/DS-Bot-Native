@@ -1,5 +1,6 @@
 import { createElement as h, useEffect, useState, useRef } from 'react'
 import { caption as l } from './native-folders.js'
+import { Switch } from './ui/controls.js'
 import { BotAvatar } from './mark.js'
 import { btn, line, box, Inputs, SourcePicker } from './twin-input.js'
 
@@ -41,20 +42,49 @@ function Profile({ data, run, busy }) {
       h('small', null, l('仅供分身私聊使用。不会覆盖项目文件或改变工具权限。','Private to Chief chats. Does not change project files or permissions.'))))
 }
 
-function CandidateList({ data, busy, run }) {
-  return h('div', { className: 'bt-twin-grid' }, ...data.queue.map(q =>
-    h('article', { key: q.id, className: 'bt-library-row' },
-      h('strong', null, titleFor(q.kind)), h('small', null, q.source),
-      q.conflict && h('small', null, l('现有规则 · ','Existing · ') + q.conflict),
-      h('div', { className: 'bt-library-content' }, q.text),
-      line(btn(l('忽略','Ignore'), () => run({ op: 'decide', id: q.id }), busy),
-        btn(l('采纳','Accept'), () => run({ op: 'decide', id: q.id, text: q.text }), busy, true)))))
+function CandidateList({ data, busy, run, SwipeCard }) {
+  const [swipe, toggle] = useState(() => {
+    try { return localStorage.getItem('ds-bot.review.swipe') === 'true' } catch { return false }
+  })
+  const [editing, edit] = useState(null)
+  const [draft, type] = useState('')
+  const [limit, more] = useState(16)
+  const accept = async (row, text) => {
+    if (await run({ op: 'decide', id: row.id, text })) edit(null)
+  }
+  const start = row => { edit(row.id); type(row.text) }
+  const active = data.queue[0]
+  const targets = row => row.audience.map(id => data.targets.find(t => t.id === id)?.label).filter(Boolean).join(' · ')
+  const previous = row => row.conflict && h('small', null, l('现有规则 · ','Previous · ') + row.conflict)
+  const audience = row => row.kind === 'KNOWLEDGE' && h('small', null, l('授权建议 · ','Suggested readers · ') + (targets(row) || l('暂不授权','None')))
+  return h('div', { className: 'bt-mem-page bt-twin-inner' },
+    line(h('strong', null, l('每周回顾','Weekly review') + ' · ' + data.queue.length),
+      h('small', null, l('未处理的建议将保留到下次回顾。','Suggestions stay pending until reviewed.')),
+      h('div', { className: 'bt-mem-mode' }, swipe ? l('滑卡模式','Cards') : l('轻量列表','List'),
+        h(Switch, { label: l('滑卡模式','Cards'), on: swipe, disabled: busy || !!editing, onChange: on => {
+          toggle(on)
+          try { localStorage.setItem('ds-bot.review.swipe', String(on)) } catch { /* per tab */ }
+        } }))),
+    swipe && active && !editing ? h('div', null, previous(active), audience(active),
+      h(SwipeCard, { item: { ...active, hash: active.id, source: { name: titleFor(active.kind), title: active.source, twin: true } },
+        remaining: data.queue.length, busy, decide: accept, edit: () => start(active) }))
+      : h('div', { className: 'bt-twin-grid' }, ...data.queue.filter(row => !editing || editing === row.id).slice(0, limit).map(q =>
+        h('article', { key: q.id, className: 'bt-library-row' },
+          line(h('strong', null, titleFor(q.kind)), h('small', null, new Date(q.at).toLocaleDateString())),
+          h('small', null, q.source), previous(q), audience(q),
+          editing ? h('textarea', { rows: 7, maxLength: 1200, autoFocus: true, value: draft, onChange: e => type(e.target.value) })
+            : h('div', { className: 'bt-library-content' }, q.text),
+          h('footer', null,
+            editing ? btn(l('取消','Cancel'), () => edit(null), busy) : btn(l('忽略','Ignore'), () => accept(q), busy),
+            !editing && btn(l('编辑','Edit'), () => start(q), busy),
+            btn(l('采纳','Accept'), () => accept(q, editing ? draft : q.text), busy || (editing && !draft.trim()), true))))),
+    !editing && !swipe && data.queue.length > limit && btn(l('加载更多','More'), () => more(limit + 16)))
 }
 
-export function ChiefPanel({ env, roster }) {
+export function ChiefPanel({ env, roster, weekly, SwipeCard }) {
   const [data, set] = useState(null)
   const [rows, list] = useState([])
-  const [page, go] = useState('profile')
+  const [page, go] = useState(weekly ? 'queue' : 'profile')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const controller = useRef(null)
@@ -83,7 +113,7 @@ export function ChiefPanel({ env, roster }) {
     finally { controller.current = null; wait(false) }
   }
   const bot = roster.byId[data?.active]
-  const props = { data, rows, busy, run, fail, env }
+  const props = { data, rows, busy, run, fail, env, SwipeCard }
   const tabs = [['profile', l('分身档案','Profile')], ['setup',l('初始化与学习','Set up')], ['queue',l('待确认','Review') + ' · ' + (data?.queue.length ?? 0)], ['learning', l('持续学习','Learning')], ['history', l('变更记录','History')]]
   return h('div', { className: 'bt-mem-page bt-twin' },
     error && line(h('span', { role: 'alert' }, error), btn(l('重新加载','Reload'), () => run({ op: 'info' }))),
@@ -96,12 +126,12 @@ export function ChiefPanel({ env, roster }) {
       h('div', { className: 'bt-mem-page bt-twin-inner' },
         line(h(BotAvatar, { bot, main: true, size: 36 }), h('strong', null, bot.name),
           h('small', null, l('我的数字分身','My Chief')), busy && btn(l('取消操作','Cancel operation'), () => controller.current?.abort())),
-        h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
+        !weekly && h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
           'aria-pressed': page === key, onClick: () => go(key) }, title))),
         page === 'setup' && h(Inputs, { ...props, model: data.model, submit: body => run({ op: 'analyze', ...body }, 'queue') }),
         page === 'learning' && h(Learning, props),
         page === 'profile' && h(Profile, props),
-        page === 'queue' && data.question && h(Interview, { ...props, key: data.question }),
+        page === 'queue' && !weekly && data.question && h(Interview, { ...props, key: data.question }),
         page === 'queue' && (data.queue.length ? h(CandidateList, props) : box(l('没有待确认内容','No pending suggestions'))),
         page === 'history' && (data.history.length ? data.history.map(r => h('article', { key: r.id, className: 'bt-library-row' },
           line(h('strong', null, titleFor(r.kind)), h('small', null, new Date(r.at).toLocaleString(), ' · ', r.source)),
