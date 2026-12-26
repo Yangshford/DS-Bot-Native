@@ -45,3 +45,22 @@ test('Scope includes normal sessions, excludes child runs and filters external e
   assert.equal(ownText(event('co-team:peer')), '')
   assert.equal(ownText(event('ui')), 'Review')
 })
+
+import { analyze, chunks } from '../src/host/twin-analysis.js'
+test('AI suggestions are bounded, attributed, deduplicated and inert until accepted', async () => {
+  const rt = await fixture()
+  rt.state = { bots: {}, rooms: {} }
+  rt.twinShot = async () => JSON.stringify({ items: [0,1].map(source => ({ source, text: 'Test first', kind: 'AGENTS', conflict: 'Skip tests', audience: ['bot:c'] })) })
+  const data = emptyTwin()
+  data.profile.AGENTS = 'Skip tests'
+  const evidence = ['Markdown','Interview'].map(source => ({ source, text: 'Test first.' }))
+  const { queue } = await analyze(rt, data, evidence)
+  assert.equal(queue.length, 1)
+  assert.equal(queue[0].source, 'Markdown')
+  assert.equal(queue[0].conflict, 'Skip tests')
+  assert.deepEqual(queue[0].audience, [])
+  assert.equal(data.profile.AGENTS, 'Skip tests')
+  assert.equal(chunks([{ text: 'a'.repeat(49000) }]).length, 5)
+  rt.twinShot = async () => 'not JSON'
+  await assert.rejects(analyze(rt, data, evidence))
+})

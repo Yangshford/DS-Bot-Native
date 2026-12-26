@@ -3267,6 +3267,23 @@ export function install(rt) {
     }
   }
 
+  if (config.nativeMemory) {
+    const twinRoute = id => modelFor(rt.botOf(id), splitRef(state.prefs.memoryReviewModel))
+    rt.twinModel = async id => {
+      const route = await twinRoute(id)
+      return route.provider + '/' + route.model
+    }
+    rt.twinShot = async (id, expected, system, text, signal) => {
+      const route = await twinRoute(id)
+      if (!rt.isMain(id) || route.provider + '/' + route.model !== expected) throw Error('Chief model changed. Review the selected model.')
+      const tag = { sessionId: rt.chatOf(id), kind: 'memory', cacheKey: 'chief:' + id }
+      if (rt.isLocalAgentRoute?.(route.provider)) {
+        return rt.localAgentAsk(tag.sessionId, { route: route.provider, model: route.model, system, prompt: text, kind: tag.kind, signal: shotSignal(signal) })
+      }
+      return oneShot(route, system, text, tag, signal)
+    }
+  }
+
   const reviewShot = (bot, system, text, tag, signal) => {
     const route = splitRef(state.prefs.memoryReviewModel)
     const reviewRoute = route?.model && !rt.isLocalAgentRoute?.(route.provider) ? route : undefined

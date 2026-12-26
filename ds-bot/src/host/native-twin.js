@@ -1,5 +1,7 @@
 import { readFileSync, renameSync } from 'node:fs'
 import { mkdir, writeFile, unlink } from 'node:fs/promises'
+import { analyze, initialEvidence, targets } from './twin-analysis.js'
+import { sessions } from './twin-sources.js'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -58,12 +60,28 @@ export function install(rt) {
     await rt.load()
     if (failed) throw Error('Could not read Chief profile. Original data preserved.')
     if (body.op === 'status') return { active: activeOwner(rt, data) }
+    if (body.op === 'sessions') return sessions(rt)
+    if (body.op === 'info') {
+      const model = activeOwner(rt, data) ? await rt.twinModel?.(data.owner).catch(() => '') : ''
+      return { ...view(), model, targets: targets(rt) }
+    }
     if (body.op === 'view') return view()
     if (body.op === 'bind') {
       await change(body.revision, next => bindTwin(rt, next, body.id))
       return view()
     }
     if (!activeOwner(rt, data)) throw Error('Choose Chief first.')
+    if (body.op === 'analyze') {
+      if (body.revision !== data.revision) throw Error('Refresh profile first.')
+      const evidence = await initialEvidence(rt, data, body, signal)
+      const result = await analyze(rt, data, evidence, body.model, signal)
+      signal?.throwIfAborted()
+      await change(body.revision, next => {
+        next.queue.push(...result.queue)
+        next.question = result.question
+      })
+      return view()
+    }
     throw Error('Unknown Chief action')
   }
 }
