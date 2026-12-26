@@ -1635,7 +1635,7 @@ export function install(rt) {
       // its source: that is where this text came from.
       const keptFrom = {}
       if (old.meta.added !== undefined) keptFrom.added = old.meta.added
-      if (actor?.id !== 'user' || (config.nativeMemory && text === old.text && hasUntil && meta.source === 'memory panel')) {
+      if (actor?.id !== 'user') {
         for (const key of ['source', 'by']) if (old.meta[key] !== undefined) keptFrom[key] = old.meta[key]
       }
       const nextMeta = { id: entryId(old), ...keptUntil, ...meta, ...keptFrom, ...(old.meta.pinned === undefined ? {} : { pinned: old.meta.pinned }) }
@@ -3523,6 +3523,11 @@ export function install(rt) {
   }
   const userTopic = raw => (raw === null || raw === undefined || raw === '' ? undefined : cleanTopic(raw))
   async function memoryEdit(body) {
+    // A duration-only change must never write the panel's redacted group text
+    // back over the stored line, or fuzzy-match a different entry after a refresh.
+    if (config.nativeMemory && body.next === body.text && ['short', 'long'].includes(body.duration)) {
+      return changeEntryMeta(body, true)
+    }
     const panel = panelOf(body)
     const scope = panel.scopes[body.scope] ?? panel.scopes[panel.group ? 'group' : 'own']
     const text = userEntry(body.next)
@@ -3607,6 +3612,10 @@ export function install(rt) {
 
   // One entry the user pins, or lets go of. Its text and the rest stay as they are.
   async function memoryPin(body) {
+    return changeEntryMeta(body, false)
+  }
+
+  async function changeEntryMeta(body, durationOnly) {
     const panel = panelOf(body)
     const scope = panel.scopes[body.scope] ?? panel.scopes[panel.group ? 'group' : 'own']
     const topic = body.topic === null || body.topic === undefined ? undefined : cleanTopic(body.topic)
@@ -3617,12 +3626,22 @@ export function install(rt) {
       const files = await loadScopeAsync(scope)
       const select = selectPanelEntry(scope, body)
       const old = select === undefined ? findOne(files, topic, String(body.text ?? ''), label) : await select(files)
-      const { pinned: _pinned, ...meta } = old.meta
-      const line = formatEntry(old.text, { ...meta, id: entryId(old), ...(body.pin === true ? { pinned: 'user' } : {}) })
+      const meta = { ...old.meta, id: entryId(old) }
+      if (durationOnly) {
+        if (!select && (old.text !== body.text || (old.file.topic ?? null) !== (topic ?? null))) throw noMatch('Memory changed. Refresh and try again.')
+        if (body.duration === 'short') meta.until = shortUntil(today())
+        else delete meta.until
+        if (body.origin) {
+          meta.source = panelMeta(body, today()).source
+          meta.by = 'user'
+        }
+      } else if (body.pin === true) meta.pinned = 'user'
+      else delete meta.pinned
+      const line = formatEntry(old.text, meta)
       const lines = [...old.file.lines]
       const before = lines[old.line]
       lines[old.line] = line
-      await publish({ op: 'replace', scope: scopeKey(scope), steps: [writeStep(old.file.path, joinLines(lines))], row: { op: 'replace', scope: scopeKey(scope), file: old.file.file, ...actorOf(USER), before, after: line }, pin: body.pin === true })
+      await publish({ op: 'replace', scope: scopeKey(scope), steps: [writeStep(old.file.path, joinLines(lines))], row: { op: 'replace', scope: scopeKey(scope), file: old.file.file, ...actorOf(USER), before, after: line }, ...(durationOnly ? {} : { pin: body.pin === true }) })
     })
     return await memoryView(panelBody(panel))
   }
