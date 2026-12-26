@@ -4,7 +4,7 @@ export const chatWidths = { standard: '880px', wide: '1120px', full: '100%' }
 
 export const nativeDefaults = {
   botFolders: [], groupFolders: [], bots: true, groups: true, previews: true, lowPower: true,
-  hideDuplicates: true, bubbles: true, fontSize: 0, chatWidth: 'wide',
+  hideDuplicates: true, bubbles: true, fontSize: 0, chatWidth: 'wide', teamHeight: 0,
 }
 
 export function displayOptions(saved) {
@@ -14,6 +14,7 @@ export function displayOptions(saved) {
   }
   result.botFolders = folderList(saved?.botFolders)
   result.groupFolders = folderList(saved?.groupFolders)
+  if (Number.isSafeInteger(saved?.teamHeight) && saved.teamHeight >= 80) result.teamHeight = saved.teamHeight
   if (typeof saved?.chatWidth === 'string' && Object.hasOwn(chatWidths, saved.chatWidth)) result.chatWidth = saved.chatWidth
   const size = saved?.fontSize
   if (Number.isInteger(size) && size >= 12 && size <= 24) result.fontSize = size

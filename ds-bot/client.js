@@ -49574,26 +49574,108 @@ function folderList(input) {
       used.add(id);
       members.push(id);
     }
-    folders.push({ id: data.id, name: name2, members, folded: data.folded === true });
+    folders.push({ id: data.id, name: name2, members, folded: data.folded === true, parentId: data.parentId });
+  }
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const done = /* @__PURE__ */ new Set();
+  for (const folder of folders) {
+    const path2 = /* @__PURE__ */ new Set();
+    let node = folder;
+    while (!done.has(node)) {
+      path2.add(node);
+      const parent = byId.get(node.parentId);
+      if (!parent || path2.has(parent)) {
+        delete node.parentId;
+        break;
+      }
+      node = parent;
+    }
+    for (const item of path2) done.add(item);
   }
   return folders;
 }
+function reveal(folders, id) {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const open = /* @__PURE__ */ new Set();
+  for (let f = byId.get(id); f && !open.has(f); f = byId.get(f.parentId)) open.add(f);
+  return folders.map((f) => open.has(f) && f.folded ? { ...f, folded: false } : f);
+}
 function moveMember(folders, member, to) {
-  return folders.map((folder) => {
-    if (folder.id === to) return { ...folder, folded: false, members: [.../* @__PURE__ */ new Set([...folder.members, member])] };
+  return reveal(folders.map((folder) => {
+    if (folder.id === to) return { ...folder, members: [.../* @__PURE__ */ new Set([...folder.members, member])] };
     return folder.members.includes(member) ? { ...folder, members: folder.members.filter((id) => id !== member) } : folder;
+  }), to);
+}
+function saveFolder(folders, id, name2, parentId) {
+  const old = folders.find((f) => f.id === id);
+  const folder = { ...old ?? { id, members: [], folded: false }, name: name2, parentId };
+  const next = old ? folders.map((f) => f === old ? folder : f) : [...folders, folder];
+  return reveal(folderList(next), parentId);
+}
+function removeFolder(folders, target2) {
+  const { id, parentId, members } = target2;
+  const names = new Set(folders.filter((f) => f.parentId === parentId && f.id !== id).map((f) => f.name.toLowerCase()));
+  return folderList(folders.filter((f) => f.id !== id).map((f) => {
+    if (f.id === parentId) return { ...f, members: f.members.concat(members), folded: false };
+    if (f.parentId !== id) return f;
+    let name2 = f.name;
+    for (let n = 2; names.has(name2.toLowerCase()); n++) {
+      const suffix = " (" + n + ")";
+      name2 = f.name.slice(0, 40 - suffix.length) + suffix;
+    }
+    names.add(name2.toLowerCase());
+    return { ...f, name: name2, parentId };
+  }));
+}
+function tree(folders, skip) {
+  const children = /* @__PURE__ */ new Map();
+  for (const f of folders) {
+    if (f.id === skip) continue;
+    if (!children.has(f.parentId)) children.set(f.parentId, []);
+    children.get(f.parentId).push(f);
+  }
+  const rows2 = [];
+  const stack = (children.get(void 0) ?? []).map((folder) => ({ folder, depth: 0 })).reverse();
+  while (stack.length) {
+    const row = stack.pop();
+    rows2.push(row);
+    const nested = children.get(row.folder.id) ?? [];
+    for (let i = nested.length - 1; i >= 0; i--) stack.push({ folder: nested[i], depth: row.depth + 1 });
+  }
+  return rows2;
+}
+function folderChoices(folders, skip) {
+  const path2 = [];
+  return tree(folders, skip).map(({ folder, depth }) => {
+    path2.length = depth;
+    path2.push(folder.name);
+    return { value: folder.id, label: path2.join(" / ") };
   });
 }
 function partition(entries3, folders) {
   const targets = /* @__PURE__ */ new Map();
-  const groups = folders.map((folder) => {
-    const items = [];
-    for (const id of folder.members) targets.set(id, items);
-    return { folder, items };
-  });
+  const groups = tree(folders);
+  for (const row of groups) {
+    row.items = [];
+    row.count = 0;
+    for (const id of row.folder.members) targets.set(id, row.items);
+  }
   const rest = [];
   for (const item of entries3) (targets.get(item.id) ?? rest).push(item);
-  return { groups, rest };
+  const byId = new Map(groups.map((row) => [row.folder.id, row]));
+  for (let i = groups.length - 1; i >= 0; i--) {
+    const row = groups[i];
+    row.count += row.items.length;
+    const parent = byId.get(row.folder.parentId);
+    if (parent) parent.count += row.count;
+  }
+  let hiddenBelow = Infinity;
+  const visible = groups.filter(({ folder, depth }) => {
+    if (depth > hiddenBelow) return false;
+    hiddenBelow = folder.folded ? depth : Infinity;
+    return true;
+  });
+  return { groups: visible, rest };
 }
 
 // src/client/native-display.js
@@ -49608,7 +49690,8 @@ var nativeDefaults = {
   hideDuplicates: true,
   bubbles: true,
   fontSize: 0,
-  chatWidth: "wide"
+  chatWidth: "wide",
+  teamHeight: 0
 };
 function displayOptions(saved) {
   const result = { ...nativeDefaults };
@@ -49617,6 +49700,7 @@ function displayOptions(saved) {
   }
   result.botFolders = folderList(saved?.botFolders);
   result.groupFolders = folderList(saved?.groupFolders);
+  if (Number.isSafeInteger(saved?.teamHeight) && saved.teamHeight >= 80) result.teamHeight = saved.teamHeight;
   if (typeof saved?.chatWidth === "string" && Object.hasOwn(chatWidths, saved.chatWidth)) result.chatWidth = saved.chatWidth;
   const size = saved?.fontSize;
   if (Number.isInteger(size) && size >= 12 && size <= 24) result.fontSize = size;
@@ -55330,9 +55414,9 @@ function parse(source) {
     return { type: "call", name: token.value, args };
   };
   if (tokens.length === 0) fail("the formula is empty");
-  const tree = ternary();
+  const tree2 = ternary();
   if (index < tokens.length) fail(`unexpected "${peek().value}" at ${peek().at + 1}`);
-  return tree;
+  return tree2;
 }
 function namesIn(node, found = /* @__PURE__ */ new Set()) {
   if (node.type === "name") found.add(node.name);
@@ -55350,8 +55434,8 @@ function namesIn(node, found = /* @__PURE__ */ new Set()) {
 function compileFormula(source) {
   if (typeof source !== "string") return { error: "expected a formula string" };
   try {
-    const tree = parse(source);
-    return { tree, names: [...namesIn(tree)] };
+    const tree2 = parse(source);
+    return { tree: tree2, names: [...namesIn(tree2)] };
   } catch (error) {
     if (error instanceof FormulaError) return { error: error.message };
     throw error;
@@ -55422,15 +55506,15 @@ function createScope(inputs, lets) {
   const lookup = (name2) => {
     if (inputs.has(name2)) return inputs.get(name2);
     if (done.has(name2)) return done.get(name2);
-    const tree = lets.get(name2);
-    if (tree === void 0) {
+    const tree2 = lets.get(name2);
+    if (tree2 === void 0) {
       if (MATH_CONSTANTS.has(name2)) return MATH_CONSTANTS.get(name2);
       fail(`unknown name "${name2}"`);
     }
     if (busy.has(name2)) fail(`"${name2}" refers to itself`);
     busy.add(name2);
     try {
-      const value = run(tree, lookup);
+      const value = run(tree2, lookup);
       done.set(name2, value);
       return value;
     } finally {
@@ -55439,9 +55523,9 @@ function createScope(inputs, lets) {
   };
   return lookup;
 }
-function evaluate(tree, lookup) {
+function evaluate(tree2, lookup) {
   try {
-    return { value: run(tree, lookup) };
+    return { value: run(tree2, lookup) };
   } catch (error) {
     if (error instanceof FormulaError) return { error: error.message };
     if (error instanceof RangeError) return { error: "the formula is too deep to work out" };
@@ -76727,45 +76811,59 @@ function needsSetup(bot) {
 var import_react57 = require("react");
 init_i18n();
 var caption = (zh, en2) => language().startsWith("zh") ? zh : en2;
-function FolderDialog({ folders, folder, member, save, close }) {
+function FolderDialog({ folders, folder, parent, member, save, close }) {
+  const [destination, setDestination] = (0, import_react57.useState)(folder?.parentId ?? parent?.id ?? "");
+  const parentId = destination || void 0;
+  const choices = folderChoices(folders, folder?.id);
   const [text, setText] = (0, import_react57.useState)(folder?.name ?? "");
   const [creating, create] = (0, import_react57.useState)(!member);
   const [removing, remove] = (0, import_react57.useState)(false);
-  const title = !creating ? caption("移动到", "Move to") + " · " + member.name : removing ? caption("删除文件夹", "Delete folder") : folder ? caption("管理文件夹", "Manage folder") : caption("新建文件夹", "New folder");
+  const title = !creating ? caption("移动到", "Move to") + " · " + member.name : removing ? caption("删除文件夹", "Delete folder") : folder ? caption("管理文件夹", "Manage folder") : parent ? caption("新建子文件夹", "New subfolder") : caption("新建文件夹", "New folder");
   const name2 = text.trim();
-  const conflict = name2 && folders.some((f) => f.id !== folder?.id && f.name.toLowerCase() === name2.toLowerCase());
+  const conflict = name2 && folders.some((f) => f.id !== folder?.id && f.parentId === parentId && f.name.toLowerCase() === name2.toLowerCase());
   const action2 = (label2, onClick, attrs) => (0, import_react57.createElement)("button", { type: "button", onClick, ...attrs }, label2);
   const submit = (event) => {
     event.preventDefault();
     if (!name2 || conflict) return;
-    if (folder) return save(folders.map((f) => f.id === folder.id ? { ...f, name: name2 } : f));
-    const id = crypto.randomUUID();
-    const next = [...folders, { id, name: name2, members: [] }];
+    const id = folder?.id ?? crypto.randomUUID();
+    const next = saveFolder(folders, id, name2, parentId);
     save(member ? moveMember(next, member.id, id) : next);
   };
+  const current2 = member && folders.find((f) => f.members.includes(member.id));
   return (0, import_react57.createElement)(
     Dialog,
-    { portal: true, title, label: title, onClose: close, focusTrap: true, width: 340, className: "bt-folder-dialog" },
+    { portal: true, title, label: title, onClose: close, focusTrap: true, width: 400, className: "bt-folder-dialog" },
     !creating ? (0, import_react57.createElement)(
       "div",
       { className: "bt-folder-choices" },
-      ...folders.map((f) => action2(
-        [(0, import_react57.createElement)(FolderIcon, { key: "icon" }), f.name],
-        () => save(moveMember(folders, member.id, f.id)),
-        { key: f.id, disabled: f.members.includes(member.id) }
+      ...choices.map(({ value, label: label2 }) => action2(
+        [(0, import_react57.createElement)(FolderIcon, { key: "icon" }), label2],
+        () => save(moveMember(folders, member.id, value)),
+        { key: value, disabled: current2?.id === value }
       )),
       action2([(0, import_react57.createElement)(PlusIcon, { key: "add" }), caption("新建文件夹", "New folder")], () => create(true)),
-      folders.some((f) => f.members.includes(member.id)) && action2(caption("移出文件夹", "Move out of folder"), () => save(moveMember(folders, member.id, null)))
+      current2 && action2(caption("移到顶层", "Move to top level"), () => save(moveMember(folders, member.id, null)))
     ) : removing ? (0, import_react57.createElement)(
       "div",
       null,
-      (0, import_react57.createElement)("p", null, caption("会话将移回上一级，聊天记录不受影响。", "Chats move up one level. Their history is kept.")),
-      (0, import_react57.createElement)("footer", null, action2(caption("取消", "Cancel"), close), action2(title, () => save(folders.filter((f) => f.id !== folder.id)), { className: "bt-folder-danger" }))
+      (0, import_react57.createElement)("p", null, caption("会话和子文件夹将移到上一级，聊天记录不受影响。", "Chats and subfolders move up one level. Chat history is kept.")),
+      (0, import_react57.createElement)("footer", null, action2(caption("取消", "Cancel"), close), action2(title, () => save(removeFolder(folders, folder)), { className: "bt-folder-danger" }))
     ) : (0, import_react57.createElement)(
       "form",
       { onSubmit: submit },
       (0, import_react57.createElement)("input", { autoFocus: true, value: text, maxLength: 40, onChange: (e) => setText(e.target.value), placeholder: caption("文件夹名称", "Folder name"), "aria-label": title }),
       conflict && (0, import_react57.createElement)("p", { role: "alert" }, caption("此名称已使用", "Name already in use")),
+      choices.length > 0 && (0, import_react57.createElement)(
+        "div",
+        { className: "bt-folder-parent" },
+        caption("上级文件夹", "Parent folder"),
+        (0, import_react57.createElement)(SelectMenu, {
+          label: caption("上级文件夹", "Parent folder"),
+          value: destination,
+          onChange: setDestination,
+          options: [{ value: "", label: caption("顶层", "Top level") }, ...choices]
+        })
+      ),
       (0, import_react57.createElement)(
         "footer",
         null,
@@ -79709,6 +79807,82 @@ function useThreads(sessions2, expanded, items, folders, tails) {
   const key = (0, import_react64.useSyncExternalStore)(sessions2.subscribe, () => expanded ? activityKey(items, sessions2.getSnapshot()) : "");
   return (0, import_react64.useMemo)(() => expanded ? threadList(items, folders, key, tails) : null, [expanded, items, folders, key, tails]);
 }
+function HeightHandle({ prefs }) {
+  const grip = (0, import_react64.useRef)(null);
+  const drag = (0, import_react64.useRef)(null);
+  const label2 = caption("调整 Bots 和群聊高度，双击恢复自动高度", "Resize Bots and group chats. Double-click for automatic height.");
+  const measure = () => {
+    const handle = grip.current;
+    if (!handle) return;
+    const panel = handle.parentElement;
+    const viewport = panel.parentElement.parentElement;
+    const bottom = Math.min(window.innerHeight, viewport.getBoundingClientRect().bottom);
+    const max = Math.max(80, Math.floor(bottom - panel.getBoundingClientRect().top - viewport.scrollTop - 96));
+    const current2 = panel.offsetHeight;
+    if (panel.style.getPropertyValue("--bt-team-limit") !== max + "px") panel.style.setProperty("--bt-team-limit", max + "px");
+    handle.setAttribute("aria-valuemax", max);
+    handle.setAttribute("aria-valuenow", current2);
+    return max;
+  };
+  (0, import_react64.useLayoutEffect)(() => {
+    const panel = grip.current.parentElement;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer2 = new ResizeObserver(measure);
+    observer2.observe(panel.parentElement.parentElement);
+    observer2.observe(panel.parentElement);
+    observer2.observe(panel);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer2.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  const reset = () => prefs.change("teamHeight", 0);
+  const bounded2 = (n, max) => Math.max(80, Math.min(max, Math.round(n)));
+  const finish = (e) => {
+    const start = drag.current;
+    if (start?.id !== e.pointerId) return;
+    drag.current = null;
+    const panel = e.currentTarget.parentElement;
+    panel.style.removeProperty("--bt-preview-height");
+    if (e.type === "pointerup" && start.next != null) prefs.change("teamHeight", start.next);
+  };
+  return (0, import_react64.createElement)("div", {
+    ref: grip,
+    role: "separator",
+    tabIndex: 0,
+    className: "bt-team-grip",
+    "aria-orientation": "horizontal",
+    "aria-label": label2,
+    title: label2,
+    "aria-valuemin": 80,
+    onDoubleClick: reset,
+    onPointerDown: (e) => {
+      if (e.button !== 0 || drag.current) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { id: e.pointerId, y: e.clientY, height: e.currentTarget.parentElement.offsetHeight, max: measure() };
+    },
+    onPointerMove: (e) => {
+      const start = drag.current;
+      if (start?.id !== e.pointerId) return;
+      start.next = bounded2(start.height + e.clientY - start.y, start.max);
+      e.currentTarget.parentElement.style.setProperty("--bt-preview-height", start.next + "px");
+    },
+    onPointerUp: finish,
+    onPointerCancel: finish,
+    onLostPointerCapture: finish,
+    onKeyDown: (e) => {
+      if (e.key === "Enter" || e.key === "Home") reset();
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        const delta = e.key === "ArrowUp" ? -24 : 24;
+        prefs.change("teamHeight", bounded2(e.currentTarget.parentElement.offsetHeight + delta, measure()));
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+}
 function NativeTeam({ env }) {
   const scroll = (0, import_react64.useRef)(null);
   (0, import_react64.useLayoutEffect)(() => {
@@ -79768,9 +79942,14 @@ function NativeTeam({ env }) {
         }, !roster.ready || roster.readOnly)
       ),
       list?.top.map(renderRow),
-      list?.groups.map(({ folder, items }) => (0, import_react64.createElement)(
+      list?.groups.map(({ folder, items, depth, count }) => (0, import_react64.createElement)(
         "div",
-        { className: "bt-folder", key: folder.id },
+        {
+          className: "bt-folder",
+          key: folder.id,
+          style: { marginInlineStart: Math.min(depth * 14, 70) },
+          "data-depth": depth
+        },
         (0, import_react64.createElement)(
           "div",
           { className: "bt-native-head" },
@@ -79780,8 +79959,9 @@ function NativeTeam({ env }) {
             (0, import_react64.createElement)(ChevronRightIcon),
             (0, import_react64.createElement)(FolderIcon),
             (0, import_react64.createElement)("b", null, folder.name),
-            (0, import_react64.createElement)("span", null, items.length)
+            (0, import_react64.createElement)("span", null, count)
           ),
+          iconButton(caption("新建子文件夹", "New subfolder") + " · " + folder.name, PlusIcon, () => dialog({ group, parent: folder })),
           iconButton(caption("管理文件夹", "Manage folder") + " · " + folder.name, DotsIcon, () => dialog({ group, folder }))
         ),
         !folder.folded && items.map(renderRow)
@@ -79790,22 +79970,30 @@ function NativeTeam({ env }) {
   };
   return (0, import_react64.createElement)(
     "div",
-    { ref: scroll, className: "bt-native-team", tabIndex: 0 },
-    invite && roster.ready && !roster.readOnly && (0, import_react64.createElement)(ChiefEntry, { key: chief.id, env, bot: chief, chat: true }),
-    target2 && (0, import_react64.createElement)(FolderDialog, {
-      ...target2,
-      folders: options2[target2.group ? "groupFolders" : "botFolders"],
-      close: () => dialog(null),
-      save: (folders) => {
-        const key = target2.group ? "groups" : "bots";
-        prefs.change(target2.group ? "groupFolders" : "botFolders", folders);
-        if (!options2[key]) prefs.change(key, true);
-        dialog(null);
-      }
-    }),
-    section("bots", "Bots", roster.bots, false),
-    !roster.ready ? (0, import_react64.createElement)("small", { className: "bt-native-note" }, bootFailed ? t("The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.") : t("Setting up your Main Bot…")) : null,
-    section("groups", t("Group chats"), roster.rooms, true)
+    {
+      className: "bt-native-team",
+      style: options2.teamHeight ? { "--bt-team-height": options2.teamHeight + "px" } : void 0
+    },
+    (0, import_react64.createElement)(
+      "div",
+      { ref: scroll, className: "bt-team-scroll", tabIndex: 0 },
+      invite && roster.ready && !roster.readOnly && (0, import_react64.createElement)(ChiefEntry, { key: chief.id, env, bot: chief, chat: true }),
+      target2 && (0, import_react64.createElement)(FolderDialog, {
+        ...target2,
+        folders: options2[target2.group ? "groupFolders" : "botFolders"],
+        close: () => dialog(null),
+        save: (folders) => {
+          const key = target2.group ? "groups" : "bots";
+          prefs.change(target2.group ? "groupFolders" : "botFolders", folders);
+          if (!options2[key]) prefs.change(key, true);
+          dialog(null);
+        }
+      }),
+      section("bots", "Bots", roster.bots, false),
+      !roster.ready ? (0, import_react64.createElement)("small", { className: "bt-native-note" }, bootFailed ? t("The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.") : t("Setting up your Main Bot…")) : null,
+      section("groups", t("Group chats"), roster.rooms, true)
+    ),
+    (0, import_react64.createElement)(HeightHandle, { prefs })
   );
 }
 function FontSize({ prefs, size }) {
@@ -79937,6 +80125,10 @@ var NATIVE_CSS = `
 .bt-folder .bt-native-fold{color:var(--dsw-alias-label-primary);gap:6px}
 .bt-folder .bt-native-fold b{font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bt-folder .bt-native-fold svg:nth-child(2){width:15px;height:15px;transform:none;flex:none}
+.bt-folder .bt-native-fold + .bt-native-icon{opacity:0}
+.bt-folder:is(:hover,:focus-within) .bt-native-fold + .bt-native-icon{opacity:1}
+.bt-folder-parent{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.bt-folder-choices svg{flex:none}
 .bt-folder-dialog{padding:18px;max-width:95vw;color:var(--bt-ink);font-size:14px}
 .bt-folder-dialog :is(form,.bt-folder-choices){display:grid;gap:8px;margin-top:12px;max-height:55vh;overflow:auto}
 .bt-folder-dialog input{background:var(--bt-hover);color:inherit;border:1px solid var(--bt-line);border-radius:8px;font:inherit;padding:9px;min-width:0}
@@ -79963,7 +80155,12 @@ body[data-bt-effects=off] .bt-settings {box-shadow:0 4px 18px rgba(0,0,0,.14)}
 :has(>[data-slot="sidebar.session.action"]>.bt-native-team){flex-wrap:wrap}
 [data-slot="sidebar.session.action"]>.bt-native-team{flex-basis:100%;order:100;margin-inline:0}
 ${sidebarOrderCss}
-.bt-native-team{flex:none;min-width:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;max-height:min(32vh,340px);min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none;scrollbar-width:auto;scrollbar-gutter:stable;-webkit-app-region:no-drag;touch-action:pan-y pinch-zoom;padding:3px 0 6px;border-bottom:1px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);font-size:13px}
+.bt-native-team{display:flex;flex-direction:column;flex:none;min-width:0;min-height:0;margin:8px var(--dsh-sidebar-paint-inset,3px) 0;height:var(--bt-preview-height,var(--bt-team-height,auto));max-height:min(var(--bt-team-limit,65vh),var(--bt-preview-height,var(--bt-team-height,min(32vh,340px))));-webkit-app-region:no-drag;color:var(--dsw-alias-label-primary);font-size:13px}
+.bt-team-scroll{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none;scrollbar-width:auto;scrollbar-gutter:stable;touch-action:pan-y pinch-zoom;padding:3px 0}
+.bt-team-grip{flex:none;display:grid;align-items:center;justify-items:center;height:10px;cursor:row-resize;touch-action:none;user-select:none}
+.bt-team-grip::before,.bt-team-grip::after{content:"";grid-area:1/1;width:100%;height:1px;background:var(--dsw-alias-border-l3)}
+.bt-team-grip::after{width:36px;height:3px;border-radius:4px;background:var(--dsw-alias-label-secondary);opacity:.55}
+.bt-team-grip:is(:hover,:active,:focus-visible)::after{background:var(--bt-accent);opacity:1}
 .bt-native-team button,.bt-native-link{appearance:none;display:flex;align-items:center;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
 .bt-native-team button:disabled{opacity:.4;cursor:default}
 .bt-native-head,.bt-native-row{display:flex;align-items:center;gap:2px;border-radius:8px}
@@ -80005,7 +80202,7 @@ ${sidebarOrderCss}
 .bt-native-size button[aria-pressed=true]{color:var(--bt-accent)}
 .bt-native-size button:disabled{opacity:.4;cursor:default}
 @media (hover:none){.bt-native-row .bt-native-icon{opacity:.8}}
-@media (max-height:520px){.bt-native-team{max-height:22vh}}
+@media (max-height:520px){.bt-native-team{max-height:min(var(--bt-team-limit,65vh),var(--bt-preview-height,var(--bt-team-height,22vh)))}}
 `;
 
 // src/client/frame-watch.js

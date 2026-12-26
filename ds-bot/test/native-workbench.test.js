@@ -1,8 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { displayOptions, duplicateCss, duplicateRows } from '../src/client/native-display.js'
-import { moveMember, partition } from '../src/client/native-categories.js'
+import { folderChoices, folderList, moveMember, partition, removeFolder, saveFolder } from '../src/client/native-categories.js'
 import { decisionKey, scanWeek, reviewSources, suggestions } from '../src/client/native-review.js'
+
+test('nested folders keep siblings separate, open ancestors and promote subtrees on deletion', () => {
+  const root = { id: 'root', name: 'Root', folded: true, members: [] }
+  const middle = { id: 'm', name: 'Work', parentId: root.id, folded: true, members: ['b'] }
+  const leaf = { id: 'l', name: 'Design', parentId: middle.id, members: [] }
+  const folders = folderList([leaf, middle, root, { id: 's', name: 'Design', parentId: root.id }])
+  const entries = [{ id: 'a' }, { id: 'b' }]
+  assert.deepEqual(folderChoices(folders, 'm').map(f => f.value), ['root', 's'])
+  assert.equal(folderChoices(folders)[2].label, 'Root / Work / Design')
+  const collapsed = partition(entries, folders)
+  assert.deepEqual(collapsed.groups.map(g => g.count), [1])
+  const moved = moveMember(folders, 'a', 'l')
+  assert.deepEqual(partition(entries, moved).groups.map(g => [g.depth, g.count]), [[0, 2], [1, 2], [2, 1], [1, 0]])
+  const promoted = removeFolder(moved, middle)
+  assert.equal(promoted[0].name, 'Design (2)')
+  assert.deepEqual(partition(entries, promoted).groups.map(g => g.items), [[entries[1]], [entries[0]], []])
+  const detached = saveFolder(promoted, 'l', 'Design', undefined)
+  assert.equal(detached[0].parentId, undefined)
+  assert.deepEqual(partition(entries, removeFolder(detached, detached[0])).rest, [entries[0]])
+})
+
+test('corrupt folder links and invalid heights cannot hide a conversation', () => {
+  const input = ['b', 'a', 'missing', 'd'].map((parentId, i) => ({ id: 'abcd'[i], name: 'ABCD'[i], parentId }))
+  const repaired = folderList(input)
+  assert.equal(folderChoices(repaired).length, 4)
+  assert.deepEqual(folderList(repaired), repaired)
+  for (const teamHeight of [null, -1, '240', 20, NaN]) assert.equal(displayOptions({ teamHeight }).teamHeight, 0)
+  assert.equal(displayOptions({ teamHeight: 321 }).teamHeight, 321)
+})
 
 test('local folders preserve ordering and scope, and deletion never removes a chat', () => {
   const botFolders = [{ id: 'a', name: 'Design', folded: true, members: ['b', 'b'] }, { id: 'c', name: 'Code', members: ['b'] }]
