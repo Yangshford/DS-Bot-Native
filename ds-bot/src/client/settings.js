@@ -1408,6 +1408,8 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
     variant: 'console',
     scrim: lowPower ? 'dim' : undefined,
     size: 'xl',
+    // A host task pane can open asynchronously while the member form is being edited.
+    focusTrap: embedded && Boolean(bot || room || creatingBot),
     leaving,
     dialogRef,
     label: embedded ? label : t('Settings'),

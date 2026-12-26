@@ -32,6 +32,7 @@ import { FOLD_AT, FOLD_HUGE, stripLongNote, useFold } from './fold.js'
 import { useSessionMentions } from './session-mentions.js'
 import { ReplyGuide } from './reading.js'
 import { consumeEarlierPages, peekEarlierPage, peekEarlierPages, primeEarlierPage, primeEarlierPages } from './earlier-cache.js'
+import { captureEarlierAnchor, restoreEarlierAnchor } from './earlier-anchor.js'
 import { noHover, useViewport, viewBottom } from './motion.js'
 import { HoverTip, createHoverGroup } from './ui/hover.js'
 import { measureScrollFade } from './ui/scroll-fade.js'
@@ -660,6 +661,12 @@ function SpeakerHead({ bot, time }) {
 }
 
 const CHAIN_BREAK_SEL = '.bt-group-msg, .bt-umsg, .bt-urow, [data-bt-flow-kind=user], [data-bt-flow-kind=command-input], .bt-q-inline, .bt-event, .bt-time-sep, .bt-new-sep, .bt-part-line, .bt-btw-card, .bt-learn-card'
+function chainFlag(dataset, key, on) {
+  if (on) {
+    if (dataset[key] !== '') dataset[key] = ''
+  } else if (dataset[key] !== undefined) delete dataset[key]
+}
+
 export function syncGroupChains(flow) {
   const items = [...flow.querySelectorAll(CHAIN_BREAK_SEL)]
   for (let i = 0; i < items.length; i += 1) {
@@ -670,8 +677,8 @@ export function syncGroupChains(flow) {
     const botId = curr.dataset.botId
     const chainPrev = Boolean(botId && prev?.classList.contains('bt-group-msg') && prev.dataset.botId === botId)
     const chainNext = Boolean(botId && next?.classList.contains('bt-group-msg') && next.dataset.botId === botId)
-    if (chainPrev) curr.dataset.chainPrev = ''; else delete curr.dataset.chainPrev
-    if (chainNext) curr.dataset.chainNext = ''; else delete curr.dataset.chainNext
+    chainFlag(curr.dataset, 'chainPrev', chainPrev)
+    chainFlag(curr.dataset, 'chainNext', chainNext)
     // Only stamp host ancestors when the turn wrapper is missing `data-bt-group-key`
     // (avoid O(M^2) full-scroller queries across every existing message on each append).
     let turn = curr.closest('[data-bt-group-key]')
@@ -680,8 +687,8 @@ export function syncGroupChains(flow) {
       turn = curr.closest('[data-bt-group-key]')
     }
     if (turn) {
-      if (chainPrev) turn.dataset.btChainPrev = ''; else delete turn.dataset.btChainPrev
-      if (chainNext) turn.dataset.btChainNext = ''; else delete turn.dataset.btChainNext
+      chainFlag(turn.dataset, 'btChainPrev', chainPrev)
+      chainFlag(turn.dataset, 'btChainNext', chainNext)
     }
   }
 }
@@ -1090,10 +1097,9 @@ export function EarlierParts({ sessionId, roster, actions, openFile, useUi, scro
         if (hasVisible) autoScan.current.empty = 0
         else autoScan.current.empty += 1
       }
-      // The chat's scroller does not anchor content prepended above the viewport,
-      // so the page keeps its distance from the end by hand.
-      const scroller = top.current && scrollParent(top.current)
-      if (scroller && !replace) restore.current = { scroller, fromEnd: scroller.scrollHeight - scroller.scrollTop }
+      restore.current = !replace && top.current
+        ? captureEarlierAnchor(scrollParent(top.current), top.current.parentElement)
+        : null
       setView(current => ({
         sessionId,
         pages: mergeEarlierPage(replace ? [] : current.pages, page, partIndex),
@@ -1191,7 +1197,7 @@ export function EarlierParts({ sessionId, roster, actions, openFile, useUi, scro
   useLayoutEffect(() => {
     const pending = restore.current
     restore.current = null
-    if (pending) pending.scroller.scrollTop = pending.scroller.scrollHeight - pending.fromEnd
+    if (pending && pending.feed === top.current?.parentElement) restoreEarlierAnchor(pending)
   }, [view.pages])
   useEffect(() => {
     const node = top.current
@@ -1212,7 +1218,8 @@ export function EarlierParts({ sessionId, roster, actions, openFile, useUi, scro
     ...current,
     pages: current.pages.map(page => ({ ...page, btw: page.btw.filter(card => card?.id !== cardId) })),
   })), [])
-  const { items, hasContent } = earlierItems(view.pages, view)
+  const hasMore = Boolean(view.cursor || view.loading)
+  const { items, hasContent } = useMemo(() => earlierItems(view.pages, { cursor: hasMore }), [view.pages, hasMore])
   return h('div', { className: 'bt-earlier', role: 'feed', 'aria-label': t('Earlier messages'), 'aria-busy': view.loading },
     h('div', { ref: top, className: 'bt-earlier-top' },
       view.loading ? h(Shimmer, null, t('Loading earlier messages…'))

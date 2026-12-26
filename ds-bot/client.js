@@ -70743,6 +70743,18 @@ function peekEarlierPage(sessionId) {
   return entries3?.[0]?.page ?? null;
 }
 
+// src/client/earlier-anchor.js
+function captureEarlierAnchor(scroller, feed) {
+  if (!scroller || !feed || !feed.isConnected) return null;
+  const offset = feed.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+  return { scroller, feed, offset };
+}
+function restoreEarlierAnchor({ scroller, feed, offset }) {
+  if (!feed.isConnected || !scroller.contains(feed)) return;
+  const delta = feed.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top - offset;
+  if (Math.abs(delta) >= 0.5) scroller.scrollTop += delta;
+}
+
 // src/client/btw-model.js
 function seqNum(value) {
   const seq = value !== null && typeof value === "object" ? value.seq : value;
@@ -72292,6 +72304,11 @@ function SpeakerHead({ bot, time }) {
   );
 }
 var CHAIN_BREAK_SEL = ".bt-group-msg, .bt-umsg, .bt-urow, [data-bt-flow-kind=user], [data-bt-flow-kind=command-input], .bt-q-inline, .bt-event, .bt-time-sep, .bt-new-sep, .bt-part-line, .bt-btw-card, .bt-learn-card";
+function chainFlag(dataset, key, on2) {
+  if (on2) {
+    if (dataset[key] !== "") dataset[key] = "";
+  } else if (dataset[key] !== void 0) delete dataset[key];
+}
 function syncGroupChains(flow) {
   const items = [...flow.querySelectorAll(CHAIN_BREAK_SEL)];
   for (let i = 0; i < items.length; i += 1) {
@@ -72302,20 +72319,16 @@ function syncGroupChains(flow) {
     const botId = curr.dataset.botId;
     const chainPrev = Boolean(botId && prev?.classList.contains("bt-group-msg") && prev.dataset.botId === botId);
     const chainNext = Boolean(botId && next?.classList.contains("bt-group-msg") && next.dataset.botId === botId);
-    if (chainPrev) curr.dataset.chainPrev = "";
-    else delete curr.dataset.chainPrev;
-    if (chainNext) curr.dataset.chainNext = "";
-    else delete curr.dataset.chainNext;
+    chainFlag(curr.dataset, "chainPrev", chainPrev);
+    chainFlag(curr.dataset, "chainNext", chainNext);
     let turn = curr.closest("[data-bt-group-key]");
     if (!turn) {
       syncHostAncestors(curr, "flow");
       turn = curr.closest("[data-bt-group-key]");
     }
     if (turn) {
-      if (chainPrev) turn.dataset.btChainPrev = "";
-      else delete turn.dataset.btChainPrev;
-      if (chainNext) turn.dataset.btChainNext = "";
-      else delete turn.dataset.btChainNext;
+      chainFlag(turn.dataset, "btChainPrev", chainPrev);
+      chainFlag(turn.dataset, "btChainNext", chainNext);
     }
   }
 }
@@ -72694,8 +72707,7 @@ function EarlierParts({ sessionId, roster, actions, openFile, useUi, scrollRoot 
         if (hasVisible) autoScan.current.empty = 0;
         else autoScan.current.empty += 1;
       }
-      const scroller = top.current && scrollParent(top.current);
-      if (scroller && !replace) restore.current = { scroller, fromEnd: scroller.scrollHeight - scroller.scrollTop };
+      restore.current = !replace && top.current ? captureEarlierAnchor(scrollParent(top.current), top.current.parentElement) : null;
       setView((current2) => ({
         sessionId,
         pages: mergeEarlierPage(replace ? [] : current2.pages, page, partIndex),
@@ -72788,7 +72800,7 @@ function EarlierParts({ sessionId, roster, actions, openFile, useUi, scrollRoot 
   (0, import_react52.useLayoutEffect)(() => {
     const pending = restore.current;
     restore.current = null;
-    if (pending) pending.scroller.scrollTop = pending.scroller.scrollHeight - pending.fromEnd;
+    if (pending && pending.feed === top.current?.parentElement) restoreEarlierAnchor(pending);
   }, [view.pages]);
   (0, import_react52.useEffect)(() => {
     const node = top.current;
@@ -72809,7 +72821,8 @@ function EarlierParts({ sessionId, roster, actions, openFile, useUi, scrollRoot 
     ...current2,
     pages: current2.pages.map((page) => ({ ...page, btw: page.btw.filter((card) => card?.id !== cardId) }))
   })), []);
-  const { items, hasContent } = earlierItems(view.pages, view);
+  const hasMore = Boolean(view.cursor || view.loading);
+  const { items, hasContent } = (0, import_react52.useMemo)(() => earlierItems(view.pages, { cursor: hasMore }), [view.pages, hasMore]);
   return (0, import_react52.createElement)(
     "div",
     { className: "bt-earlier", role: "feed", "aria-label": t("Earlier messages"), "aria-busy": view.loading },
@@ -76856,15 +76869,18 @@ function bindNativeSettings(actions, source) {
     if (page === "plugins" || page === "dsh") return actions.notice(t("Manage plugins in DSH."));
     return actions.notice(t("Use DSH settings for this option."));
   };
-  const details = actions.showDetails;
-  actions.showDetails = (id, tab) => {
-    if (tab && tab !== "settings") return details(id, tab);
-    const roster = source?.getSnapshot();
-    const room2 = roster?.roomsById[id];
-    const bot = roster?.byId[id];
-    if (room2 || bot) return open(room2 ? "groups" : "bots", (room2 ?? bot).id);
-    return details(id, tab);
+  const openMember = (id) => {
+    const roster = source.getSnapshot();
+    const room2 = roster.roomsById?.[id];
+    const member = room2 ?? roster.byId?.[id];
+    if (member?.id) return open(room2 ? "groups" : "bots", member.id);
   };
+  if (source) {
+    const details = actions.showDetails;
+    actions.showDetails = (id, tab) => tab && tab !== "settings" ? details(id, tab) : openMember(id);
+    actions.toggleDetails = openMember;
+    actions.renameBot = openMember;
+  }
   actions.openModels = () => actions.openSettings("models");
   actions.openPlugins = () => actions.openSettings("plugins");
 }
@@ -111555,6 +111571,8 @@ function SettingsDialog({ page, id, roster, actions: hostActions, useUpdate, lea
       variant: "console",
       scrim: lowPower ? "dim" : void 0,
       size: "xl",
+      // A host task pane can open asynchronously while the member form is being edited.
+      focusTrap: embedded && Boolean(bot || room2 || creatingBot),
       leaving,
       dialogRef,
       label: embedded ? label2 : t("Settings"),

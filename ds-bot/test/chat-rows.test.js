@@ -171,6 +171,23 @@ test('a settled reasoning row shows the turn’s thinking time when known', () =
   assert.equal(untimed.children[0].children.find(child => child?.props?.className === 'bt-think-time'), undefined)
 })
 
+test('rechecking a long group chain only mutates flags where the chain changes', () => {
+  const items = Array.from({ length: 500 }, () => {
+    const turn = { dataset: {} }
+    return { classList: { contains: () => true }, dataset: { botId: 'a' }, closest: () => turn }
+  })
+  const flow = { querySelectorAll: () => items }
+  syncGroupChains(flow)
+  for (const item of items.slice(0, -2)) {
+    Object.freeze(item.dataset)
+    Object.freeze(item.closest().dataset)
+  }
+  items.at(-1).dataset.botId = 'b'
+  syncGroupChains(flow)
+  assert.equal(items.at(-2).dataset.chainNext, undefined)
+  assert.equal(items.at(-1).closest().dataset.btChainPrev, undefined)
+})
+
 test('consecutive group messages from the same Bot chain together, and cards or user rows break the chain', () => {
   const node = (classes, botId, turn = {}) => ({
     dataset: botId ? { botId } : {},

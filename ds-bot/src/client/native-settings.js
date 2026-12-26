@@ -20,14 +20,18 @@ export function bindNativeSettings(actions, source) {
     return actions.notice(t('Use DSH settings for this option.'))
   }
   // The host owns the right rail. Explicit computer/browser views keep their own tabs.
-  const details = actions.showDetails
-  actions.showDetails = (id, tab) => {
-    if (tab && tab !== 'settings') return details(id, tab)
-    const roster = source?.getSnapshot()
-    const room = roster?.roomsById[id]
-    const bot = roster?.byId[id]
-    if (room || bot) return open(room ? 'groups' : 'bots', (room ?? bot).id)
-    return details(id, tab)
+  const openMember = id => {
+    const roster = source.getSnapshot()
+    const room = roster.roomsById?.[id]
+    const member = room ?? roster.byId?.[id]
+    // Resolve a session part to its owner. A stale menu must not reopen the drawer.
+    if (member?.id) return open(room ? 'groups' : 'bots', member.id)
+  }
+  if (source) {
+    const details = actions.showDetails
+    actions.showDetails = (id, tab) => tab && tab !== 'settings' ? details(id, tab) : openMember(id)
+    actions.toggleDetails = openMember
+    actions.renameBot = openMember
   }
   actions.openModels = () => actions.openSettings('models')
   actions.openPlugins = () => actions.openSettings('plugins')
