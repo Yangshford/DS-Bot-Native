@@ -1,3 +1,4 @@
+import { installDesk, workGuidance } from './chief-work.js'
 import { saveKnowledge, authorized, recall } from './twin-knowledge.js'
 import { startLearning } from './twin-learning.js'
 import { privateProfile, profileEdit, decideProfile } from './twin-profile.js'
@@ -61,13 +62,18 @@ export function install(rt) {
   // Active background tasks also appear in chatOwners. Never treat them as private chats.
   const directChat = (id, self) => !!self && !rt.taskOwners?.has(id) && !rt.groupOwners?.has(id) &&
     rt.chatOwners?.get(id) === self
+  rt.chiefFor = id => {
+    const self = activeOwner(rt, data)
+    return !failed && directChat(id, self) ? self : undefined
+  }
+  installDesk(rt, () => data, change, rt.chiefFor)
   rt.chiefContext = (id, self) => {
     if (failed || !self) return ''
     const direct = directChat(id, self) && activeOwner(rt, data) === self
     const profile = privateProfile(data, self, direct)
     const rows = authorized(rt, data, self, rt.groupOwners?.get(id)?.roomId, directChat(id, self))
     const hint = rows.length ? 'Use bot_recall(scope="knowledge", query="…") to look up approved rules relevant to this work.' : ''
-    return [profile, hint].filter(Boolean).join('\n')
+    return [profile, hint, direct && workGuidance].filter(Boolean).join('\n')
   }
   rt.twinRecall = (caller, query, scope, topic) => {
     const direct = !caller.roomId && directChat(caller.sessionId, caller.bot.id)
@@ -82,7 +88,11 @@ export function install(rt) {
   }
   const worker = startLearning(rt, () => data, change)
   rt.chiefLearning = () => Boolean(failed || data.owner)
-  const view = () => ({ ...data, scan: worker.status(), active: activeOwner(rt, data) })
+  const view = () => {
+    const result = { ...data, scan: worker.status(), active: activeOwner(rt, data) }
+    delete result.desk
+    return result
+  }
   rt.nativeTwin = async (body, signal) => {
     await rt.load()
     if (failed) throw Error('Could not read Chief profile. Original data preserved.')
@@ -95,9 +105,11 @@ export function install(rt) {
     if (body.op === 'view') return view()
     if (body.op === 'bind') {
       await change(body.revision, next => bindTwin(rt, next, body.id))
+      rt.refreshToolScopeForSession?.(rt.chatOf(body.id))
       return view()
     }
     if (!activeOwner(rt, data)) throw Error('Choose Chief first.')
+    if (body.op === 'desk') return rt.workBoard(body)
     if (body.op === 'learning') {
       if (body.enabled && (!body.model || body.model !== await rt.twinModel(data.owner))) throw Error('Check the selected model.')
       const rows = await sessions(rt).catch(error => {

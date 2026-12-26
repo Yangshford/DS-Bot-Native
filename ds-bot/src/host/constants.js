@@ -78,20 +78,20 @@ export const AGENT_SESSION_TITLE_MAX = 80
 // Every tool this plugin defines for Bot Sessions; tools.js registers them in
 // each Bot session's own scope. `read_browser` only exists in the Desktop
 // profile, and `read_document` only while DeepSeek OCR is on, so the list
-// served to one session can be shorter.
+// served to one session can be shorter. Only a bound Native Chief gets chief_work.
 export const TEAM_TOOLS = [
-  'list_bots', 'delegate_work', 'ask_back', 'answer_work', 'cancel_work', 'note_bot', 'stop_bot', 'create_bot', 'update_bot', 'list_bot_models',
+  'chief_work', 'list_bots', 'delegate_work', 'ask_back', 'answer_work', 'cancel_work', 'note_bot', 'stop_bot', 'create_bot', 'update_bot', 'list_bot_models',
   'create_group', 'update_group', 'delete_group', 'group_todo', 'post_to_group', 'group_schedule_create', 'schedule_script', 'ask_user', 'show_view', 'prepare_ds_bot_issue',
   'request_secret', 'list_secrets', VAULT_SHELL_TOOL, 'group_relay', 'read_own_chat',
   'read_group_chat', 'bot_remember', 'bot_forget', 'bot_recall', 'read_browser', 'open_browser', 'read_document',
   'list_capabilities', 'save_capability', 'delete_capability',
-  'attach_capability', 'detach_capability', 'use_pack', 'drop_pack', 'group_goal', 'group_task', 'list_connectors', 'request_connector', 'retry_connector',
+  'attach_capability', 'detach_capability', 'use_pack', 'drop_pack', 'group_goal', 'group_task',
   'open_canvas', 'open_reader',
 ]
 // Team-meta, memory, and status-inspection tools do not count as external work progress
 // when checking Bot-to-Bot or group ping-pong loops.
 export const NON_WORK_TOOLS = new Set([
-  'delegate_work', 'ask_back', 'answer_work', 'cancel_work', 'note_bot', 'message_bot', 'stop_bot',
+  'chief_work', 'delegate_work', 'ask_back', 'answer_work', 'cancel_work', 'note_bot', 'message_bot', 'stop_bot',
   'list_bots', 'list_bot_models', 'post_to_group', 'group_relay',
   'bot_remember', 'bot_forget', 'bot_recall', 'remember', 'forget', 'recall',
   'read_own_chat', 'read_group_chat',

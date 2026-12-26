@@ -1,5 +1,9 @@
 # DS Bot 原生侧栏版
 
+## 1.0.0-rc.1 · Chief 任务台
+
+Chief 可以自审、咨询一位专家，或由项目经理组织开发和独立测试。看板显示原始要求、派发次数、执行回执和审核依据。自动认领任务和创建团队默认关闭。详见[使用、权限边界与复测](ds-bot/docs/native-chief-work.md)。
+
 ## 0.7.0 · Chief 数字分身
 
 选择现有主 Bot 作为分身。从 Markdown、选定的 DSH 会话和访谈中生成建议，确认后才应用。持续学习默认关闭，开启后可排除项目与会话。每周回顾支持轻量列表和滑卡，团队知识可按 Bot 私聊或群聊授权。详见[初始化、档案、模型数据流与回退](ds-bot/docs/native-070.md)。
@@ -50,7 +54,7 @@
     cd ..
     node scripts/pack-dsh-offline.mjs dist
 
-在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-0.7.0.tgz。避免同时启用包含同一套 Bot 的其他插件。
+在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-1.0.0-rc.1.tgz。避免同时启用包含同一套 Bot 的其他插件。
 
 ## 已发布的稳定版
 

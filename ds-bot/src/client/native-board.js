@@ -1,4 +1,5 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
+import { WorkDesk } from './native-work.js'
 import { ChiefPanel, useChiefId } from './native-chief.js'
 import { MemoryHub, SwipeCard } from './native-memory.js'
 import { language, t } from './i18n.js'
@@ -152,7 +153,7 @@ export function Dashboard({ env }) {
     catch (error) { actions.reportError(error, 'dashboard') }
     finally { setBusy(false) }
   }
-  const tabs = [['overview', label('看板', 'Overview')], ['chief', label('我的数字分身', 'My Chief')], ['memory', label('记忆', 'Memory')],
+  const tabs = [['overview', label('看板', 'Overview')], ['chief', label('我的数字分身', 'My Chief')], ['work', label('任务台', 'Work desk')], ['memory', label('记忆', 'Memory')],
     ['knowledge', label('知识库', 'Knowledge')], ['schedule', t('Scheduled tasks')],
     ...(dashboard?.extra ? [['extra', dashboard.label]] : []), ['settings', label('设置', 'Settings')]]
   return h('div', { className: 'bt-board' },
@@ -163,6 +164,7 @@ export function Dashboard({ env }) {
       button('bt-board-btn', env.closeBoard, null, CloseIcon, { 'aria-label': label('返回会话', 'Back to chat') })),
     h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': (tab === 'review' ? 'memory' : tab) === key ? 'page' : undefined }))),
     h('div', { className: 'bt-board-body', key: tab },
+      tab === 'work' && h(WorkDesk, { env, roster, go, key: revision }),
       tab === 'knowledge' && h(ChiefPanel, { env, roster, library: true, key: revision }),
       tab === 'chief' && h(ChiefPanel, { env, roster, SwipeCard, key: revision }),
       tab === 'overview' && h(Overview, { env, roster, schedule, go }),

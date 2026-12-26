@@ -73,7 +73,7 @@ test('Apply only approved fields to the bound Chief direct session, then undo', 
   assert.equal(rt.chiefContext('group','a'), '')
   assert.equal(rt.chiefContext('other','b'), '')
   await rt.nativeTwin({ op: 'undo', id: saved.history[0].id, revision: 2 })
-  assert.equal(rt.chiefContext('chat','a'), '')
+  assert.doesNotMatch(rt.chiefContext('chat','a'), /Review the evidence/)
 })
 
 import { increment } from '../src/host/twin-learning.js'

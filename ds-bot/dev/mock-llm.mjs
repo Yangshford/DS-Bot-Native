@@ -152,6 +152,40 @@ function decide(body) {
   }
   const me = /You are (.+?), a Bot on the user's team/.exec(system)?.[1] ?? 'Bot'
   const isMain = system.includes('You are the Main Bot')
+  if (process.env.MOCK_CHIEF_WORK === '1') {
+    if (userText.startsWith('请用 chief_work status')) {
+      return [tool('chief_work', { action: 'status', id: userText.match(/[a-f0-9-]{36}/)?.[0] })]
+    }
+    if (userText.includes('任务台单测审查') && !blocks.some(b => b.type === 'tool_result')) {
+      return tools.has('chief_work') ? [tool('chief_work', { action:'open', kind:'review', key:'demo-review', request:'审查导出功能的空值处理', criteria:'列出位置和复现方法' })] : [text('工具未挂载')]
+    }
+    if (userText.includes('任务台单测组队') && !blocks.some(b => b.type === 'tool_result')) {
+      return [tool('chief_work', {action:'open', kind:'project', key:'demo-team', project:'报表小组', request:'为离线报表增加导出功能', criteria:'开发交付后独立测试空表与常规导出'})]
+    }
+    if (isMain && userText.includes('开发和测试交付完毕')) return [text('项目回执已收到。')]
+    if (me.includes('项目经理') && !blocks.some(b=>b.type==='tool_result')) {
+      if (userText.includes('验收要求')) return [tool('delegate_work', {to:'报表小组 · 开发',goal:'模拟开发报表导出。'})]
+      if (userText.includes('开发完成凭据')) return [tool('delegate_work', {to:'报表小组 · 测试',goal:'模拟验证报表导出。',follow_up_to:userText.match(/W[0-9]+/)?.[0]})]
+      if (userText.includes('测试完成凭据')) return [text('开发和测试交付完毕，测试完成凭据。')]
+    }
+    if (me.includes('开发') && userText.includes('模拟开发报表')) return [text('开发完成凭据 · 模拟文件 report.csv')]
+    if (me.includes('测试') && userText.includes('模拟验证报表')) return [text('测试完成凭据 · 空表与常规表通过')]
+
+    if (blocks.some(b=>b.type==='tool_result')) {
+      const used=messages.filter(m=>m.role==='assistant'&&Array.isArray(m.content)).at(-1)?.content.find(b=>b.type==='tool_use')
+      if (used?.name==='chief_work') {
+        const block=blocks.find(b=>b.type==='tool_result')
+        const content=typeof block.content==='string'?block.content:textOf(block.content)
+        let reply
+        try{reply=JSON.parse(content)}catch{return [text('工具返回 '+content.slice(0,220))]}
+        if (reply.status === 'review' && reply.kind === 'project') {
+          return [tool('chief_work', { action: 'approve', id: reply.id, answer: '离线报表导出已完成。', evidence: '开发和独立测试的回执均已核对。' })]
+        }
+        if(reply.status==='self')return [tool('chief_work',{action:'approve',id:reply.id,answer:'建议为导出增加空值检查。',evidence:'模拟审查 · export.js 第 18 行，空列表触发异常。'})]
+        return [text('任务台结果 '+reply.status)]
+      }
+    }
+  }
   const isRelay = system.includes('# Group chat relay')
 
   // Summary requests: the Bot's handoff prompt, or the backend's own one when the

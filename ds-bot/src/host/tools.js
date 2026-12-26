@@ -293,11 +293,12 @@ export function install(rt) {
   }
 
   const canSeeBotDetails = (bot, self) => bot.private !== true || bot.id === self
-  const botLine = (bot, self) => {
+  const botLine = (bot, self, session) => {
     if (!canSeeBotDetails(bot, self)) return `- ${bot.name} (${[bot.role, 'private Bot, closed to other Bots'].filter(Boolean).join(', ')})`
     const model = bot.appliedModel ?? bot.model
     const section = sectionNameOf(bot.sectionId)
-    const tags = [bot.role, section ? `section "${section}"` : '', model ? `model ${model}` : '', bot.workDir ? `works in ${bot.workDir}` : '', bot.extraDirs?.length ? `also works in ${bot.extraDirs.join(', ')}` : '', rt.isMain(bot.id) ? 'Main Bot' : '', bot.private === true ? 'private' : '', bot.id === self ? 'you' : ''].filter(Boolean).join(', ')
+    const skills = self && rt.chiefFor?.(session) === self ? [...(bot.capabilities ?? []), ...(bot.packs ?? [])].slice(0, 12) : []
+    const tags = [bot.role, skills.length ? 'skills: ' + skills.join(', ') : '', section ? `section "${section}"` : '', model ? `model ${model}` : '', bot.workDir ? `works in ${bot.workDir}` : '', bot.extraDirs?.length ? `also works in ${bot.extraDirs.join(', ')}` : '', rt.isMain(bot.id) ? 'Main Bot' : '', bot.private === true ? 'private' : '', bot.id === self ? 'you' : ''].filter(Boolean).join(', ')
     const job = bot.instructions ? ` — ${bot.instructions.split('\n')[0].slice(0, 120)}` : ''
     const now = bot.id === self ? '' : `\n  now: ${rt.statusOf(bot.id)}`
     return `- ${bot.name}${tags ? ` (${tags})` : ''}${job}${now}`
@@ -333,7 +334,7 @@ export function install(rt) {
       if (error !== undefined) return error
       return [
         'Bots:',
-        ...bots.map(bot => botLine(bot, self)),
+        ...bots.map(bot => botLine(bot, self, exec.agent?.id)),
         '',
         rooms.length === 0 ? none : 'Group chats:',
         ...rooms.map(room => roomLine(room, self)),
@@ -590,14 +591,15 @@ export function install(rt) {
   }
 
   // Dispatches a delegated work request in a single atomic SQLite transaction + `rt.kickScheduler()`.
-  async function dispatchDelegation({ sender, target, text, fromSessionId, fromPart, parentWorkId, imOrigin, follows, toUser = false, when = 'now', request }) {
+  async function dispatchDelegation({ workId, sender, target, text, fromSessionId, fromPart, parentWorkId, imOrigin, follows, toUser = false, when = 'now', request }) {
+    rt.guardDeskCall?.(parentWorkId, sender.id, target.id, toUser)
     const status = rt.statusOf(target.id)
     const long = await rt.attachLong(text, `Work from ${sender.name}.txt`)
     if (long === undefined) {
       if (request !== undefined) request.unsent = true
       return tooLong(text)
     }
-    const exchangeId = randomUUID()
+    const exchangeId = workId ?? randomUUID()
     const senderReturn = rt.returnAddress?.({ sessionId: fromSessionId, fromPart, botId: sender.id, workId: parentWorkId })
       ?? foregroundAddress(sender.id)
 
@@ -719,6 +721,7 @@ export function install(rt) {
       const targetChat = rt.chatOf(target.id)
       let created
       try {
+        rt.guardDeskCall?.(parentWorkId, sender.id, target.id, false)
         created = rt.openCall({
           workId: exchangeId,
           parentWorkId,
@@ -925,6 +928,144 @@ export function install(rt) {
 
   // --- Collaboration & Interactive Tools ---
 
+  async function delegateWork(args, exec, workId) {
+    await rt.load()
+    const sender = callerBot(exec)
+    if (sender === undefined) return 'Only Bots on the team can use delegate_work.'
+    const target = rt.findBot(args.to)
+    if (target === undefined) return `No Bot named ${args.to}. Team: ${Object.values(state.bots).map(bot => bot.name).join(', ')}`
+    if (target.id === sender.id) return 'You cannot delegate work to yourself.'
+    const rawGoal = String(args.goal ?? args.message ?? '')
+    if (rawGoal.trim() === '') return 'Specify a concrete goal or question to delegate.'
+    const name = typeof args.request_id === 'string' ? args.request_id.trim() : ''
+    if (name.length > NAME_MAX) return `The request_id is ${name.length} characters long; a request name is at most ${NAME_MAX}.`
+    const text = absoluteLinks(rawGoal, rt.sessionFolder?.(exec.agent?.session ?? exec.agent))
+    const taskRoomId = rt.taskOwners?.get(exec.agent?.id)?.roomId
+    if (taskRoomId !== undefined) {
+      refuse('Group background task sessions have been retired. Use delegate_work from the active group chat to assign work to a member.')
+    }
+    const room = rt.roomOf(rt.groupOwners.get(exec.agent?.id)?.roomId)
+    const deliverTo = args.deliver_to === 'user' || args.reply_to === 'user' ? 'user' : 'me'
+    const when = args.when === 'queue' ? 'queue' : 'now'
+    const trigger = rt.live.get(exec.agent?.id)?.info
+    const resultRef = trigger?.resultRef ?? (trigger?.role === 'reply' ? trigger.workRef ?? rt.workRefOf?.(trigger.replyTo) ?? trigger.replyTo : undefined)
+    const followUp = String(args.follow_up_to ?? '').trim().replace(/^#/, '').toUpperCase()
+    const request = name === '' ? undefined : rt.requestIdentity({
+      caller: sender.id,
+      context: room === undefined ? 'chat' : `room:${room.id}`,
+      name,
+      payload: {
+        to: target.id,
+        goal: rawGoal.replace(/\r\n?/g, '\n').trim(),
+        deliver_to: deliverTo,
+        when,
+        ...(followUp ? { followUp } : {}),
+      },
+    })
+    const answer = (outcome) => {
+      if (outcome.status === 'replay') return outcome.receipt
+      if (outcome.status === 'conflict') refuse(`Not sent: request_id "${name}" was already used for a different request. A request_id names one request; send this one under a new name.`)
+      if (outcome.status === 'uncertain') refuse(`Not sent again: the outcome of request_id "${name}" is not known (the delivery failed, or DS Bot restarted while it was in flight), so it was not sent again. Check whether ${target.name} got it before sending it under a new name.`)
+      if (outcome.status === 'expired') return `Nothing was sent again: request_id "${name}" was admitted before, but its receipt is no longer kept, so only the fact that it was sent is left. Send the work under a new request_id if it must be done again.`
+      if (outcome.status === 'readonly') refuse(`Not sent: this window cannot save the Bot team, so it cannot record the request_id "${name}". Send it from the window that owns the team, or leave the request_id out.`)
+      return outcome.receipt
+    }
+    if (request !== undefined) {
+      const seen = await rt.knownRequest(request)
+      if (seen !== undefined) return answer(seen)
+    }
+    const fromResult = (trigger?.role === 'reply' || Boolean(trigger?.resultRef)) && !trigger?.work
+    const userTurn = rt.live.get(exec.agent?.id)?.userInput === true
+    if (fromResult && !userTurn && resultRef !== undefined) {
+      if (!followUp) {
+        refuse(`Not sent: this is a result, not a new request. Report it to the user or leave a silent note. Only for a distinct next task, cite ${resultRef} in follow_up_to.`)
+      }
+      if (followUp !== resultRef.toUpperCase()) {
+        refuse(`Not sent: follow_up_to must identify the completed work that opened this turn (${resultRef}).`)
+      }
+    }
+    if (room !== undefined) {
+      const refusal = groupRefusal(room, sender, target)
+      if (refusal !== undefined) refuse(refusal)
+      const activeWorks = worksOf(exec)
+      if (waitsOnMember(rt.coordDb ?? state.roomBatches, room.id, sender.id, target.id, { callerWorkId: activeWorks[0] }) || rt.upstreamOf(activeWorks).has(target.id)) {
+        refuse(`Not sent: ${target.name} is already waiting for your result. Write the result or blocking question in your reply.`)
+      }
+      const callerWorked = (rt.live.get(exec.agent?.id)?.workToolCount ?? 0) > 0
+      const parentBatchKey = rt.activeRoomBatchKey?.(exec.agent?.id, trigger)
+      const parentWorkId = activeWorks[0]
+      const retAddr = rt.returnAddress?.({ sessionId: exec.agent?.id, botId: sender.id, roomId: room.id, workId: parentWorkId })
+      const send = async () => {
+        const outcome = await callInGroup(room, sender, target, text.trim(), followUp, {
+          worked: callerWorked,
+          callerExchangeId: trigger?.exchangeId,
+          callerId: trigger?.askedBy,
+          ...(parentBatchKey ? { parentBatchKey } : {}),
+          ...(parentWorkId ? { parentWorkId } : {}),
+          ...(retAddr ? { returnAddress: retAddr } : {}),
+        })
+        // A duplicate woke nobody and opened no call: it is never recorded as an
+        // explicit delegation of this turn.
+        if (outcome?.duplicate !== true) rt.markExplicitRoomCall?.(trigger?.exchangeId, target.id)
+        return outcome?.receipt ?? outcome
+      }
+      return request === undefined ? await send() : answer(await rt.admitRequest(request, send))
+    }
+    const posted = calledInPosts.get(exec.agent?.id)
+    const postedIn = posted !== undefined && posted.turn === turnOf(exec) ? posted.calls.get(target.id) : undefined
+    if (postedIn !== undefined) refuse(`Not sent: you called ${target.name} in "${postedIn}" in this turn, and it works on that there. Send each task one way only; to add to it, post in that group.`)
+    const works = worksOf(exec)
+    if (rt.upstreamOf(works).has(target.id)) return upstreamRefusal(exec, sender, target, text.trim(), { reply_to: deliverTo, when })
+    const send = async () => {
+      const toUser = deliverTo === 'user'
+      const parent = works[0] ?? rt.resolveWorkForSession?.(exec.agent?.id)?.workId
+      if (toUser) rt.guardDeskCall?.(parent, sender.id, target.id, true)
+      const parentWorkId = toUser ? undefined : parent
+      const imOrigin = !toUser ? callerImOrigin(exec) : undefined
+      const fromPart = callerPart(exec).fromPart
+      return dispatchDelegation({
+        workId,
+        sender,
+        target,
+        text,
+        fromSessionId: exec.agent?.id,
+        fromPart,
+        parentWorkId,
+        imOrigin,
+        follows: followUp || undefined,
+        toUser,
+        when,
+        request,
+      })
+    }
+    return request === undefined ? await send() : answer(await rt.admitRequest(request, send))
+  }
+
+  if (rt.config.nativeMemory) rt.teamTools.push(defineTool({
+    name: 'chief_work',
+    description: 'Chief private desk. Open a question, review, task or project, with automatic routing. Results come back automatically. Check status, compare the original request and evidence, then approve or rework. Do not poll.',
+    parameters: {
+      action: { type: 'string', required: true, enum: ['open','status','resume','approve','rework'] },
+      id: { type: 'string', description: 'Job ID except on open. Status without id lists open jobs.' },
+      key: { type: 'string', description: 'Stable incoming message ID or a unique short key. Reuse on retries.' },
+      kind: { type: 'string', enum: ['question','review','task','project'] },
+      request: { type: 'string', description: 'Original scoped question or task, omitting unrelated private data.' },
+      criteria: { type: 'string', description: 'What a correct answer or deliverable must demonstrate.' },
+      confirm: { type: 'boolean', description: 'Require human approval for sensitive or uncertain requests.' },
+      specialist: { type: 'string', description: 'Exact Bot name for a task or expert consultation.' },
+      project: { type: 'string', description: 'Short project group name.' },
+      manager: { type: 'string' }, developer: { type: 'string' }, tester: { type: 'string' },
+      answer: { type: 'string', description: 'Reviewed response to original request.' },
+      evidence: { type: 'string', description: 'Checks and sources supporting your decision.' },
+      gap: { type: 'string', description: 'Concrete missing evidence for a rework.' },
+    },
+    output,
+    async execute(args, exec) {
+      try { return JSON.stringify(await rt.chiefWork(args, exec, delegateWork)) }
+      catch (error) { return 'Chief work: ' + error.message + ' Check status before retrying.' }
+    },
+  }))
+
   rt.teamTools.push(defineTool({
     name: 'delegate_work',
     description: 'Delegate a concrete task or specific question to another Bot on the team. By default, the final reply returns to the caller and closes the tracked work. Do not delegate back to a Bot already waiting on your work. In a group chat, set the "to" parameter to the exact name of one group member. Mentions in your group replies are for display only. In your own chat, use note_bot for silent updates, or cancel_work to stop open work. Never delegate thanks, acknowledgements, wrap-ups, or "收工/待命".',
@@ -948,115 +1089,7 @@ export function install(rt) {
       },
     },
     output,
-    async execute(args, exec) {
-      await rt.load()
-      const sender = callerBot(exec)
-      if (sender === undefined) return 'Only Bots on the team can use delegate_work.'
-      const target = rt.findBot(args.to)
-      if (target === undefined) return `No Bot named ${args.to}. Team: ${Object.values(state.bots).map(bot => bot.name).join(', ')}`
-      if (target.id === sender.id) return 'You cannot delegate work to yourself.'
-      const rawGoal = String(args.goal ?? args.message ?? '')
-      if (rawGoal.trim() === '') return 'Specify a concrete goal or question to delegate.'
-      const name = typeof args.request_id === 'string' ? args.request_id.trim() : ''
-      if (name.length > NAME_MAX) return `The request_id is ${name.length} characters long; a request name is at most ${NAME_MAX}.`
-      const text = absoluteLinks(rawGoal, rt.sessionFolder?.(exec.agent?.session ?? exec.agent))
-      const taskRoomId = rt.taskOwners?.get(exec.agent?.id)?.roomId
-      if (taskRoomId !== undefined) {
-        refuse('Group background task sessions have been retired. Use delegate_work from the active group chat to assign work to a member.')
-      }
-      const room = rt.roomOf(rt.groupOwners.get(exec.agent?.id)?.roomId)
-      const deliverTo = args.deliver_to === 'user' || args.reply_to === 'user' ? 'user' : 'me'
-      const when = args.when === 'queue' ? 'queue' : 'now'
-      const trigger = rt.live.get(exec.agent?.id)?.info
-      const resultRef = trigger?.resultRef ?? (trigger?.role === 'reply' ? trigger.workRef ?? rt.workRefOf?.(trigger.replyTo) ?? trigger.replyTo : undefined)
-      const followUp = String(args.follow_up_to ?? '').trim().replace(/^#/, '').toUpperCase()
-      const request = name === '' ? undefined : rt.requestIdentity({
-        caller: sender.id,
-        context: room === undefined ? 'chat' : `room:${room.id}`,
-        name,
-        payload: {
-          to: target.id,
-          goal: rawGoal.replace(/\r\n?/g, '\n').trim(),
-          deliver_to: deliverTo,
-          when,
-          ...(followUp ? { followUp } : {}),
-        },
-      })
-      const answer = (outcome) => {
-        if (outcome.status === 'replay') return outcome.receipt
-        if (outcome.status === 'conflict') refuse(`Not sent: request_id "${name}" was already used for a different request. A request_id names one request; send this one under a new name.`)
-        if (outcome.status === 'uncertain') refuse(`Not sent again: the outcome of request_id "${name}" is not known (the delivery failed, or DS Bot restarted while it was in flight), so it was not sent again. Check whether ${target.name} got it before sending it under a new name.`)
-        if (outcome.status === 'expired') return `Nothing was sent again: request_id "${name}" was admitted before, but its receipt is no longer kept, so only the fact that it was sent is left. Send the work under a new request_id if it must be done again.`
-        if (outcome.status === 'readonly') refuse(`Not sent: this window cannot save the Bot team, so it cannot record the request_id "${name}". Send it from the window that owns the team, or leave the request_id out.`)
-        return outcome.receipt
-      }
-      if (request !== undefined) {
-        const seen = await rt.knownRequest(request)
-        if (seen !== undefined) return answer(seen)
-      }
-      const fromResult = (trigger?.role === 'reply' || Boolean(trigger?.resultRef)) && !trigger?.work
-      const userTurn = rt.live.get(exec.agent?.id)?.userInput === true
-      if (fromResult && !userTurn && resultRef !== undefined) {
-        if (!followUp) {
-          refuse(`Not sent: this is a result, not a new request. Report it to the user or leave a silent note. Only for a distinct next task, cite ${resultRef} in follow_up_to.`)
-        }
-        if (followUp !== resultRef.toUpperCase()) {
-          refuse(`Not sent: follow_up_to must identify the completed work that opened this turn (${resultRef}).`)
-        }
-      }
-      if (room !== undefined) {
-        const refusal = groupRefusal(room, sender, target)
-        if (refusal !== undefined) refuse(refusal)
-        const activeWorks = worksOf(exec)
-        if (waitsOnMember(rt.coordDb ?? state.roomBatches, room.id, sender.id, target.id, { callerWorkId: activeWorks[0] }) || rt.upstreamOf(activeWorks).has(target.id)) {
-          refuse(`Not sent: ${target.name} is already waiting for your result. Write the result or blocking question in your reply.`)
-        }
-        const callerWorked = (rt.live.get(exec.agent?.id)?.workToolCount ?? 0) > 0
-        const parentBatchKey = rt.activeRoomBatchKey?.(exec.agent?.id, trigger)
-        const parentWorkId = activeWorks[0]
-        const retAddr = rt.returnAddress?.({ sessionId: exec.agent?.id, botId: sender.id, roomId: room.id, workId: parentWorkId })
-        const send = async () => {
-          const outcome = await callInGroup(room, sender, target, text.trim(), followUp, {
-            worked: callerWorked,
-            callerExchangeId: trigger?.exchangeId,
-            callerId: trigger?.askedBy,
-            ...(parentBatchKey ? { parentBatchKey } : {}),
-            ...(parentWorkId ? { parentWorkId } : {}),
-            ...(retAddr ? { returnAddress: retAddr } : {}),
-          })
-          // A duplicate woke nobody and opened no call: it is never recorded as an
-          // explicit delegation of this turn.
-          if (outcome?.duplicate !== true) rt.markExplicitRoomCall?.(trigger?.exchangeId, target.id)
-          return outcome?.receipt ?? outcome
-        }
-        return request === undefined ? await send() : answer(await rt.admitRequest(request, send))
-      }
-      const posted = calledInPosts.get(exec.agent?.id)
-      const postedIn = posted !== undefined && posted.turn === turnOf(exec) ? posted.calls.get(target.id) : undefined
-      if (postedIn !== undefined) refuse(`Not sent: you called ${target.name} in "${postedIn}" in this turn, and it works on that there. Send each task one way only; to add to it, post in that group.`)
-      const works = worksOf(exec)
-      if (rt.upstreamOf(works).has(target.id)) return upstreamRefusal(exec, sender, target, text.trim(), { reply_to: deliverTo, when })
-      const send = async () => {
-        const toUser = deliverTo === 'user'
-        const parentWorkId = toUser ? undefined : (works[0] ?? rt.resolveWorkForSession?.(exec.agent?.id)?.workId)
-        const imOrigin = !toUser ? callerImOrigin(exec) : undefined
-        const fromPart = callerPart(exec).fromPart
-        return dispatchDelegation({
-          sender,
-          target,
-          text,
-          fromSessionId: exec.agent?.id,
-          fromPart,
-          parentWorkId,
-          imOrigin,
-          follows: followUp || undefined,
-          toUser,
-          when,
-          request,
-        })
-      }
-      return request === undefined ? await send() : answer(await rt.admitRequest(request, send))
-    },
+    execute: (args, exec) => delegateWork(args, exec),
   }))
 
   rt.teamTools.push(defineTool({
@@ -2228,7 +2261,7 @@ export function install(rt) {
     const hideTaskTools = s.isTask && !s.preserveTaskPrefix
     const canScheduleInGroup = rt.canScheduleInGroup?.(id)
     const canScriptSchedule = rt.canScriptSchedule?.(id)
-    return `${s.main ? 1 : 0}:${s.main && mainGroupToolsAvailable(id, s) ? 1 : 0}:${s.inRoom ? 1 : 0}:${(s.isGroup || s.hasTaskRoom) ? 1 : 0}:${hideTaskTools ? 1 : 0}:${hideTaskTools && s.hasTaskRoom ? 1 : 0}:${s.hasPacks ? 1 : 0}:${groupVaultShell(id) ? 1 : 0}:${canScheduleInGroup ? 1 : 0}:${canScriptSchedule ? 1 : 0}`
+    return `${rt.chiefFor?.(id) ? 1 : 0}:${s.main ? 1 : 0}:${s.main && mainGroupToolsAvailable(id, s) ? 1 : 0}:${s.inRoom ? 1 : 0}:${(s.isGroup || s.hasTaskRoom) ? 1 : 0}:${hideTaskTools ? 1 : 0}:${hideTaskTools && s.hasTaskRoom ? 1 : 0}:${s.hasPacks ? 1 : 0}:${groupVaultShell(id) ? 1 : 0}:${canScheduleInGroup ? 1 : 0}:${canScriptSchedule ? 1 : 0}`
   }
 
   const groupVaultShell = id => rt.groupOwners.has(id) && rt.isLocalAgentSession?.(id) !== true
@@ -2237,6 +2270,7 @@ export function install(rt) {
     if (!rt.isBotSession(id)) return hidden
     const s = scopeOf(id)
     hidden.add(RELAY_ONLY_TOOL)
+    if (!rt.chiefFor?.(id)) hidden.add('chief_work')
     if (!rt.canScheduleInGroup?.(id)) hidden.add('group_schedule_create')
     if (!rt.canScriptSchedule?.(id)) hidden.add('schedule_script')
     if (!groupVaultShell(id)) hidden.add(VAULT_SHELL_TOOL)

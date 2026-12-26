@@ -13,6 +13,7 @@ import { Choice, SettingRow, SwitchRow } from './ui/controls.js'
 import { displayOptions, duplicateCss, nativeDefaults, sidebarOrderCss } from './native-display.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
+import { DESK_CSS } from './native-work.js'
 import { useChiefId, CHIEF_CSS } from './native-chief.js'
 import { t } from './i18n.js'
 
@@ -354,7 +355,7 @@ export function installNativeSidebar(ctx, sources) {
     name, id: 'ds-bot', registrant: 'ds-bot', ...options,
   }, component))
   const key = 'ds-bot-native-dashboard'
-  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS + MEMORY_CSS + CHIEF_CSS, 'native')
+  const offStyle = installCompiledStyles(NATIVE_CSS + BOARD_CSS + MEMORY_CSS + CHIEF_CSS + DESK_CSS, 'native')
   let offBoard, offIcon
   if (ctx.layout.selectPanel && ctx.layout.panelInfo) {
     env.Preferences = Preferences

@@ -391,8 +391,10 @@ test('a corrupt agents field resets instead of crashing the view', async (t) => 
 
 test('TEAM_TOOLS names exactly the tools ds-bot defines for Bot sessions', async (t) => {
   // read_browser exists only in the Desktop profile; the flag stands in for it.
-  const { stop } = start(TEAM, { config: { browser: true } })
+  const { stop } = start(TEAM, { config: { browser: true, nativeMemory: true } })
   t.after(stop)
+  assert.ok(rt.teamTools.some(tool => tool.name === 'chief_work'))
+  assert.equal(rt.teamTools.some(tool => ['list_connectors','request_connector','retry_connector'].includes(tool.name)), false)
   assert.deepEqual(rt.teamTools.map(d => d.name).sort(), [...TEAM_TOOLS].filter(name => name !== 'read_document').sort())
 })
 
@@ -448,7 +450,7 @@ test('a Bot Session gets the team tools in its own scope; a DSH Agent Session ge
   await flush()
   // Main Bot m1 in a team with no groups and no catalog packs omits group-only tools
   // (keeping create_group), delete_group, group_relay, and catalog pack tools.
-  const prunedForGrouplessMain = new Set(['read_browser', 'open_browser', 'read_document', 'group_relay', 'delete_group', 'schedule_script', VAULT_SHELL_TOOL, ...GROUP_ONLY_TOOLS, ...CATALOG_PACK_TOOLS])
+  const prunedForGrouplessMain = new Set(['chief_work', 'read_browser', 'open_browser', 'read_document', 'group_relay', 'delete_group', 'schedule_script', VAULT_SHELL_TOOL, ...GROUP_ONLY_TOOLS, ...CATALOG_PACK_TOOLS])
   assert.deepEqual(scoped.filter(entry => entry.sessionId === 'm1').map(entry => entry.name).sort(),
     [...TEAM_TOOLS].filter(name => !prunedForGrouplessMain.has(name)).sort())
   assert.equal(restricted.length, 0)
