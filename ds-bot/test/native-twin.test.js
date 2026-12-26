@@ -31,3 +31,17 @@ test('Persist a single owner, reject stale saves and preserve a restart', async 
   assert.deepEqual(await rt.nativeTwin({ op: 'status' }), { active: 'b' })
   assert.equal(JSON.parse(await readFile(join(rt.home, 'memory/chief-v1.json'))).revision, 1)
 })
+
+import { excluded, ownText, sessions } from '../src/host/twin-sources.js'
+test('Scope includes normal sessions, excludes child runs and filters external evidence', async () => {
+  const rt = { ctx: { sessionQuery: { listSessions: async () => [{ header: { id: 'one' } }, { header: { id: 'two', origin: 'subagent' } }] },
+    workspaceRegistry: { list: () => [{ id: 'proj', sessionIds: ['one'] }] } } }
+  const rows = await sessions(rt)
+  assert.equal(rows.length, 1)
+  assert.ok(excluded(rows[0], ['p:proj']))
+  assert.ok(excluded(rows[0], ['s:one']))
+  const event = rpcId => ({ type: 'user/message', data: { source: { kind: 'user', rpcId }, content: 'Review' } })
+  assert.equal(ownText(event('im:visitor')), '')
+  assert.equal(ownText(event('co-team:peer')), '')
+  assert.equal(ownText(event('ui')), 'Review')
+})
