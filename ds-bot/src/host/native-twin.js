@@ -1,3 +1,4 @@
+import { privateProfile, profileEdit, decideProfile } from './twin-profile.js'
 import { readFileSync, renameSync } from 'node:fs'
 import { mkdir, writeFile, unlink } from 'node:fs/promises'
 import { analyze, initialEvidence, targets } from './twin-analysis.js'
@@ -55,6 +56,11 @@ export function install(rt) {
     pending = task.catch(() => {})
     return task
   }
+  rt.chiefContext = (id, self) => {
+    if (failed || !self) return ''
+    const direct = rt.chatOwners?.get(id) === self && activeOwner(rt, data) === self
+    return privateProfile(data, self, direct)
+  }
   const view = () => ({ ...data, active: activeOwner(rt, data) })
   rt.nativeTwin = async (body, signal) => {
     await rt.load()
@@ -79,6 +85,25 @@ export function install(rt) {
       await change(body.revision, next => {
         next.queue.push(...result.queue)
         next.question = result.question
+      })
+      return view()
+    }
+    if (['profile', 'decide', 'undo'].includes(body.op)) {
+      await change(body.revision, next => {
+        if (body.op === 'profile') return profileEdit(next, body.kind, body.text, 'Manual')
+        if (body.op === 'undo') {
+          const event = next.history.find(h => h.id === body.id)
+          if (!event || next.profile[event.kind] !== event.after) throw Error('More recent changes exist.')
+          return profileEdit(next, event.kind, event.before, 'Undo', body.id)
+        }
+        const row = next.queue.find(q => q.id === body.id)
+        if (!row) throw Error('Missing candidate')
+        if (body.text !== undefined) {
+          const text = body.text.trim()
+          if (!text || text.length > 1200) throw Error('Invalid entry')
+          decideProfile(next, row, text)
+        }
+        next.queue = next.queue.filter(q => q.id !== row.id)
       })
       return view()
     }

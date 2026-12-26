@@ -1,5 +1,5 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
-import { ChiefEntry } from './native-chief.js'
+import { ChiefPanel } from './native-chief.js'
 import { MemoryHub } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
@@ -140,7 +140,6 @@ export function Dashboard({ env }) {
   const [revision, update] = useState(0)
   const [busy, setBusy] = useState(false)
   const roster = useSource(env.roster)
-  const chief = roster.byId[roster.mainBotIds?.[0] ?? roster.mainBotId]
   const { actions, dashboard, Preferences } = env
   const schedule = useSchedulesState(actions)
   const refresh = async () => {
@@ -149,18 +148,18 @@ export function Dashboard({ env }) {
     catch (error) { actions.reportError(error, 'dashboard') }
     finally { setBusy(false) }
   }
-  const tabs = [['overview', label('看板', 'Overview')], ['memory', label('记忆', 'Memory')],
+  const tabs = [['overview', label('看板', 'Overview')], ['chief', label('我的数字分身', 'My Chief')], ['memory', label('记忆', 'Memory')],
     ['schedule', t('Scheduled tasks')],
     ...(dashboard?.extra ? [['extra', dashboard.label]] : []), ['settings', label('设置', 'Settings')]]
   return h('div', { className: 'bt-board' },
     h('header', { className: 'bt-board-line' },
       h('span', { className: 'bt-board-logo' }, h(OverviewIcon)),
       h('div', { className: 'bt-board-identity' }, h('strong', null, name(env)), h('small', null, label('团队与记忆', 'Team and memory'))),
-      roster.ready && !roster.readOnly && chief && h(ChiefEntry, { key: chief.id, env, bot: chief }),
       button('bt-board-btn', refresh, label('刷新', 'Refresh'), RefreshIcon, { disabled: busy }),
       button('bt-board-btn', env.closeBoard, null, CloseIcon, { 'aria-label': label('返回会话', 'Back to chat') })),
     h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': (tab === 'review' ? 'memory' : tab) === key ? 'page' : undefined }))),
     h('div', { className: 'bt-board-body', key: tab },
+      tab === 'chief' && h(ChiefPanel, { env, roster, key: revision }),
       tab === 'overview' && h(Overview, { env, roster, schedule, go }),
       (tab === 'memory' || tab === 'review') && h(MemoryHub, { env, roster, revision, initial: tab === 'review' ? 'review' : 'long' }),
       tab === 'schedule' && h(Agenda, { schedule, roster, actions, full: true }),

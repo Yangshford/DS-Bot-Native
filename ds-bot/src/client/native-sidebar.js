@@ -13,7 +13,7 @@ import { Choice, SettingRow, SwitchRow } from './ui/controls.js'
 import { displayOptions, duplicateCss, nativeDefaults, sidebarOrderCss } from './native-display.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
-import { ChiefEntry, CHIEF_CSS } from './native-chief.js'
+import { useChiefId, CHIEF_CSS } from './native-chief.js'
 import { t } from './i18n.js'
 
 const KEY = 'ds-bot.native-sidebar.v1'
@@ -120,9 +120,9 @@ const ChatRow = memo(function ChatRow({ item, group, env, roster, main, hidden, 
       previews && note ? h('small', null, note) : null),
     signal && h('i', { className: 'bt-native-dot', 'data-state': signal, role: 'img', 'aria-label': hint, title: hint })),
     group && iconButton(t('Search this group'), SearchIcon, () => { actions.openSession(item.id); actions.openGroupSearch(item.id) }),
-    h('button', { type: 'button', className: 'bt-native-icon bt-native-pin', title: pinLabel, 'aria-label': pinLabel,
+    dialog && h('button', { type: 'button', className: 'bt-native-icon bt-native-pin', title: pinLabel, 'aria-label': pinLabel,
       'aria-pressed': !!item.pinned, disabled: saving || readOnly, onClick: togglePin }, h(PinIcon)),
-    iconButton(caption('移动到文件夹', 'Move to folder') + ' · ' + item.name, FolderIcon, () => dialog({ group, member: item })))
+    dialog && iconButton(caption('移动到文件夹', 'Move to folder') + ' · ' + item.name, FolderIcon, () => dialog({ group, member: item })))
 })
 
 function WorkspaceFilter({ env }) {
@@ -222,11 +222,11 @@ function NativeTeam({ env }) {
   const roster = useSource(env.roster)
   const [target, dialog] = useState(null)
   const inChat = useSyncExternalStore(env.surface.subscribe, () => env.surface.getSnapshot().mode === 'bot')
-  const chief = roster.byId[roster.mainBotIds?.[0] ?? roster.mainBotId]
-  const invite = useSyncExternalStore(env.sessions.subscribe, () => !!(inChat && chief && env.sessions.getSnapshot().byId[currentPart(chief)]?.retainedBy?.mainView))
+  const chief = roster.byId[useChiefId(env, roster)]
+  const staff = useMemo(() => roster.bots.filter(b => b !== chief && b.id !== chief?.id), [chief, roster.bots])
   const options = useSource(prefs)
   const bootFailed = useSyncExternalStore(env.ui.subscribe, () => env.ui.getSnapshot().bootFailed)
-  const bots = useThreads(env.sessions, options.bots, roster.bots, options.botFolders, roster.botTails)
+  const bots = useThreads(env.sessions, options.bots, staff, options.botFolders, roster.botTails)
   const rooms = useThreads(env.sessions, options.groups, roster.rooms, options.groupFolders)
   const section = (key, title, entries, group) => {
     const expanded = options[key]
@@ -264,7 +264,9 @@ function NativeTeam({ env }) {
   return h('div', { className: 'bt-native-team',
     style: options.teamHeight ? { '--bt-team-height': options.teamHeight + 'px' } : undefined },
     h('div', { ref: scroll, className: 'bt-team-scroll', tabIndex: 0 },
-      invite && roster.ready && !roster.readOnly && h(ChiefEntry, { key: chief.id, env, bot: chief, chat: true }),
+      chief && h('section', null, h('div', { className: 'bt-native-head' }, caption('数字分身', 'Chief')),
+        h(ChatRow, { item: chief, group: false, env, inChat, readOnly: roster.readOnly, main: true, previews: options.previews,
+          tail: roster.botTails?.[chief.id]?.preview, hidden: roster.exchangeTurns?.[currentPart(chief)] })),
       target && h(FolderDialog, { ...target, folders: options[target.group ? 'groupFolders' : 'botFolders'], close: () => dialog(null),
         save: folders => {
           const key = target.group ? 'groups' : 'bots'
@@ -272,7 +274,7 @@ function NativeTeam({ env }) {
           if (!options[key]) prefs.change(key, true)
           dialog(null)
         } }),
-      section('bots', 'Bots', roster.bots, false),
+      section('bots', 'Bots', staff, false),
       !roster.ready ? h('small', { className: 'bt-native-note' }, bootFailed ? t('The Bot team could not start. The engine’s startup output — its console, or the app’s startup error box — has the cause.') : t('Setting up your Main Bot…')) : null,
       section('groups', t('Group chats'), roster.rooms, true)),
     h(HeightHandle, { prefs }))

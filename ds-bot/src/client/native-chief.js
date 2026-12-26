@@ -1,145 +1,136 @@
-import { needsSetup, setupKey } from './native-setup.js'
-import { createElement as h, useEffect, useRef, useState } from 'react'
-import { Dialog } from './ui/dialog.js'
-import { BotAvatar } from './mark.js'
+import { createElement as h, useEffect, useState, useRef } from 'react'
 import { caption as l } from './native-folders.js'
-import { reviewSources, scanWeek } from './native-review.js'
-import { FileIcon } from './icons.js'
+import { BotAvatar } from './mark.js'
+import { btn, line, box, Inputs } from './twin-input.js'
 
-export function ChiefEntry({ env, bot, chat = false }) {
-  const [open, toggle] = useState(() => needsSetup(bot))
-  const close = () => {
-    try { localStorage.setItem(setupKey(bot.id), 'later') } catch { /* This visit only. */ }
-    toggle(false)
-  }
-  if (chat && !open) return null
-  return h('div', { className: 'bt-chief-entry' },
-    !chat && h('button', { type: 'button', className: 'bt-board-btn', onClick: () => toggle(true) },
-      bot.instructions?.trim() ? l('分身档案', 'Chief profile') : l('初始化分身', 'Set up Chief')),
-    open && h(ChiefSetup, { bot, env, close }))
+export const categories = {
+  IDENTITY: ['身份与职责','Identity'], SOUL: ['人格与表达','Voice'], USER: ['用户画像','User profile'],
+  AGENTS: ['工作习惯','Workflow'], DECISIONS: ['决策原则','Decisions'], MEMORY: ['个人经验','Experience'],
+  KNOWLEDGE: ['团队知识','Knowledge'],
+}
+export const titleFor = kind => categories[kind] ? l(...categories[kind]) : kind
+
+export function useChiefId(env, roster) {
+  const [id, set] = useState(null)
+  useEffect(() => {
+    if (!roster.ready) return
+    let alive = true
+    const refresh = () => env.actions.twin({ op: 'status' }).then(r => { if (alive) set(r.active) }).catch(() => {})
+    refresh()
+    window.addEventListener('bt-chief-binding', refresh)
+    return () => { alive = false; window.removeEventListener('bt-chief-binding', refresh) }
+  }, [env.actions, roster.ready])
+  return roster.mainBotIds?.includes(id) ? id : null
 }
 
-const action = (text, onClick, disabled, primary) => h('button', { type: 'button', disabled, onClick,
-  className: primary ? 'bt-soft bt-chief-primary' : 'bt-soft' }, text)
-
-function ChiefSetup({ bot, env, close }) {
-  const [original] = useState(bot.instructions ?? '')
-  const [notes, type] = useState('')
-  const [docs, files] = useState([])
-  const [sources, list] = useState(null)
-  const [query, search] = useState('')
-  const [chosen, choose] = useState(new Set())
+function Profile({ data, run, busy }) {
+  const [kind, select] = useState('USER')
   const [draft, edit] = useState(null)
-  const [error, warn] = useState('')
+  const saved = data.profile[kind] || ''
+  return h('div', { className: 'bt-twin-profile' },
+    h('div', { className: 'bt-twin-menu' }, Object.keys(categories).filter(k => k !== 'KNOWLEDGE').map(k =>
+      h('button', { key: k, type: 'button', 'aria-pressed': kind === k, disabled: draft !== null, onClick: () => select(k) },
+        titleFor(k), h('small', null, k + '.md')))),
+    box(line(h('strong', null, titleFor(kind)), h('small', null, kind + '.md')),
+      draft === null ? h('div', { className: 'bt-library-content' }, saved || l('尚无内容。可直接编辑，或通过初始化生成建议。','No entries yet. Edit or import suggestions.'))
+        : h('textarea', { rows: 12, autoFocus: true, value: draft, maxLength: 6000, onChange: e => edit(e.target.value) }),
+      draft === null ? line(btn(l('编辑','Edit'), () => edit(saved))) :
+        line(btn(l('取消','Cancel'), () => edit(null)), btn(l('保存档案','Save profile'), async () => {
+          if (await run({ op: 'profile', kind, text: draft })) edit(null)
+        }, busy, true)),
+      h('small', null, l('仅供分身私聊使用。不会覆盖项目文件或改变工具权限。','Private to Chief chats. Does not change project files or permissions.'))))
+}
+
+function CandidateList({ data, busy, run }) {
+  return h('div', { className: 'bt-twin-grid' }, ...data.queue.map(q =>
+    h('article', { key: q.id, className: 'bt-library-row' },
+      h('strong', null, titleFor(q.kind)), h('small', null, q.source),
+      q.conflict && h('small', null, l('现有规则 · ','Existing · ') + q.conflict),
+      h('div', { className: 'bt-library-content' }, q.text),
+      line(btn(l('忽略','Ignore'), () => run({ op: 'decide', id: q.id }), busy),
+        btn(l('采纳','Accept'), () => run({ op: 'decide', id: q.id, text: q.text }), busy, true)))))
+}
+
+export function ChiefPanel({ env, roster }) {
+  const [data, set] = useState(null)
+  const [rows, list] = useState([])
+  const [page, go] = useState('profile')
   const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
   const controller = useRef(null)
-  const file = useRef(null)
-  useEffect(() => () => controller.current?.abort(), [])
-  const title = original.trim() ? l('编辑数字分身档案', 'Edit Chief profile') : l('初始化数字分身', 'Set up Chief')
-  const cancel = () => {
-    if (busy) return
-    if ((notes || docs.length || draft !== null) && !window.confirm(l('放弃尚未保存的草稿？', 'Discard your unsaved draft?'))) return
-    close()
-  }
-  const load = async event => {
-    const input = [...event.target.files]
-    event.target.value = ''
-    wait(true); warn('')
+  const call = env.actions.twin
+  useEffect(() => {
+    let alive = true
+    call({ op: 'info' }).then(value => { if (alive) set(value) }).catch(e => { if (alive) fail(e.message) })
+    return () => { alive = false; controller.current?.abort() }
+  }, [call])
+  useEffect(() => {
+    if (page !== 'setup' && page !== 'learning') return
+    call({ op: 'sessions' }).then(list).catch(e => fail(e.message))
+  }, [page, call])
+  const run = async (args, next) => {
+    if (controller.current) return false
+    const request = new AbortController()
+    controller.current = request
+    wait(true); fail('')
     try {
-      if (input.some(f => !/\.(md|markdown)$/i.test(f.name)) || [...docs, ...input].reduce((n, f) => n + f.size, 0) > 1024 * 1024) {
-        throw new Error(l('请选择总计不超过 1 MiB 的 Markdown 文件。', 'Select Markdown files up to 1 MiB in total.'))
-      }
-      const additions = await Promise.all(input.map(async f => ({ name: f.name, size: f.size, text: await f.text() })))
-      files([...docs, ...additions])
-    } catch (e) { warn(e.message) } finally { wait(false) }
+      const updated = await call({ ...args, model: data?.model, revision: data?.revision }, request.signal)
+      if (args.op === 'bind') window.dispatchEvent(new Event('bt-chief-binding'))
+      set(args.op === 'bind' ? await call({ op: 'info' }) : { ...data, ...updated })
+      if (next) go(next)
+      return true
+    } catch (e) { fail(e.message); return false }
+    finally { controller.current = null; wait(false) }
   }
-  const build = async () => {
-    wait(true); warn('')
-    controller.current = new AbortController()
-    const { signal } = controller.current
-    try {
-      const until = Date.now() + 1
-      const { items, skipped } = await scanWeek({ from: until - 30 * 86400000, until, signal,
-        sources: (sources ?? []).filter(row => chosen.has(row.id)), read: env.actions.reviewPage, progress() {} })
-      if (signal.aborted) return
-      const lines = [...new Set(items.map(item => item.text))]
-      const parts = [original, notes, ...docs.map(doc => doc.text), lines.length
-        ? [l('## 工作偏好', '## Preferences'), ...lines.map(text => '- ' + text)].join('\n') : '']
-      const next = parts.map(text => text.trim()).filter(Boolean).join('\n\n')
-      if (skipped) warn(l('部分会话读取失败，请核对草稿。', 'Some chats could not be read. Check the draft.'))
-      else if (chosen.size && !lines.length) warn(l('未找到明确偏好，可直接补写。', 'No preferences found. Add your own notes.'))
-      edit(next)
-    } catch (e) { if (!signal.aborted) warn(e.message) } finally { wait(false); controller.current = null }
-  }
-  const save = async () => {
-    const roster = env.roster.getSnapshot()
-    const current = roster.bots.find(item => item.id === bot.id)
-    if ((roster.mainBotIds?.[0] ?? roster.mainBotId) !== bot.id || !current || roster.readOnly || (current.instructions ?? '') !== original) {
-      warn(l('主 Bot 或原说明已更改。请复制草稿，重新打开后核对。', 'Profile changed. Copy the draft and reopen to compare.'))
-      return
-    }
-    wait(true); warn('')
-    try {
-      await env.actions.updateBot(bot.id, { instructions: draft.trim() })
-      close()
-    } catch (e) { warn(e.message) } finally { wait(false) }
-  }
-  const visible = sources?.filter(row => row.title.toLowerCase().includes(query.trim().toLowerCase()))
-  return h(Dialog, { portal: true, width: 660, maxHeight: '88vh', className: 'bt-chief-setup', title, label: title,
-    focusTrap: true, closeOnBackdrop: false, onClose: cancel },
-  h('div', { className: 'bt-chief-body' },
-    h('div', { className: 'bt-chief-who' }, h(BotAvatar, { bot, size: 42, live: false, main: true }),
-      h('div', null, h('strong', null, bot.name), h('small', null, draft === null
-        ? l('选择资料或直接写下你的偏好。可跳过，稍后从看板继续。', 'Add context or write your preferences. You can also do this later.')
-        : l('确认后将整份草稿写入主 Bot 的说明，后续对话会使用它。', 'Saving replaces this main Bot’s instructions with the entire draft.')))),
-    draft === null ? h('div', { className: 'bt-chief-inputs' },
-      h('label', null, l('你希望分身怎样工作？', 'How should Chief work?'),
-        h('textarea', { value: notes, disabled: busy, rows: 4, onChange: e => type(e.target.value),
-          placeholder: l('例如，周报先写风险。收到开发任务先拆分，涉及发布时等我确认。', 'Describe your role, preferred style and what needs your approval.') })),
-      h('input', { ref: file, type: 'file', multiple: true, hidden: true, accept: '.md,.markdown', onChange: load }),
-      h('div', { className: 'bt-chief-options' },
-        h('button', { type: 'button', className: 'bt-soft', disabled: busy, onClick: () => file.current.click() }, h(FileIcon), l('导入 Markdown', 'Import Markdown')),
-        action(l('选择 DSH 会话', 'Choose DSH chats') + (chosen.size ? ' · ' + chosen.size : ''), () => list(reviewSources(env.sessions.getSnapshot(), env.roster.getSnapshot())), busy)),
-      docs.map((doc, i) => h('div', { className: 'bt-chief-options', key: i }, doc.name,
-        action(l('移除', 'Remove'), () => files(docs.filter((_, index) => i !== index)), busy))),
-      sources && h('div', { className: 'bt-chief-pick' },
-        h('input', { type: 'search', placeholder: l('搜索会话', 'Search chats'), value: query, onChange: e => search(e.target.value) }),
-        visible.map(row => h('label', { key: row.id }, h('input', { type: 'checkbox', checked: chosen.has(row.id), disabled: busy, onChange: e => {
-          const next = new Set(chosen)
-          if (e.target.checked) next.add(row.id)
-          else next.delete(row.id)
-          choose(next)
-        } }), row.title))),
-      h('small', null, l('仅在本机提取所选会话近 30 天里你明确表达的偏好。文档正文会加入草稿，保存前请检查隐私内容与指令。', 'Only your explicit preferences from the last 30 days of selected chats are extracted locally. Review imported text before saving.')))
-      : h('label', null, l('主 Bot 说明 · 可编辑', 'Chief instructions · editable'),
-        h('textarea', { className: 'bt-chief-draft', autoFocus: true, rows: 12, value: draft, disabled: busy, onChange: e => edit(e.target.value) }),
-        h('small', null, draft.length + l(' 字 · 只保留长期适用的内容，详细资料可在长期记忆中分卡导入。', ' characters · Keep it concise. Import details as memory cards.'))),
-    error && h('div', { role: 'alert' }, error)),
-  h('div', { className: 'bt-chief-actions' },
-    draft === null ? action(original.trim() ? l('取消', 'Cancel') : l('暂时跳过', 'Skip for now'), cancel, busy)
-      : action(l('重新选取', 'Start over'), () => {
-        if (window.confirm(l('返回选择资料会清除本次草稿编辑，继续吗？', 'Discard draft edits and choose sources again?'))) { edit(null); warn('') }
-      }, busy),
-    busy && controller.current ? action(l('停止', 'Stop'), () => controller.current?.abort())
-      : draft === null ? action(original.trim() && !chosen.size && !notes && !docs.length ? l('查看原说明', 'Review instructions') : l('生成草稿', 'Create draft'), build, busy, true)
-        : action(l('保存到分身', 'Save to Chief'), save, busy || !draft.trim() || draft.trim() === original.trim(), true)))
+  const bot = roster.byId[data?.active]
+  const props = { data, rows, busy, run, fail, env }
+  const tabs = [['profile', l('分身档案','Profile')], ['setup',l('初始化与学习','Set up')], ['queue',l('待确认','Review') + ' · ' + (data?.queue.length ?? 0)], ['history', l('变更记录','History')]]
+  return h('div', { className: 'bt-mem-page bt-twin' },
+    error && line(h('span', { role: 'alert' }, error), btn(l('重新加载','Reload'), () => run({ op: 'info' }))),
+    !data ? '…' : !bot ? box(h('strong', null, l('选择你的数字分身','Choose your Chief')),
+      h('small', null, data.owner ? l('原分身已不可用。恢复原主 Bot 后继续。','Restore the original Main Bot to continue.') :
+        l('选择已有的主 Bot，保留它的对话、群聊和权限。','Use an existing Main Bot with its current conversations, groups and permissions.')),
+      !data.owner && roster.bots.filter(b => roster.mainBotIds.includes(b.id)).map(b =>
+        h('div', { key: b.id, className: 'bt-board-line' }, h(BotAvatar, { bot: b, main: true, size: 32 }), h('strong', null, b.name),
+          btn(l('设为数字分身','Set as Chief'), () => run({ op: 'bind', id: b.id }, 'setup'), busy, true)))) :
+      h('div', { className: 'bt-mem-page bt-twin-inner' },
+        line(h(BotAvatar, { bot, main: true, size: 36 }), h('strong', null, bot.name),
+          h('small', null, l('我的数字分身','My Chief')), busy && btn(l('取消操作','Cancel operation'), () => controller.current?.abort())),
+        h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
+          'aria-pressed': page === key, onClick: () => go(key) }, title))),
+        page === 'setup' && h(Inputs, { ...props, model: data.model, submit: body => run({ op: 'analyze', ...body }, 'queue') }),
+        page === 'profile' && h(Profile, props),
+        page === 'queue' && data.question && h(Interview, { ...props, key: data.question }),
+        page === 'queue' && (data.queue.length ? h(CandidateList, props) : box(l('没有待确认内容','No pending suggestions'))),
+        page === 'history' && (data.history.length ? data.history.map(r => h('article', { key: r.id, className: 'bt-library-row' },
+          line(h('strong', null, titleFor(r.kind)), h('small', null, new Date(r.at).toLocaleString(), ' · ', r.source)),
+          h('small', null, r.before), h('div', { className: 'bt-library-content' }, r.after),
+          r.after === data.profile[r.kind] && line(btn(l('撤销','Undo'), () => run({ op: 'undo', id: r.id }), busy)))) : box(l('还没有变更','No changes yet')))))
+}
+
+function Interview({ data, busy, run }) {
+  const [text, set] = useState('')
+  return box(h('strong', null, l('Chief 想确认','Chief asks')), data.question,
+    h('textarea', { rows: 2, value: text, onChange: e => set(e.target.value) }),
+    line(btn(l('补充回答','Submit answer'), () => run({ op: 'analyze', material: [{ source: data.question, text }], ids: [] }), !text.trim() || busy),
+      h('small', null, data.model)))
 }
 
 export const CHIEF_CSS = `
-.bt-chief-setup{display:flex;flex-direction:column;max-width:94vw;color:var(--bt-ink)}
-.bt-chief-body{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:18px;padding:16px 24px}
-.bt-chief-who,.bt-chief-options,.bt-chief-actions,.bt-chief-pick label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.bt-chief-who>div{flex:1;min-width:160px}
-.bt-chief-inputs{display:grid;gap:14px;min-width:0}
-.bt-chief-options{overflow-wrap:anywhere}
-.bt-chief-setup small{display:block;margin-top:4px;color:var(--bt-ink-2);line-height:1.6}
-.bt-chief-setup textarea,.bt-chief-setup input[type=search]{box-sizing:border-box;display:block;width:100%;padding:12px;background:var(--bt-main);color:inherit;border:1px solid var(--bt-line-2);border-radius:10px;margin-top:8px;font:inherit;line-height:1.65;resize:vertical}
-.bt-chief-pick{max-height:200px;overflow:auto}
-.bt-chief-pick label{padding:6px;cursor:pointer}
-.bt-chief-actions{padding:16px 24px;justify-content:space-between;border-top:1px solid var(--bt-line)}
-.bt-chief-setup .bt-soft{border:1px solid var(--bt-line-2);padding:8px 14px;border-radius:8px;background:var(--bt-card);color:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.bt-chief-setup .bt-soft:hover{background:var(--bt-hover)}
-.bt-chief-setup .bt-soft.bt-chief-primary{background:var(--bt-accent);color:var(--bt-accent-ink)}
-.bt-chief-setup button:disabled{opacity:.55;cursor:default}
-.bt-chief-setup [role=alert]{color:var(--bt-warn)}
+.bt-twin .bt-twin-box{display:flex;flex-direction:column;gap:14px;padding:20px;background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.bt-twin .bt-twin-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+.bt-twin-grid,.bt-twin-profile{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.bt-twin-wide{grid-column:1/-1}
+.bt-twin .bt-twin-inner{margin:0;width:100%}
+.bt-twin-profile{grid-template-columns:206px minmax(0,1fr);align-items:start}
+.bt-twin-menu{display:grid;gap:5px}
+.bt-twin-menu button{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:12px;border-radius:8px}
+.bt-twin-menu button[aria-pressed=true]{color:var(--bb-blue);background:var(--bb-fill)}
+.bt-twin-list{max-height:280px;overflow:auto;overscroll-behavior:contain;margin-block:8px}
+.bt-twin-check{display:flex;align-items:center;padding:7px;gap:10px}
+.bt-twin textarea{margin-top:6px;line-height:1.65}
+.bt-twin [role=alert]{overflow-wrap:anywhere}
+.bt-twin .bt-mem-tabs{flex-wrap:wrap}
+.bt-twin input[type=file]{width:100%}
+@container (max-width:620px){.bt-twin-profile{grid-template-columns:1fr}.bt-twin-menu{grid-template-columns:repeat(2,minmax(0,1fr))}.bt-twin-menu button{padding:6px;flex-wrap:wrap}}
 `

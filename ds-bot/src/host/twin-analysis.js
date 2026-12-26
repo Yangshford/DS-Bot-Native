@@ -41,7 +41,7 @@ export function targets(rt) {
 export async function analyze(rt, data, evidence, model, signal) {
   const available = targets(rt)
   const queue = []
-  const current = fields.flatMap(kind => (data.profile[kind] ?? '').split('\n')).concat(data.knowledge.map(k => k.text))
+  const current = fields.flatMap(kind => (data.profile[kind] ?? '').split('\n')).concat(data.knowledge.map(k => k.text)).filter(Boolean)
   const seen = new Set([...current, ...data.queue.map(item => item.text)].map(unique))
   let question = ''
   for (const batch of chunks(evidence)) {
@@ -57,7 +57,7 @@ export async function analyze(rt, data, evidence, model, signal) {
       seen.add(unique(text))
       const audience = row.kind === 'KNOWLEDGE' && Array.isArray(row.audience) ? available.filter(a => row.audience.includes(a.id)).map(a => a.id) : []
       queue.push({ id: randomUUID(), kind: row.kind, text, audience, source: batch[row.source].source,
-        session: batch[row.source].session, at: Date.now(), conflict: current.includes(row.conflict) ? row.conflict : '' })
+        session: batch[row.source].session, at: Date.now(), conflict: current.includes(row.conflict) && (row.kind === 'KNOWLEDGE' ? data.knowledge.some(k => k.text === row.conflict) : data.profile[row.kind]?.split('\n').includes(row.conflict)) ? row.conflict : '' })
     }
     if (typeof result.question === 'string' && result.question.trim()) question = result.question.slice(0, 400)
   }

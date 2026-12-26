@@ -74,6 +74,7 @@ export function install(rt) {
         '# Your identity',
         `You are ${bot.name}, a Bot on the user's team in DS Bot.${bot.role ? ` Your role: ${bot.role}.` : ''}`,
         bot.instructions ? `\n${bot.instructions}` : '',
+        ...(rt.chiefContext ? [rt.chiefContext(id, self)].filter(Boolean) : []),
         ...(main ? ['', MAIN_RULES] : []),
       ].join('\n')
     }

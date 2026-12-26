@@ -64,3 +64,14 @@ test('AI suggestions are bounded, attributed, deduplicated and inert until accep
   rt.twinShot = async () => 'not JSON'
   await assert.rejects(analyze(rt, data, evidence))
 })
+test('Apply only approved fields to the bound Chief direct session, then undo', async () => {
+  const rt = await fixture()
+  rt.chatOwners = new Map([['chat','a'],['other','b']])
+  await rt.nativeTwin({ op: 'bind', revision: 0, id: 'a' })
+  const saved = await rt.nativeTwin({ op: 'profile', kind: 'USER', text: 'Review the evidence', revision: 1 })
+  assert.match(rt.chiefContext('chat','a'), /Review the evidence/)
+  assert.equal(rt.chiefContext('group','a'), '')
+  assert.equal(rt.chiefContext('other','b'), '')
+  await rt.nativeTwin({ op: 'undo', id: saved.history[0].id, revision: 2 })
+  assert.equal(rt.chiefContext('chat','a'), '')
+})
