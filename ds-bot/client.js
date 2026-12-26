@@ -40219,6 +40219,7 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     // The details panel's status line: turns, speed, cache hits and context for one Bot.
     runStats: (botId) => call2("run-stats", { botId }),
     // `summarize` starts a summary when the entries changed; `regenerate` always does.
+    twin: (body, signal) => call2("native-twin", body, signal),
     reviewPage: (body, signal) => call2("session-page", body, signal),
     memoryAdd: (id, scope, text, duration, origin) => call2("memory-add", { ...memoryOf(id), scope, text, duration, origin }),
     memoryEdit: (id, entry, next, duration, origin) => call2("memory-edit", { ...memoryOf(id), scope: entry.scope, topic: entry.topic, text: entry.text, next, duration, origin }),

@@ -772,6 +772,12 @@ export function install(rt) {
   }
   registerChannelRoutes('diagnostics', diagnosticsRoutes(rt))
   registerChannelRoutes('telemetry', telemetryRoutes(rt))
+  if (rt.nativeTwin) registerChannelRoutes('native-twin', {
+    'native-twin': { handler: ({ body, signal, remote }) => {
+      if (remote) throw Error('Local dashboard only.')
+      return rt.nativeTwin(body, signal)
+    } },
+  })
   registerChannelRoutes('sidebar', {
     'pin-order': {
       handler: async ({ body }) => {
