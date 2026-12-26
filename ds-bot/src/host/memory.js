@@ -3050,6 +3050,7 @@ export function install(rt) {
       const self = caller.bot.id
       if (caller.roomId !== undefined) await rt.loadSecrets?.()
       const project = value => projectMemory(caller.roomId, value)
+      if (args.scope === 'knowledge' && rt.twinRecall) return project(rt.twinRecall(caller, args.query))
       const { scopes, error } = readScopes(args.scope, self, caller.roomId)
       if (error) return error
       const wantsTopic = args.topic !== undefined && String(args.topic).trim() !== ''

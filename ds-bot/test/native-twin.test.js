@@ -7,7 +7,7 @@ import { activeOwner, bindTwin, emptyTwin, install } from '../src/host/native-tw
 
 export async function fixture() {
   const home = await mkdtemp(join(tmpdir(), 'native-twin-'))
-  const rt = { home, config: { nativeMemory: true }, load: async () => {}, teamWriteLease: () => 1, assertTeamWriteLease() {},
+  const rt = { home, isPrivate: () => false, config: { nativeMemory: true }, load: async () => {}, teamWriteLease: () => 1, assertTeamWriteLease() {},
     botOf: id => ['a','b','c'].includes(id) && { id, name: id }, isMain: id => ['a','b'].includes(id) }
   install(rt)
   return rt
@@ -29,7 +29,7 @@ test('Persist a single owner, reject stale saves and preserve a restart', async 
   await assert.rejects(rt.nativeTwin(cmd))
   install(rt)
   assert.deepEqual(await rt.nativeTwin({ op: 'status' }), { active: 'b' })
-  assert.equal(JSON.parse(await readFile(join(rt.home, 'memory/chief-v1.json'))).revision, 1)
+  assert.equal(JSON.parse(await readFile(join(rt.home, 'chief/chief-v1.json'))).revision, 1)
 })
 
 import { excluded, ownText, sessions } from '../src/host/twin-sources.js'
@@ -106,4 +106,24 @@ test('Candidates survive restart and missed review, accept edits, reject stale c
   const end = await rt.nativeTwin({ op: 'decide', id: q.queue[1].id, revision: 3 })
   assert.equal(end.queue.length, 0)
   assert.equal(end.profile.USER, 'Edited')
+})
+
+import { authorized, saveKnowledge, recall } from '../src/host/twin-knowledge.js'
+test('One source, different access in direct, project A and B, edits and revocation', async () => {
+  const rt = await fixture()
+  rt.state = { bots: { c: rt.botOf('c') }, rooms: { A: { id: 'A', members: ['c'] }, B: { id: 'B', members: ['c'] } } }
+  rt.roomOf = id => rt.state.rooms[id]
+  const data = emptyTwin()
+  saveKnowledge(rt, data, { audience: ['group:A','bot:missing'] }, 'Validate tests')
+  const view = room => authorized(rt, data, 'c', room, !room)
+  assert.equal(view().length, 0)
+  assert.equal(view('B').length, 0)
+  assert.equal(recall(view('A'), 'tests'), 'Validate tests')
+  saveKnowledge(rt, data, { id: data.knowledge[0].id, audience: ['bot:c'] }, 'Verify again', 'Edit')
+  assert.equal(data.knowledge.length, 1)
+  assert.equal(view('A').length, 0)
+  assert.equal(view()[0].text, 'Verify again')
+  assert.equal(data.history.length, 2)
+  rt.isPrivate = () => true
+  assert.equal(view().length, 0)
 })

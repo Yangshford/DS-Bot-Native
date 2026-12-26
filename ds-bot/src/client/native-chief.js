@@ -1,5 +1,6 @@
 import { createElement as h, useEffect, useState, useRef } from 'react'
 import { caption as l } from './native-folders.js'
+import { Knowledge, recipients } from './twin-knowledge.js'
 import { Switch } from './ui/controls.js'
 import { BotAvatar } from './mark.js'
 import { btn, line, box, Inputs, SourcePicker } from './twin-input.js'
@@ -81,10 +82,10 @@ function CandidateList({ data, busy, run, SwipeCard }) {
     !editing && !swipe && data.queue.length > limit && btn(l('加载更多','More'), () => more(limit + 16)))
 }
 
-export function ChiefPanel({ env, roster, weekly, SwipeCard }) {
+export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
   const [data, set] = useState(null)
   const [rows, list] = useState([])
-  const [page, go] = useState(weekly ? 'queue' : 'profile')
+  const [page, go] = useState(library ? 'knowledge' : weekly ? 'queue' : 'profile')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const controller = useRef(null)
@@ -126,8 +127,9 @@ export function ChiefPanel({ env, roster, weekly, SwipeCard }) {
       h('div', { className: 'bt-mem-page bt-twin-inner' },
         line(h(BotAvatar, { bot, main: true, size: 36 }), h('strong', null, bot.name),
           h('small', null, l('我的数字分身','My Chief')), busy && btn(l('取消操作','Cancel operation'), () => controller.current?.abort())),
-        !weekly && h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
+        !weekly && !library && h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
           'aria-pressed': page === key, onClick: () => go(key) }, title))),
+        page === 'knowledge' && h(Knowledge, props),
         page === 'setup' && h(Inputs, { ...props, model: data.model, submit: body => run({ op: 'analyze', ...body }, 'queue') }),
         page === 'learning' && h(Learning, props),
         page === 'profile' && h(Profile, props),
@@ -135,8 +137,9 @@ export function ChiefPanel({ env, roster, weekly, SwipeCard }) {
         page === 'queue' && (data.queue.length ? h(CandidateList, props) : box(l('没有待确认内容','No pending suggestions'))),
         page === 'history' && (data.history.length ? data.history.map(r => h('article', { key: r.id, className: 'bt-library-row' },
           line(h('strong', null, titleFor(r.kind)), h('small', null, new Date(r.at).toLocaleString(), ' · ', r.source)),
+          r.kind === 'KNOWLEDGE' && h('small', null, recipients(data, r.from), ' → ', recipients(data, r.to)),
           h('small', null, r.before), h('div', { className: 'bt-library-content' }, r.after),
-          r.after === data.profile[r.kind] && line(btn(l('撤销','Undo'), () => run({ op: 'undo', id: r.id }), busy)))) : box(l('还没有变更','No changes yet')))))
+          r.kind !== 'KNOWLEDGE' && r.after === data.profile[r.kind] && line(btn(l('撤销','Undo'), () => run({ op: 'undo', id: r.id }), busy)))) : box(l('还没有变更','No changes yet')))))
 }
 
 function Learning({ data, rows, run, busy }) {

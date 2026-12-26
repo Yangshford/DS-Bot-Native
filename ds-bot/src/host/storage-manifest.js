@@ -258,6 +258,20 @@ export const STORAGE_MANIFEST = Object.freeze([
     privacyShared: true,
   }),
 
+  entry({
+    name: 'chief',
+    scope: 'bot-home',
+    kind: 'dir',
+    owner: 'src/host/native-twin.js',
+    writeDiscipline: 'dir-entries',
+    writeLeaseRequired: true,
+    recovery: 'Native profile, staged evidence and knowledge. Refuse invalid state. Restore a known backup.',
+    rebuildable: false,
+    hideFromBots: true,
+    moveWithData: true,
+    privacyTier: 'host',
+    privacyShared: true,
+  }),
   // --- Memory store & write-ahead journal ---
   entry({
     name: 'memory',

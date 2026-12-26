@@ -1,3 +1,4 @@
+import { saveKnowledge, authorized, recall } from './twin-knowledge.js'
 import { startLearning } from './twin-learning.js'
 import { privateProfile, profileEdit, decideProfile } from './twin-profile.js'
 import { readFileSync, renameSync } from 'node:fs'
@@ -24,7 +25,7 @@ export function bindTwin(rt, data, id) {
 
 export function install(rt) {
   if (!rt.config.nativeMemory) return
-  const dir = join(rt.home, 'memory')
+  const dir = join(rt.home, 'chief')
   const path = join(dir, 'chief-v1.json')
   let data = emptyTwin()
   let failed = false
@@ -60,7 +61,15 @@ export function install(rt) {
   rt.chiefContext = (id, self) => {
     if (failed || !self) return ''
     const direct = rt.chatOwners?.get(id) === self && activeOwner(rt, data) === self
-    return privateProfile(data, self, direct)
+    const profile = privateProfile(data, self, direct)
+    const rows = authorized(rt, data, self, rt.groupOwners?.get(id)?.roomId, rt.chatOwners?.get(id) === self)
+    const hint = rows.length ? 'Use bot_recall(scope="knowledge") for approved rules relevant to this work. Available: ' +
+      rows.slice(0, 8).map(k => k.text.slice(0, 48)).join(' / ') : ''
+    return [profile, hint].filter(Boolean).join('\n')
+  }
+  rt.twinRecall = (caller, query) => {
+    const direct = rt.chatOwners?.get(caller.sessionId) === caller.bot.id
+    return recall(authorized(rt, data, caller.bot.id, caller.roomId, direct), query)
   }
   const worker = startLearning(rt, () => data, change)
   rt.chiefLearning = () => Boolean(data.learning && activeOwner(rt, data))
@@ -109,6 +118,11 @@ export function install(rt) {
       })
       return view()
     }
+    if (body.op === 'knowledge') {
+      await change(body.revision, next => saveKnowledge(rt, next, { id: body.id, audience: body.audience, source: 'Manual' },
+        body.text.trim(), body.id ? 'Edit' : 'Manual'))
+      return view()
+    }
     if (['profile', 'decide', 'undo'].includes(body.op)) {
       await change(body.revision, next => {
         if (body.op === 'profile') return profileEdit(next, body.kind, body.text, 'Manual')
@@ -122,7 +136,8 @@ export function install(rt) {
         if (body.text !== undefined) {
           const text = body.text.trim()
           if (!text || text.length > 1200) throw Error('Invalid entry')
-          decideProfile(next, row, text)
+          if (row.kind === 'KNOWLEDGE') saveKnowledge(rt, next, row, text)
+          else decideProfile(next, row, text)
         }
         next.queue = next.queue.filter(q => q.id !== row.id)
       })
