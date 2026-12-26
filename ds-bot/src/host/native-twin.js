@@ -1,8 +1,9 @@
+import { startLearning } from './twin-learning.js'
 import { privateProfile, profileEdit, decideProfile } from './twin-profile.js'
 import { readFileSync, renameSync } from 'node:fs'
 import { mkdir, writeFile, unlink } from 'node:fs/promises'
 import { analyze, initialEvidence, targets } from './twin-analysis.js'
-import { sessions } from './twin-sources.js'
+import { sessions, excluded } from './twin-sources.js'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -61,7 +62,9 @@ export function install(rt) {
     const direct = rt.chatOwners?.get(id) === self && activeOwner(rt, data) === self
     return privateProfile(data, self, direct)
   }
-  const view = () => ({ ...data, active: activeOwner(rt, data) })
+  const worker = startLearning(rt, () => data, change)
+  rt.chiefLearning = () => Boolean(data.learning && activeOwner(rt, data))
+  const view = () => ({ ...data, scan: worker.status(), active: activeOwner(rt, data) })
   rt.nativeTwin = async (body, signal) => {
     await rt.load()
     if (failed) throw Error('Could not read Chief profile. Original data preserved.')
@@ -77,6 +80,24 @@ export function install(rt) {
       return view()
     }
     if (!activeOwner(rt, data)) throw Error('Choose Chief first.')
+    if (body.op === 'learning') {
+      if (body.enabled && (!body.model || body.model !== await rt.twinModel(data.owner))) throw Error('Check the selected model.')
+      const rows = await sessions(rt)
+      await change(body.revision, next => {
+        next.exclusions = [...new Set(body.exclusions.filter(id => typeof id === 'string'))]
+        const blocked = new Set(rows.filter(r => excluded(r, next.exclusions)).map(r => r.id))
+        next.queue = next.queue.filter(q => !blocked.has(q.session))
+        if (body.enabled && !next.start) next.start = Date.now()
+        next.learning = body.enabled === true
+        next.learningModel = body.model
+      })
+      worker.reset()
+      return view()
+    }
+    if (body.op === 'scan') {
+      await worker.run(true, signal)
+      return view()
+    }
     if (body.op === 'analyze') {
       if (body.revision !== data.revision) throw Error('Refresh profile first.')
       const evidence = await initialEvidence(rt, data, body, signal)

@@ -75,3 +75,20 @@ test('Apply only approved fields to the bound Chief direct session, then undo', 
   await rt.nativeTwin({ op: 'undo', id: saved.history[0].id, revision: 2 })
   assert.equal(rt.chiefContext('chat','a'), '')
 })
+
+import { increment } from '../src/host/twin-learning.js'
+test('Page increment resumes a long session exactly once after interruption', async () => {
+  const data = { ...emptyTwin(), start: 1 }
+  const rt = { async *eventsBackwards(id, signal, max, read, through = 29) {
+    for (let seq = through; seq >= 0; seq--) yield { seq, type: 'user/message', time: 2, data: { source: { kind: 'user' }, content: 'Test first ' + seq } }
+    read.complete = true
+  } }
+  const seen = new Set()
+  for (let i = 0; i < 4; i++) {
+    const result = await increment(rt, { id: 's' }, data, new AbortController().signal)
+    data.cursors.s = result.cursor
+    for (const item of result.evidence) { assert.ok(!seen.has(item.text)); seen.add(item.text) }
+  }
+  assert.equal(seen.size, 30)
+  assert.deepEqual(data.cursors.s, { last: 29 })
+})

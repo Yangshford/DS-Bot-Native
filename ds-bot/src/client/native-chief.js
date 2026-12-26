@@ -1,7 +1,7 @@
 import { createElement as h, useEffect, useState, useRef } from 'react'
 import { caption as l } from './native-folders.js'
 import { BotAvatar } from './mark.js'
-import { btn, line, box, Inputs } from './twin-input.js'
+import { btn, line, box, Inputs, SourcePicker } from './twin-input.js'
 
 export const categories = {
   IDENTITY: ['身份与职责','Identity'], SOUL: ['人格与表达','Voice'], USER: ['用户画像','User profile'],
@@ -84,7 +84,7 @@ export function ChiefPanel({ env, roster }) {
   }
   const bot = roster.byId[data?.active]
   const props = { data, rows, busy, run, fail, env }
-  const tabs = [['profile', l('分身档案','Profile')], ['setup',l('初始化与学习','Set up')], ['queue',l('待确认','Review') + ' · ' + (data?.queue.length ?? 0)], ['history', l('变更记录','History')]]
+  const tabs = [['profile', l('分身档案','Profile')], ['setup',l('初始化与学习','Set up')], ['queue',l('待确认','Review') + ' · ' + (data?.queue.length ?? 0)], ['learning', l('持续学习','Learning')], ['history', l('变更记录','History')]]
   return h('div', { className: 'bt-mem-page bt-twin' },
     error && line(h('span', { role: 'alert' }, error), btn(l('重新加载','Reload'), () => run({ op: 'info' }))),
     !data ? '…' : !bot ? box(h('strong', null, l('选择你的数字分身','Choose your Chief')),
@@ -99,6 +99,7 @@ export function ChiefPanel({ env, roster }) {
         h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
           'aria-pressed': page === key, onClick: () => go(key) }, title))),
         page === 'setup' && h(Inputs, { ...props, model: data.model, submit: body => run({ op: 'analyze', ...body }, 'queue') }),
+        page === 'learning' && h(Learning, props),
         page === 'profile' && h(Profile, props),
         page === 'queue' && data.question && h(Interview, { ...props, key: data.question }),
         page === 'queue' && (data.queue.length ? h(CandidateList, props) : box(l('没有待确认内容','No pending suggestions'))),
@@ -106,6 +107,21 @@ export function ChiefPanel({ env, roster }) {
           line(h('strong', null, titleFor(r.kind)), h('small', null, new Date(r.at).toLocaleString(), ' · ', r.source)),
           h('small', null, r.before), h('div', { className: 'bt-library-content' }, r.after),
           r.after === data.profile[r.kind] && line(btn(l('撤销','Undo'), () => run({ op: 'undo', id: r.id }), busy)))) : box(l('还没有变更','No changes yet')))))
+}
+
+function Learning({ data, rows, run, busy }) {
+  const [excluded, pick] = useState(data.exclusions)
+  const save = enabled => run({ op: 'learning', exclusions: excluded, enabled })
+  return h('div', { className: 'bt-twin-grid' },
+    box(h('strong', null, l('整个 DSH · 增量学习','All DSH · Incremental learning')),
+      h('small', null, l('开启后，从现在起整理本人新增发言，取代对话后自动整理。暂停后恢复原短期记忆设置，重新开启会补扫暂停期间的消息。','Starts with new messages and replaces automatic review. Pausing restores prior short-term settings. Resuming catches up.')),
+      h('small', null, data.learningModel || data.model),
+      line(btn(data.learning ? l('暂停学习','Pause') : l('开启学习','Enable learning'), () => save(!data.learning), busy || (!data.learning && !data.model), true),
+        data.learning && btn(l('扫描新增','Scan now'), () => run({ op: 'scan' }), busy)),
+      h('small', null, data.scan.message || (data.scan.running ? l('扫描中…','Scanning…') : data.lastScan ? new Date(data.lastScan).toLocaleString() : l('尚无扫描记录','No scans yet')))),
+    box(line(h('strong', null, l('排除项目和会话','Exclusions')), btn(l('保存排除项','Save exclusions'), () => save(data.learning), busy)),
+      h('small', null, l('排除项目也会排除其新会话，并移除相关待确认项。','Project exclusions include future chats and remove matching pending items.')),
+      h(SourcePicker, { selected: excluded, set: pick, rows })))
 }
 
 function Interview({ data, busy, run }) {
@@ -119,7 +135,7 @@ function Interview({ data, busy, run }) {
 export const CHIEF_CSS = `
 .bt-twin .bt-twin-box{display:flex;flex-direction:column;gap:14px;padding:20px;background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:12px;min-width:0;overflow-wrap:anywhere}
 .bt-twin .bt-twin-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:flex-start}
-.bt-twin-grid,.bt-twin-profile{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.bt-twin-grid,.bt-twin-profile{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
 .bt-twin-wide{grid-column:1/-1}
 .bt-twin .bt-twin-inner{margin:0;width:100%}
 .bt-twin-profile{grid-template-columns:206px minmax(0,1fr);align-items:start}

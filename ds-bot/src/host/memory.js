@@ -141,7 +141,7 @@ export function install(rt) {
     return
   }
 
-  const reviewOn = () => config.memoryReview !== false && state.prefs.memoryReview !== false
+  const reviewOn = () => !rt.chiefLearning?.() && config.memoryReview !== false && state.prefs.memoryReview !== false
   const root = join(home, 'memory')
   const journalPath = join(root, 'journal.jsonl')
   // The half-written row of the change log, kept beside it as the evidence it is.

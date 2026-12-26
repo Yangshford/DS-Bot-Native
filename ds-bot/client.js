@@ -77021,7 +77021,15 @@ function Inputs({ model, rows: rows2, submit, busy, fail: fail2 }) {
     box(
       (0, import_react58.createElement)("strong", null, caption("01　选择资料", "01　Sources")),
       (0, import_react58.createElement)("small", null, caption("个人画像 · Markdown，最多 1 MiB", "Markdown profile · up to 1 MiB")),
-      (0, import_react58.createElement)("input", { type: "file", accept: ".md,.markdown", multiple: true, onChange: read }),
+      line(
+        (0, import_react58.createElement)(
+          "label",
+          { className: "bt-board-btn" },
+          caption("选择 Markdown", "Select Markdown"),
+          (0, import_react58.createElement)("input", { hidden: true, type: "file", accept: ".md,.markdown", multiple: true, onChange: read })
+        ),
+        (0, import_react58.createElement)("small", null, docs.map((x) => x.source).join(" · "))
+      ),
       line(
         btn(caption("选择历史会话", "Select history") + " · " + ids.length, () => open(!browse)),
         ...[7, 30, 90, 0].map((d) => (0, import_react58.createElement)("button", { type: "button", key: d, className: "bt-board-btn", "aria-pressed": days === d, onClick: () => range(d) }, d ? d + caption(" 天", "d") : caption("全部", "All")))
@@ -77163,7 +77171,7 @@ function ChiefPanel({ env, roster }) {
   };
   const bot = roster.byId[data?.active];
   const props = { data, rows: rows2, busy, run: run2, fail: fail2, env };
-  const tabs = [["profile", caption("分身档案", "Profile")], ["setup", caption("初始化与学习", "Set up")], ["queue", caption("待确认", "Review") + " · " + (data?.queue.length ?? 0)], ["history", caption("变更记录", "History")]];
+  const tabs = [["profile", caption("分身档案", "Profile")], ["setup", caption("初始化与学习", "Set up")], ["queue", caption("待确认", "Review") + " · " + (data?.queue.length ?? 0)], ["learning", caption("持续学习", "Learning")], ["history", caption("变更记录", "History")]];
   return (0, import_react59.createElement)(
     "div",
     { className: "bt-mem-page bt-twin" },
@@ -77196,6 +77204,7 @@ function ChiefPanel({ env, roster }) {
         onClick: () => go(key)
       }, title))),
       page === "setup" && (0, import_react59.createElement)(Inputs, { ...props, model: data.model, submit: (body) => run2({ op: "analyze", ...body }, "queue") }),
+      page === "learning" && (0, import_react59.createElement)(Learning, props),
       page === "profile" && (0, import_react59.createElement)(Profile, props),
       page === "queue" && data.question && (0, import_react59.createElement)(Interview, { ...props, key: data.question }),
       page === "queue" && (data.queue.length ? (0, import_react59.createElement)(CandidateList, props) : box(caption("没有待确认内容", "No pending suggestions"))),
@@ -77207,6 +77216,29 @@ function ChiefPanel({ env, roster }) {
         (0, import_react59.createElement)("div", { className: "bt-library-content" }, r.after),
         r.after === data.profile[r.kind] && line(btn(caption("撤销", "Undo"), () => run2({ op: "undo", id: r.id }), busy))
       )) : box(caption("还没有变更", "No changes yet")))
+    )
+  );
+}
+function Learning({ data, rows: rows2, run: run2, busy }) {
+  const [excluded, pick2] = (0, import_react59.useState)(data.exclusions);
+  const save = (enabled) => run2({ op: "learning", exclusions: excluded, enabled });
+  return (0, import_react59.createElement)(
+    "div",
+    { className: "bt-twin-grid" },
+    box(
+      (0, import_react59.createElement)("strong", null, caption("整个 DSH · 增量学习", "All DSH · Incremental learning")),
+      (0, import_react59.createElement)("small", null, caption("开启后，从现在起整理本人新增发言，取代对话后自动整理。暂停后恢复原短期记忆设置，重新开启会补扫暂停期间的消息。", "Starts with new messages and replaces automatic review. Pausing restores prior short-term settings. Resuming catches up.")),
+      (0, import_react59.createElement)("small", null, data.learningModel || data.model),
+      line(
+        btn(data.learning ? caption("暂停学习", "Pause") : caption("开启学习", "Enable learning"), () => save(!data.learning), busy || !data.learning && !data.model, true),
+        data.learning && btn(caption("扫描新增", "Scan now"), () => run2({ op: "scan" }), busy)
+      ),
+      (0, import_react59.createElement)("small", null, data.scan.message || (data.scan.running ? caption("扫描中…", "Scanning…") : data.lastScan ? new Date(data.lastScan).toLocaleString() : caption("尚无扫描记录", "No scans yet")))
+    ),
+    box(
+      line((0, import_react59.createElement)("strong", null, caption("排除项目和会话", "Exclusions")), btn(caption("保存排除项", "Save exclusions"), () => save(data.learning), busy)),
+      (0, import_react59.createElement)("small", null, caption("排除项目也会排除其新会话，并移除相关待确认项。", "Project exclusions include future chats and remove matching pending items.")),
+      (0, import_react59.createElement)(SourcePicker, { selected: excluded, set: pick2, rows: rows2 })
     )
   );
 }
@@ -77225,7 +77257,7 @@ function Interview({ data, busy, run: run2 }) {
 var CHIEF_CSS = `
 .bt-twin .bt-twin-box{display:flex;flex-direction:column;gap:14px;padding:20px;background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:12px;min-width:0;overflow-wrap:anywhere}
 .bt-twin .bt-twin-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:flex-start}
-.bt-twin-grid,.bt-twin-profile{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.bt-twin-grid,.bt-twin-profile{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
 .bt-twin-wide{grid-column:1/-1}
 .bt-twin .bt-twin-inner{margin:0;width:100%}
 .bt-twin-profile{grid-template-columns:206px minmax(0,1fr);align-items:start}
