@@ -97,7 +97,9 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
   }, [call])
   useEffect(() => {
     if (page !== 'setup' && page !== 'learning') return
-    call({ op: 'sessions' }).then(list).catch(e => fail(e.message))
+    let alive = true
+    call({ op: 'sessions' }).then(result => { if (alive) list(result) }).catch(e => { if (alive) fail(e.message) })
+    return () => { alive = false }
   }, [page, call])
   const run = async (args, next) => {
     if (controller.current) return false
@@ -105,7 +107,7 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
     controller.current = request
     wait(true); fail('')
     try {
-      const updated = await call({ ...args, model: data?.model, revision: data?.revision }, request.signal)
+      const updated = await call({ model: data?.model, ...args, revision: data?.revision }, request.signal)
       if (args.op === 'bind') window.dispatchEvent(new Event('bt-chief-binding'))
       set(args.op === 'bind' ? await call({ op: 'info' }) : { ...data, ...updated })
       if (next) go(next)
@@ -120,7 +122,7 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
     error && line(h('span', { role: 'alert' }, error), btn(l('重新加载','Reload'), () => run({ op: 'info' }))),
     !data ? '…' : !bot ? box(h('strong', null, l('选择你的数字分身','Choose your Chief')),
       h('small', null, data.owner ? l('原分身已不可用。恢复原主 Bot 后继续。','Restore the original Main Bot to continue.') :
-        l('选择已有的主 Bot，保留它的对话、群聊和权限。','Use an existing Main Bot with its current conversations, groups and permissions.')),
+        l('选择已有主 Bot，保留原有会话、群聊与权限。绑定后停用旧版自动整理，持续学习需单独开启。','Keep an existing Main Bot, its chats, groups and permissions. Binding stops legacy auto-review. Learning starts off.')),
       !data.owner && roster.bots.filter(b => roster.mainBotIds.includes(b.id)).map(b =>
         h('div', { key: b.id, className: 'bt-board-line' }, h(BotAvatar, { bot: b, main: true, size: 32 }), h('strong', null, b.name),
           btn(l('设为数字分身','Set as Chief'), () => run({ op: 'bind', id: b.id }, 'setup'), busy, true)))) :
@@ -144,14 +146,15 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
 
 function Learning({ data, rows, run, busy }) {
   const [excluded, pick] = useState(data.exclusions)
-  const save = enabled => run({ op: 'learning', exclusions: excluded, enabled })
+  const save = enabled => run({ op: 'learning', exclusions: excluded, enabled,
+    ...(enabled && data.learning ? { model: data.learningModel } : {}) })
   return h('div', { className: 'bt-twin-grid' },
     box(h('strong', null, l('整个 DSH · 增量学习','All DSH · Incremental learning')),
-      h('small', null, l('开启后，从现在起整理本人新增发言，取代对话后自动整理。暂停后恢复原短期记忆设置，重新开启会补扫暂停期间的消息。','Starts with new messages and replaces automatic review. Pausing restores prior short-term settings. Resuming catches up.')),
-      h('small', null, data.learningModel || data.model),
+      h('small', null, l('绑定分身后停用旧版自动整理。开启后，将本人新增发言分批交给下方模型。恢复学习时会补扫暂停期间的消息。','Binding replaces automatic review. New messages are sent to the model below while enabled. Resuming catches up.')),
+      h('small', null, data.learning ? data.learningModel : data.model),
       line(btn(data.learning ? l('暂停学习','Pause') : l('开启学习','Enable learning'), () => save(!data.learning), busy || (!data.learning && !data.model), true),
         data.learning && btn(l('扫描新增','Scan now'), () => run({ op: 'scan' }), busy)),
-      h('small', null, data.scan.message || (data.scan.running ? l('扫描中…','Scanning…') : data.lastScan ? new Date(data.lastScan).toLocaleString() : l('尚无扫描记录','No scans yet')))),
+      h('small', null, (data.scan.message ? l('扫描失败。请检查来源与模型，若已更换模型，请暂停后重新开启。', data.scan.message) : '') || (data.scan.running ? l('扫描中…','Scanning…') : data.lastScan ? new Date(data.lastScan).toLocaleString() : l('尚无扫描记录','No scans yet')))),
     box(line(h('strong', null, l('排除项目和会话','Exclusions')), btn(l('保存排除项','Save exclusions'), () => save(data.learning), busy)),
       h('small', null, l('排除项目也会排除其新会话，并移除相关待确认项。','Project exclusions include future chats and remove matching pending items.')),
       h(SourcePicker, { selected: excluded, set: pick, rows })))
@@ -180,6 +183,6 @@ export const CHIEF_CSS = `
 .bt-twin textarea{margin-top:6px;line-height:1.65}
 .bt-twin [role=alert]{overflow-wrap:anywhere}
 .bt-twin .bt-mem-tabs{flex-wrap:wrap}
-.bt-twin input[type=file]{width:100%}
+.bt-twin input[type=file][hidden]{display:none}
 @container (max-width:620px){.bt-twin-profile{grid-template-columns:1fr}.bt-twin-menu{grid-template-columns:repeat(2,minmax(0,1fr))}.bt-twin-menu button{padding:6px;flex-wrap:wrap}}
 `

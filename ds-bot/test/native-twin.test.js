@@ -127,3 +127,50 @@ test('One source, different access in direct, project A and B, edits and revocat
   rt.isPrivate = () => true
   assert.equal(view().length, 0)
 })
+
+test('Only the bound direct session can fetch the long private section', async () => {
+  const rt = await fixture()
+  rt.chatOwners = new Map([['chat', 'a'], ['task', 'a'], ['other', 'b']])
+  rt.taskOwners = new Map([['task', {}]])
+  await rt.nativeTwin({ op: 'bind', revision: 0, id: 'a' })
+  const text = 'x'.repeat(1500) + 'tail'
+  await rt.nativeTwin({ op: 'profile', kind: 'USER', text, revision: 1 })
+  const read = (sessionId, id = 'a') => rt.twinRecall({ sessionId, bot: { id } }, '', 'profile', 'USER.md')
+  assert.doesNotMatch(rt.chiefContext('chat', 'a'), /tail/)
+  assert.match(rt.chiefContext('chat', 'a'), /bot_recall/)
+  assert.equal(read('chat'), text)
+  assert.equal(rt.chiefContext('task', 'a'), '')
+  assert.notEqual(read('task'), text)
+  assert.notEqual(read('other', 'b'), text)
+  rt.isMain = () => false
+  assert.notEqual(read('chat'), text)
+})
+
+test('Paused scans stay off and project exclusions cover new chats before model calls', async () => {
+  const rt = await fixture()
+  rt.state = { bots: {}, rooms: {} }
+  rt.readOnly = () => undefined
+  const ids = ['visible', 'skip', 'blocked']
+  rt.ctx = { sessionQuery: { listSessions: async () => ids.map(id => ({ header: { id } })) },
+    workspaceRegistry: { list: () => [{ id: 'p', sessionIds: ids.slice(2) }] } }
+  const reads = []
+  rt.eventsBackwards = async function* (id, signal, pages, read) {
+    reads.push(id)
+    yield { seq: 1, time: Date.now(), type: 'user/message', data: { source: { kind: 'user' }, content: 'Show evidence' } }
+    read.complete = true
+  }
+  rt.twinModel = async () => 'test'
+  rt.twinShot = async () => JSON.stringify({ items: [{ kind: 'USER', source: 0, text: 'Show evidence' }] })
+  await rt.nativeTwin({ op: 'bind', id: 'a', revision: 0 })
+  const options = { op: 'learning', enabled: true, model: 'test', exclusions: ['s:skip', 'p:p'] }
+  await rt.nativeTwin({ ...options, revision: 1 })
+  ids.push('new')
+  const saved = await rt.nativeTwin({ op: 'scan' })
+  assert.deepEqual(reads, ['visible'])
+  assert.equal(saved.queue.length, 1)
+  assert.deepEqual(saved.profile, {})
+  const paused = await rt.nativeTwin({ ...options, revision: saved.revision, enabled: false, exclusions: ['s:visible'] })
+  assert.deepEqual(paused.queue, [])
+  assert.ok(rt.chiefLearning())
+  await assert.rejects(rt.nativeTwin({ op: 'scan' }))
+})

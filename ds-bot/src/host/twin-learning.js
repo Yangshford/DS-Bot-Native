@@ -1,10 +1,5 @@
-import { sessions, excluded, ownText } from './twin-sources.js'
+import { sessions, excluded, ownText, eventTime } from './twin-sources.js'
 import { analyze } from './twin-analysis.js'
-
-const stamp = event => {
-  const t = event.time ?? event.timestamp
-  return typeof t === 'number' ? (t < 1e11 ? t * 1000 : t) : Date.parse(t)
-}
 
 export async function increment(rt, row, data, signal) {
   const pos = data.cursors[row.id] ?? {}
@@ -17,9 +12,10 @@ export async function increment(rt, row, data, signal) {
     if (event.seq <= (pos.last ?? -1)) { done = true; break }
     high = Math.max(high, event.seq)
     before = event.seq - 1
-    if (stamp(event) < data.start) { done = true; break }
+    const time = eventTime(event)
+    if (time < data.start) { done = true; break }
     const text = ownText(event)
-    if (text.length >= 4 && text.length <= 8000 && Number.isFinite(stamp(event)) &&
+    if (text.length >= 4 && text.length <= 8000 && Number.isFinite(time) &&
         !/password|bearer |secret|api[_-]?key|密码|密钥|验证码|PRIVATE KEY|sk-[\w-]{12,}/i.test(text)) {
       evidence.push({ text, source: row.title + ' · #' + event.seq, session: row.id })
     }
@@ -45,6 +41,7 @@ export function startLearning(rt, get, change) {
   function reset() {
     running?.abort()
     pending.clear()
+    generation.clear()
     sweep = true
     plan()
   }
@@ -65,7 +62,7 @@ export function startLearning(rt, get, change) {
       for (const id of pending) {
         stop.throwIfAborted()
         const row = byId.get(id)
-        if (!row || excluded(row, snapshot.exclusions)) { pending.delete(id); continue }
+        if (!row || excluded(row, snapshot.exclusions)) { pending.delete(id); generation.delete(id); continue }
         if (active.has(id)) continue
         if (++examined > 12 || evidence.length >= 20) break
         const marker = generation.get(id)
@@ -90,7 +87,7 @@ export function startLearning(rt, get, change) {
       throw e
     } finally {
       running = null
-      if (pending.size || sweep) plan(message ? 300000 : 15000)
+      if (pending.size || sweep || message) plan(message ? 300000 : 15000)
     }
   }
   rt.ctx?.on?.('session/event', (session, event) => {

@@ -30,6 +30,11 @@ export function excluded(row, exclusions) {
   return exclusions.includes('s:' + row.id) || [row.project, row.workspace].some(id => id && exclusions.includes('p:' + id))
 }
 
+export function eventTime(event) {
+  const t = event.time ?? event.timestamp
+  return typeof t === 'number' ? (t < 1e11 ? t * 1000 : t) : Date.parse(t)
+}
+
 export function ownText(event) {
   const source = event.data?.source
   if (event.type !== 'user/message' || source?.kind !== 'user' || source.external || source.senderId ||

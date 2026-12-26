@@ -1,5 +1,9 @@
 # DS Bot 原生侧栏版
 
+## 0.7.0 · Chief 数字分身
+
+选择现有主 Bot 作为分身。从 Markdown、选定的 DSH 会话和访谈中生成建议，确认后才应用。持续学习默认关闭，开启后可排除项目与会话。每周回顾支持轻量列表和滑卡，团队知识可按 Bot 私聊或群聊授权。详见[初始化、档案、模型数据流与回退](ds-bot/docs/native-070.md)。
+
 ## 0.6.9
 
 - **记忆**　长期记忆、短期记忆、每周回顾和 Bot 档案共用一个入口。自动整理和 Bot 工具新增的记忆最多保留 7 个自然日，可手动转为长期。升级不改旧记录，展开条目可查询写入记录。详见[使用说明](ds-bot/docs/native-memory.md)。
@@ -41,11 +45,12 @@
 
     cd ds-bot
     npm ci
+    npm ci --prefix ../link
     npm run build
     cd ..
     node scripts/pack-dsh-offline.mjs dist
 
-在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-0.6.9.tgz。避免同时启用包含同一套 Bot 的其他插件。
+在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-0.7.0.tgz。避免同时启用包含同一套 Bot 的其他插件。
 
 ## 已发布的稳定版
 
@@ -61,7 +66,7 @@
 
 **从 Bot 回复打开文件**　定时任务、单聊和群聊回复里的文件路径会显示为带图标的链接。点击后由 DSH 在当前会话的右侧栏打开，鼠标悬停可查看路径。支持反引号内的路径和正文中的绝对路径。路径含空格时建议加反引号。代码块和普通目录保持原样。相对路径以当前会话工作区为准，跨工作区建议使用绝对路径。能否预览取决于 DSH 的文件权限与已安装的预览组件。
 
-侧栏只增加「Bots」和「群聊」两个分组，保留 DSH 工作区和普通会话。Chief 仍是本地主管 Bot。当前推荐只安装 Native。团队通讯与数字分身在 [ChiefChat](https://github.com/Yangshford/ChiefChat) 独立开发，使用本版不需要部署消息服务。
+本节介绍 0.5.7。该版本的侧栏增加「Bots」和「群聊」两个分组，保留 DSH 工作区和普通会话。团队通讯在 [ChiefChat](https://github.com/Yangshford/ChiefChat) 独立开发，使用本版不需要部署消息服务。
 
 ## Linux x64 安装与升级
 

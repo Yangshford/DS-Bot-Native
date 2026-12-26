@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { sessions, excluded, ownText } from './twin-sources.js'
+import { sessions, excluded, ownText, eventTime } from './twin-sources.js'
 
 export const fields = ['IDENTITY', 'SOUL', 'USER', 'AGENTS', 'DECISIONS', 'MEMORY', 'KNOWLEDGE']
 const unique = value => value.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -66,20 +66,24 @@ export async function analyze(rt, data, evidence, model, signal) {
 
 export async function initialEvidence(rt, data, body, signal) {
   const entries = body.material.map(({ source, text }) => ({ source: String(source).slice(0, 200), text: String(text) }))
+  let size = entries.reduce((n, item) => n + item.text.length, 0)
   const since = body.days ? Date.now() - body.days * 86400000 : 0
   if (body.ids.length) for (const row of await sessions(rt)) {
     if (excluded(row, data.exclusions) || !excluded(row, body.ids)) continue
     const state = { continue: () => true }
     for await (const event of rt.eventsBackwards(row.id, signal, 4, state)) {
       signal?.throwIfAborted()
-      const time = typeof event.time === 'number' ? event.time : Date.parse(event.time ?? event.timestamp)
+      const time = eventTime(event)
       if (time < since) break
+      if (since && !Number.isFinite(time)) continue
       const text = ownText(event)
+      size += text.length
+      if (size > 1100000 || entries.length >= 5000) throw Error('Select fewer sources and try again.')
       if (text) entries.push({ session: row.id, source: row.title + ' · #' + event.seq, text })
     }
     if (entries.length > 5000) throw Error('Too many messages. Select fewer sessions.')
   }
   if (!entries.length) throw Error('No usable material in this selection.')
-  if (entries.reduce((n, r) => n + r.text.length, 0) > 1100000) throw Error('Select fewer sources and try again.')
+  if (size > 1100000) throw Error('Select fewer sources and try again.')
   return entries
 }

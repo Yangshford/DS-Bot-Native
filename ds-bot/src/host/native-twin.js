@@ -58,21 +58,30 @@ export function install(rt) {
     pending = task.catch(() => {})
     return task
   }
+  // Active background tasks also appear in chatOwners. Never treat them as private chats.
+  const directChat = (id, self) => !!self && !rt.taskOwners?.has(id) && !rt.groupOwners?.has(id) &&
+    rt.chatOwners?.get(id) === self
   rt.chiefContext = (id, self) => {
     if (failed || !self) return ''
-    const direct = rt.chatOwners?.get(id) === self && activeOwner(rt, data) === self
+    const direct = directChat(id, self) && activeOwner(rt, data) === self
     const profile = privateProfile(data, self, direct)
-    const rows = authorized(rt, data, self, rt.groupOwners?.get(id)?.roomId, rt.chatOwners?.get(id) === self)
-    const hint = rows.length ? 'Use bot_recall(scope="knowledge") for approved rules relevant to this work. Available: ' +
-      rows.slice(0, 8).map(k => k.text.slice(0, 48)).join(' / ') : ''
+    const rows = authorized(rt, data, self, rt.groupOwners?.get(id)?.roomId, directChat(id, self))
+    const hint = rows.length ? 'Use bot_recall(scope="knowledge", query="…") to look up approved rules relevant to this work.' : ''
     return [profile, hint].filter(Boolean).join('\n')
   }
-  rt.twinRecall = (caller, query) => {
-    const direct = rt.chatOwners?.get(caller.sessionId) === caller.bot.id
+  rt.twinRecall = (caller, query, scope, topic) => {
+    const direct = !caller.roomId && directChat(caller.sessionId, caller.bot.id)
+    if (scope === 'profile') {
+      const field = String(topic ?? '').toUpperCase().replace(/\.MD$/, '')
+      if (direct && activeOwner(rt, data) === caller.bot.id && Object.hasOwn(data.profile, field)) {
+        return data.profile[field]
+      }
+      return 'No matching private profile section.'
+    }
     return recall(authorized(rt, data, caller.bot.id, caller.roomId, direct), query)
   }
   const worker = startLearning(rt, () => data, change)
-  rt.chiefLearning = () => Boolean(data.learning && activeOwner(rt, data))
+  rt.chiefLearning = () => Boolean(failed || data.owner)
   const view = () => ({ ...data, scan: worker.status(), active: activeOwner(rt, data) })
   rt.nativeTwin = async (body, signal) => {
     await rt.load()
@@ -91,11 +100,14 @@ export function install(rt) {
     if (!activeOwner(rt, data)) throw Error('Choose Chief first.')
     if (body.op === 'learning') {
       if (body.enabled && (!body.model || body.model !== await rt.twinModel(data.owner))) throw Error('Check the selected model.')
-      const rows = await sessions(rt)
+      const rows = await sessions(rt).catch(error => {
+        if (body.enabled) throw error
+        return []
+      })
       await change(body.revision, next => {
         next.exclusions = [...new Set(body.exclusions.filter(id => typeof id === 'string'))]
         const blocked = new Set(rows.filter(r => excluded(r, next.exclusions)).map(r => r.id))
-        next.queue = next.queue.filter(q => !blocked.has(q.session))
+        next.queue = next.queue.filter(q => !blocked.has(q.session) && !(q.session && next.exclusions.includes('s:' + q.session)))
         if (body.enabled && !next.start) next.start = Date.now()
         next.learning = body.enabled === true
         next.learningModel = body.model

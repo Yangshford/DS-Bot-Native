@@ -44,11 +44,15 @@ export function Inputs({ model, rows, submit, busy, fail }) {
   return h('div', { className: 'bt-twin-grid' },
     box(h('strong', null, l('01　选择资料', '01　Sources')),
       h('small', null, l('个人画像 · Markdown，最多 1 MiB', 'Markdown profile · up to 1 MiB')),
-      line(h('label', { className: 'bt-board-btn' }, l('选择 Markdown', 'Select Markdown'),
+      line(h('label', { className: 'bt-board-btn', tabIndex: 0, onKeyDown: e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.querySelector('input').click() }
+        } }, l('选择 Markdown', 'Select Markdown'),
         h('input', { hidden: true, type: 'file', accept: '.md,.markdown', multiple: true, onChange: read })),
         h('small', null, docs.map(x => x.source).join(' · '))),
       line(btn(l('选择历史会话', 'Select history') + ' · ' + ids.length, () => open(!browse)),
         ...[7,30,90,0].map(d => h('button', { type: 'button', key: d, className: 'bt-board-btn', 'aria-pressed': days === d, onClick: () => range(d) }, d ? d + l(' 天','d') : l('全部','All')))),
+      browse && line(btn(l('全选会话','All sessions'), () => pick(rows.map(r => 's:' + r.id)), !rows.length),
+        btn(l('清空','Clear'), () => pick([]), !ids.length)),
       browse && h(SourcePicker, { rows, selected: ids, set: pick }),
       h('small', null, l('仅分析选中范围内的本人发言。排除规则优先。', 'Only your messages in selected sources. Exclusions take priority.'))),
     box(h('strong', null, l('02　分身访谈', '02　Interview')),
@@ -57,7 +61,7 @@ export function Inputs({ model, rows, submit, busy, fail }) {
         h('textarea', { rows: 2, value: answers[i], onChange: e => write(answers.map((a, j) => i === j ? e.target.value : a)) })))),
     h('div', { className: 'bt-twin-wide' }, box(
       line(h('strong', null, l('03　生成候选', '03　Generate suggestions')), h('small', null, model || l('请先配置模型', 'Choose a model first'))),
-      h('small', null, l('点击分析会把选中的资料和访谈答案发送给上方模型。采纳后才会改变档案。', 'Analysis sends selected material and answers to this model. Only accepted items change the profile.')),
+      h('small', null, l('选中资料、访谈答案、已有规则摘要和团队名单会发给上方模型。采纳后才会改变档案。', 'Analysis sends selected material, answers, prior rules and the roster to this model. Only accepted items change the profile.')),
       line(btn(busy ? l('分析中…','Analyzing…') : l('开始分析','Analyze'), () => submit({ material, ids, days }), busy || !model || !(material.length || ids.length), true),
         h('small', null, docs.map(x => x.source).join(' · ')))) ))
 }

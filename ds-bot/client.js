@@ -77024,7 +77024,12 @@ function Inputs({ model, rows: rows2, submit, busy, fail: fail2 }) {
       line(
         (0, import_react58.createElement)(
           "label",
-          { className: "bt-board-btn" },
+          { className: "bt-board-btn", tabIndex: 0, onKeyDown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.currentTarget.querySelector("input").click();
+            }
+          } },
           caption("选择 Markdown", "Select Markdown"),
           (0, import_react58.createElement)("input", { hidden: true, type: "file", accept: ".md,.markdown", multiple: true, onChange: read })
         ),
@@ -77033,6 +77038,10 @@ function Inputs({ model, rows: rows2, submit, busy, fail: fail2 }) {
       line(
         btn(caption("选择历史会话", "Select history") + " · " + ids.length, () => open(!browse)),
         ...[7, 30, 90, 0].map((d) => (0, import_react58.createElement)("button", { type: "button", key: d, className: "bt-board-btn", "aria-pressed": days === d, onClick: () => range(d) }, d ? d + caption(" 天", "d") : caption("全部", "All")))
+      ),
+      browse && line(
+        btn(caption("全选会话", "All sessions"), () => pick2(rows2.map((r) => "s:" + r.id)), !rows2.length),
+        btn(caption("清空", "Clear"), () => pick2([]), !ids.length)
       ),
       browse && (0, import_react58.createElement)(SourcePicker, { rows: rows2, selected: ids, set: pick2 }),
       (0, import_react58.createElement)("small", null, caption("仅分析选中范围内的本人发言。排除规则优先。", "Only your messages in selected sources. Exclusions take priority."))
@@ -77049,7 +77058,7 @@ function Inputs({ model, rows: rows2, submit, busy, fail: fail2 }) {
     ),
     (0, import_react58.createElement)("div", { className: "bt-twin-wide" }, box(
       line((0, import_react58.createElement)("strong", null, caption("03　生成候选", "03　Generate suggestions")), (0, import_react58.createElement)("small", null, model || caption("请先配置模型", "Choose a model first"))),
-      (0, import_react58.createElement)("small", null, caption("点击分析会把选中的资料和访谈答案发送给上方模型。采纳后才会改变档案。", "Analysis sends selected material and answers to this model. Only accepted items change the profile.")),
+      (0, import_react58.createElement)("small", null, caption("选中资料、访谈答案、已有规则摘要和团队名单会发给上方模型。采纳后才会改变档案。", "Analysis sends selected material, answers, prior rules and the roster to this model. Only accepted items change the profile.")),
       line(
         btn(busy ? caption("分析中…", "Analyzing…") : caption("开始分析", "Analyze"), () => submit({ material, ids, days }), busy || !model || !(material.length || ids.length), true),
         (0, import_react58.createElement)("small", null, docs.map((x) => x.source).join(" · "))
@@ -77248,7 +77257,15 @@ function ChiefPanel({ env, roster, weekly, library, SwipeCard: SwipeCard2 }) {
   }, [call2]);
   (0, import_react60.useEffect)(() => {
     if (page !== "setup" && page !== "learning") return;
-    call2({ op: "sessions" }).then(list).catch((e) => fail2(e.message));
+    let alive = true;
+    call2({ op: "sessions" }).then((result) => {
+      if (alive) list(result);
+    }).catch((e) => {
+      if (alive) fail2(e.message);
+    });
+    return () => {
+      alive = false;
+    };
   }, [page, call2]);
   const run2 = async (args, next) => {
     if (controller.current) return false;
@@ -77257,7 +77274,7 @@ function ChiefPanel({ env, roster, weekly, library, SwipeCard: SwipeCard2 }) {
     wait(true);
     fail2("");
     try {
-      const updated = await call2({ ...args, model: data?.model, revision: data?.revision }, request2.signal);
+      const updated = await call2({ model: data?.model, ...args, revision: data?.revision }, request2.signal);
       if (args.op === "bind") window.dispatchEvent(new Event("bt-chief-binding"));
       set(args.op === "bind" ? await call2({ op: "info" }) : { ...data, ...updated });
       if (next) go(next);
@@ -77279,7 +77296,7 @@ function ChiefPanel({ env, roster, weekly, library, SwipeCard: SwipeCard2 }) {
     error && line((0, import_react60.createElement)("span", { role: "alert" }, error), btn(caption("重新加载", "Reload"), () => run2({ op: "info" }))),
     !data ? "…" : !bot ? box(
       (0, import_react60.createElement)("strong", null, caption("选择你的数字分身", "Choose your Chief")),
-      (0, import_react60.createElement)("small", null, data.owner ? caption("原分身已不可用。恢复原主 Bot 后继续。", "Restore the original Main Bot to continue.") : caption("选择已有的主 Bot，保留它的对话、群聊和权限。", "Use an existing Main Bot with its current conversations, groups and permissions.")),
+      (0, import_react60.createElement)("small", null, data.owner ? caption("原分身已不可用。恢复原主 Bot 后继续。", "Restore the original Main Bot to continue.") : caption("选择已有主 Bot，保留原有会话、群聊与权限。绑定后停用旧版自动整理，持续学习需单独开启。", "Keep an existing Main Bot, its chats, groups and permissions. Binding stops legacy auto-review. Learning starts off.")),
       !data.owner && roster.bots.filter((b2) => roster.mainBotIds.includes(b2.id)).map((b2) => (0, import_react60.createElement)(
         "div",
         { key: b2.id, className: "bt-board-line" },
@@ -77324,19 +77341,24 @@ function ChiefPanel({ env, roster, weekly, library, SwipeCard: SwipeCard2 }) {
 }
 function Learning({ data, rows: rows2, run: run2, busy }) {
   const [excluded, pick2] = (0, import_react60.useState)(data.exclusions);
-  const save = (enabled) => run2({ op: "learning", exclusions: excluded, enabled });
+  const save = (enabled) => run2({
+    op: "learning",
+    exclusions: excluded,
+    enabled,
+    ...enabled && data.learning ? { model: data.learningModel } : {}
+  });
   return (0, import_react60.createElement)(
     "div",
     { className: "bt-twin-grid" },
     box(
       (0, import_react60.createElement)("strong", null, caption("整个 DSH · 增量学习", "All DSH · Incremental learning")),
-      (0, import_react60.createElement)("small", null, caption("开启后，从现在起整理本人新增发言，取代对话后自动整理。暂停后恢复原短期记忆设置，重新开启会补扫暂停期间的消息。", "Starts with new messages and replaces automatic review. Pausing restores prior short-term settings. Resuming catches up.")),
-      (0, import_react60.createElement)("small", null, data.learningModel || data.model),
+      (0, import_react60.createElement)("small", null, caption("绑定分身后停用旧版自动整理。开启后，将本人新增发言分批交给下方模型。恢复学习时会补扫暂停期间的消息。", "Binding replaces automatic review. New messages are sent to the model below while enabled. Resuming catches up.")),
+      (0, import_react60.createElement)("small", null, data.learning ? data.learningModel : data.model),
       line(
         btn(data.learning ? caption("暂停学习", "Pause") : caption("开启学习", "Enable learning"), () => save(!data.learning), busy || !data.learning && !data.model, true),
         data.learning && btn(caption("扫描新增", "Scan now"), () => run2({ op: "scan" }), busy)
       ),
-      (0, import_react60.createElement)("small", null, data.scan.message || (data.scan.running ? caption("扫描中…", "Scanning…") : data.lastScan ? new Date(data.lastScan).toLocaleString() : caption("尚无扫描记录", "No scans yet")))
+      (0, import_react60.createElement)("small", null, (data.scan.message ? caption("扫描失败。请检查来源与模型，若已更换模型，请暂停后重新开启。", data.scan.message) : "") || (data.scan.running ? caption("扫描中…", "Scanning…") : data.lastScan ? new Date(data.lastScan).toLocaleString() : caption("尚无扫描记录", "No scans yet")))
     ),
     box(
       line((0, import_react60.createElement)("strong", null, caption("排除项目和会话", "Exclusions")), btn(caption("保存排除项", "Save exclusions"), () => save(data.learning), busy)),
@@ -77372,7 +77394,7 @@ var CHIEF_CSS = `
 .bt-twin textarea{margin-top:6px;line-height:1.65}
 .bt-twin [role=alert]{overflow-wrap:anywhere}
 .bt-twin .bt-mem-tabs{flex-wrap:wrap}
-.bt-twin input[type=file]{width:100%}
+.bt-twin input[type=file][hidden]{display:none}
 @container (max-width:620px){.bt-twin-profile{grid-template-columns:1fr}.bt-twin-menu{grid-template-columns:repeat(2,minmax(0,1fr))}.bt-twin-menu button{padding:6px;flex-wrap:wrap}}
 `;
 
@@ -79782,10 +79804,17 @@ function Overview({ env, roster, schedule, go }) {
   const visible = entries3.filter(({ item, group }) => (filter === "all" || group === (filter === "groups")) && item.name.toLowerCase().includes(query.trim().toLowerCase()));
   const disabled = !roster.ready || roster.readOnly;
   const { actions } = env;
+  const chief = useChiefId(env, roster);
   const counts2 = states.map((state) => bots.filter((item) => item.state === state).length);
   return (0, import_react65.createElement)(
     "div",
     null,
+    !disabled && !chief && (0, import_react65.createElement)(
+      "div",
+      { className: "bt-board-line bt-board-toolbar" },
+      (0, import_react65.createElement)("strong", null, label("让 Chief 了解你的工作习惯", "Teach Chief your working preferences")),
+      button2("bt-board-btn", () => go("chief"), label("设置数字分身", "Set up Chief"), ArrowUpRightIcon)
+    ),
     (0, import_react65.createElement)(
       "div",
       { className: "bt-board-grid" },
@@ -79848,7 +79877,7 @@ function Overview({ env, roster, schedule, go }) {
           "div",
           { className: "bt-mem-scopes" },
           button2("bt-board-btn", () => go("memory"), label("管理长期记忆", "Manage memories"), MemoryIcon),
-          button2("bt-board-btn", () => go("review"), label("回顾最近 7 天", "Review last 7 days"), CalendarIcon)
+          button2("bt-board-btn", () => go("review"), label("每周回顾", "Weekly review"), CalendarIcon)
         )
       )
     )

@@ -1,5 +1,5 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
-import { ChiefPanel } from './native-chief.js'
+import { ChiefPanel, useChiefId } from './native-chief.js'
 import { MemoryHub, SwipeCard } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
@@ -101,8 +101,12 @@ function Overview({ env, roster, schedule, go }) {
     (filter === 'all' || group === (filter === 'groups')) && item.name.toLowerCase().includes(query.trim().toLowerCase()))
   const disabled = !roster.ready || roster.readOnly
   const { actions } = env
+  const chief = useChiefId(env, roster)
   const counts = states.map(state => bots.filter(item => item.state === state).length)
   return h('div', null,
+    !disabled && !chief && h('div', { className: 'bt-board-line bt-board-toolbar' },
+      h('strong', null, label('让 Chief 了解你的工作习惯', 'Teach Chief your working preferences')),
+      button('bt-board-btn', () => go('chief'), label('设置数字分身', 'Set up Chief'), ArrowUpRightIcon)),
     h('div', { className: 'bt-board-grid' },
       h('section', { className: 'bt-board-box bt-board-overview' },
         h('div', { className: 'bt-board-line' }, h('strong', null, label('Bot 运行状态', 'Bot status')),
@@ -132,7 +136,7 @@ function Overview({ env, roster, schedule, go }) {
         h('div', { className: 'bt-board-line' }, h('strong', null, label('记忆', 'Memory'))),
         h('div', { className: 'bt-mem-scopes' },
           button('bt-board-btn', () => go('memory'), label('管理长期记忆', 'Manage memories'), MemoryIcon),
-          button('bt-board-btn', () => go('review'), label('回顾最近 7 天', 'Review last 7 days'), CalendarIcon)))))
+          button('bt-board-btn', () => go('review'), label('每周回顾', 'Weekly review'), CalendarIcon)))))
 }
 
 export function Dashboard({ env }) {

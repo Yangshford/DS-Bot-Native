@@ -3040,7 +3040,7 @@ export function install(rt) {
     parameters: {
       query: { type: 'string', description: 'Words to look for, separated by spaces. An entry must have all of them; when none has, those with the most are shown' },
       topic: { type: 'string', description: 'A topic to read whole, as listed with [[topic]]' },
-      scope: { type: 'string', description: 'Omit for yours, the team\'s, and in a group chat the group\'s; "own", "group", "team", or a Bot\'s name to read that Bot\'s memory, unless it is private' },
+      scope: { type: 'string', description: 'Omit for yours, the team\'s, and in a group chat the group\'s; "own", "group", "team", or a Bot\'s name to read that Bot\'s memory, unless it is private. Use "knowledge" for authorized work rules or "profile" with topic set to a section name for private Chief preferences' },
     },
     output,
     async execute(args, exec) {
@@ -3050,7 +3050,9 @@ export function install(rt) {
       const self = caller.bot.id
       if (caller.roomId !== undefined) await rt.loadSecrets?.()
       const project = value => projectMemory(caller.roomId, value)
-      if (args.scope === 'knowledge' && rt.twinRecall) return project(rt.twinRecall(caller, args.query))
+      if (rt.twinRecall && ['knowledge', 'profile'].includes(args.scope)) {
+        return project(rt.twinRecall(caller, args.query, args.scope, args.topic))
+      }
       const { scopes, error } = readScopes(args.scope, self, caller.roomId)
       if (error) return error
       const wantsTopic = args.topic !== undefined && String(args.topic).trim() !== ''
