@@ -40220,8 +40220,8 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     runStats: (botId) => call2("run-stats", { botId }),
     // `summarize` starts a summary when the entries changed; `regenerate` always does.
     reviewPage: (body, signal) => call2("session-page", body, signal),
-    memoryAdd: (id, scope, text) => call2("memory-add", { ...memoryOf(id), scope, text }),
-    memoryEdit: (id, entry, next) => call2("memory-edit", { ...memoryOf(id), scope: entry.scope, topic: entry.topic, text: entry.text, next }),
+    memoryAdd: (id, scope, text, duration, origin) => call2("memory-add", { ...memoryOf(id), scope, text, duration, origin }),
+    memoryEdit: (id, entry, next, duration, origin) => call2("memory-edit", { ...memoryOf(id), scope: entry.scope, topic: entry.topic, text: entry.text, next, duration, origin }),
     memoryView: (id, flags = {}) => call2("memory-view", { ...memoryOf(id), ...flags }),
     memoryAsk: (id, text) => call2("memory-ask", { ...memoryOf(id), text }),
     memoryLayer: (id, entry, always) => call2("memory-layer", { ...memoryOf(id), topic: entry.topic, text: entry.text, always }),
@@ -77260,6 +77260,37 @@ var CHIEF_CSS = `
 
 // src/client/native-library.js
 var entryLimit = 300;
+function originOf(source) {
+  if (source === "weekly review") return "weekly";
+  if (source === "markdown import") return "import";
+  if (source === "manual entry") return "manual";
+  if (source === "memory panel") return "panel";
+  if (/^auto(?: |$)/.test(source)) return "auto";
+  if (source?.startsWith("tool ")) return "tool";
+  if (/^(part|group|task) /.test(source)) return "chat";
+  return "unknown";
+}
+var divider = "\n\n## AGENTS.md\n\n";
+function splitInstructions(text) {
+  if (text.startsWith(divider.trimStart())) return ["", text.slice(divider.trimStart().length)];
+  const at3 = text.indexOf(divider);
+  return at3 < 0 ? [text, ""] : [text.slice(0, at3), text.slice(at3 + divider.length)];
+}
+var instructionsOf = (role, rules) => rules.trim() ? role + (role ? divider : divider.trimStart()) + rules : role;
+function historyMatch(rows2, entry) {
+  const row = rows2.find((item) => item.scope === entry.scope && item.entryId === entry.id);
+  if (!row || row.restored || row.op === "remove" || row.text !== entry.text) return null;
+  return row;
+}
+async function keepMemory(actions, target2, entries3, text, duration, origin) {
+  const normalized2 = (value) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const previous = entries3.find((e) => e.scope === target2.scope && normalized2(e.text) === normalized2(text));
+  if (!previous) await actions.memoryAdd(target2.id, target2.scope, text, duration, origin);
+  else if (previous.expired || duration === "long" && previous.until) {
+    await actions.memoryEdit(target2.id, previous, previous.text, duration, origin);
+  } else return false;
+  return true;
+}
 var oneLine = (text) => text.replace(/\s+/g, " ").trim().replace(/^(?:[-*•]\s+)+/, "");
 function splitProfile(markdown) {
   const cards = [];
@@ -77357,7 +77388,7 @@ function Editor({ initial = "", cancel, save, busy, title, children }) {
     )
   );
 }
-function ImportProfile({ target: target2, picker, close, actions, refresh, locked }) {
+function ImportProfile({ target: target2, picker, close, actions, refresh, locked, duration }) {
   const [text, write] = (0, import_react59.useState)("");
   const [cards, preview] = (0, import_react59.useState)(null);
   const [busy, wait] = (0, import_react59.useState)(false);
@@ -77395,13 +77426,12 @@ function ImportProfile({ target: target2, picker, close, actions, refresh, locke
     report("");
     try {
       const { entries: entries3 } = await actions.memoryView(target2.id);
-      const known = new Set(entries3.filter((r) => !r.expired && r.scope === target2.scope).map((r) => r.text));
+      const known = /* @__PURE__ */ new Set();
       for (const c of selected) {
         if (!mounted2.current) break;
         const line = oneLine(c.text);
         if (!known.has(line)) {
-          await actions.memoryAdd(target2.id, target2.scope, line);
-          count((n) => n + 1);
+          if (await keepMemory(actions, target2, entries3, line, duration, "import")) count((n) => n + 1);
           known.add(line);
         }
         done.add(c);
@@ -77477,7 +77507,140 @@ function ImportProfile({ target: target2, picker, close, actions, refresh, locke
     error && (0, import_react59.createElement)("div", { role: "alert" }, error)
   );
 }
-function Memories({ roster, actions, revision }) {
+var originLabel = (source) => ({
+  auto: caption("自动整理", "Auto review"),
+  tool: caption("Bot 写入", "Bot tool"),
+  weekly: caption("每周回顾", "Weekly review"),
+  manual: caption("手动新增", "Manual"),
+  import: caption("Markdown 导入", "Markdown import"),
+  chat: caption("会话记录", "Conversation"),
+  panel: caption("记忆面板", "Memory panel"),
+  unknown: caption("来源未记录", "Unknown source")
+})[originOf(source)];
+function WriteHistory({ row, actions }) {
+  const [state, set] = (0, import_react59.useState)({});
+  const lookup = async () => {
+    set({ ...state, busy: true, error: false });
+    try {
+      const { rows: rows2, more } = await actions.memoryHistory(row.owner, state.before);
+      const found = historyMatch(rows2, row);
+      const end = !more || more === state.before || rows2.some((item) => item.scope === row.scope && item.entryId === row.id);
+      set({ found, end, before: more });
+    } catch {
+      set({ ...state, error: true });
+    }
+  };
+  const record = state.found;
+  if (record) {
+    const who = record.userWrite ? caption("记忆面板", "Memory panel") : [record.by, record.auto ? caption("自动整理", "Auto review") : caption("Bot 操作", "Bot action")].filter(Boolean).join(" · ");
+    return (0, import_react59.createElement)("small", null, (record.op === "add" ? caption("首次写入", "Added") : caption("最近更新", "Updated")) + " · " + who + " · " + new Date(record.time).toLocaleString());
+  }
+  if (state.end) return (0, import_react59.createElement)("small", null, caption("未找到匹配的写入记录", "No matching log entry"));
+  return button(state.error ? caption("重试查询", "Retry") : state.before ? caption("查更早的记录", "Check older logs") : caption("查写入记录", "Check write log"), lookup, { disabled: state.busy });
+}
+function Instructions({ env, roster }) {
+  const [id, select] = (0, import_react59.useState)(owner(roster));
+  const bot = roster.bots.find((item) => item.id === id);
+  return (0, import_react59.createElement)(
+    "div",
+    { className: "bt-mem-page" },
+    (0, import_react59.createElement)(
+      "div",
+      { className: "bt-board-line bt-mem-tools" },
+      (0, import_react59.createElement)("strong", null, caption("Bot 档案", "Bot profile")),
+      (0, import_react59.createElement)(SelectMenu, { value: id, label: caption("选择 Bot", "Choose Bot"), onChange: select, options: roster.bots.map((b2) => ({ value: b2.id, label: b2.name })) })
+    ),
+    bot ? (0, import_react59.createElement)(InstructionForm, { key: id, env, bot, locked: roster.readOnly }) : caption("请选择 Bot", "Select a Bot")
+  );
+}
+function InstructionForm({ env, bot, locked }) {
+  const [base, reset] = (0, import_react59.useState)(bot.instructions ?? "");
+  const [role, setRole] = (0, import_react59.useState)(() => splitInstructions(base)[0]);
+  const [rules, setRules] = (0, import_react59.useState)(() => splitInstructions(base)[1]);
+  const [busy, wait] = (0, import_react59.useState)(false);
+  const [error, fail2] = (0, import_react59.useState)("");
+  const next = instructionsOf(role, rules);
+  const save = async () => {
+    const snapshot = env.roster.getSnapshot();
+    const current2 = snapshot.bots.find((item) => item.id === bot.id);
+    if (snapshot.readOnly || !current2 || (current2.instructions ?? "") !== base) return fail2(caption("说明已在别处修改或当前只读，请重新打开档案。", "Read-only or instructions changed. Reopen the profile."));
+    wait(true);
+    fail2("");
+    try {
+      await env.actions.updateBot(bot.id, { instructions: next });
+      reset(next);
+    } catch (e) {
+      fail2(e.message);
+    } finally {
+      wait(false);
+    }
+  };
+  return (0, import_react59.createElement)(
+    "section",
+    { className: "bt-board-box bt-mem-editor bt-mem-profile" },
+    (0, import_react59.createElement)("small", null, caption("两部分共同构成此 Bot 的说明。旧说明原样显示在角色栏，保存不会修改工作区文件。", "Both sections form the Bot instructions. Existing text starts in Role. No workspace files are changed.")),
+    (0, import_react59.createElement)(
+      "label",
+      null,
+      caption("角色与风格", "Role and voice") + "  ·  SOUL.md",
+      (0, import_react59.createElement)("textarea", { value: role, disabled: locked || busy, rows: 7, onChange: (e) => setRole(e.target.value), placeholder: caption("你是谁，负责什么，怎么和我沟通？", "Purpose, responsibilities and tone") })
+    ),
+    (0, import_react59.createElement)(
+      "label",
+      null,
+      caption("工作规则", "Work rules") + "  ·  AGENTS.md",
+      (0, import_react59.createElement)("textarea", { value: rules, disabled: locked || busy, rows: 7, onChange: (e) => setRules(e.target.value), placeholder: caption("执行步骤、权限边界和需要我确认的操作", "Workflow, boundaries and approvals") })
+    ),
+    error && (0, import_react59.createElement)("div", { role: "alert" }, error),
+    (0, import_react59.createElement)(
+      "footer",
+      null,
+      (0, import_react59.createElement)("small", null, next === base ? caption("已同步", "Saved") : caption("尚未保存", "Unsaved")),
+      button(caption("保存档案", "Save profile"), save, { disabled: locked || busy || next === base, className: primary })
+    )
+  );
+}
+function MemoryHub({ env, roster, revision, initial }) {
+  const [page, go] = (0, import_react59.useState)(initial);
+  const [busy, wait] = (0, import_react59.useState)(false);
+  const [error, fail2] = (0, import_react59.useState)("");
+  const toggle = async (memoryReview) => {
+    wait(true);
+    fail2("");
+    try {
+      await env.actions.setPrefs({ memoryReview });
+    } catch (e) {
+      fail2(e.message);
+    } finally {
+      wait(false);
+    }
+  };
+  const tabs = [
+    ["long", MemoryIcon, caption("长期记忆", "Long-term")],
+    ["short", ClockIcon, caption("短期记忆", "Short-term")],
+    ["review", CalendarIcon, caption("每周回顾", "Weekly review")],
+    ["profile", FileIcon, caption("Bot 档案", "Bot profiles")]
+  ];
+  return (0, import_react59.createElement)(
+    "div",
+    { className: "bt-mem-hub" },
+    (0, import_react59.createElement)(
+      "div",
+      { className: "bt-mem-bar" },
+      (0, import_react59.createElement)("div", { className: "bt-mem-tabs" }, tabs.map(([key, Icon, text]) => (0, import_react59.createElement)("button", { type: "button", key, "data-tab": key, "aria-pressed": page === key, onClick: () => go(key) }, (0, import_react59.createElement)(Icon), text))),
+      roster.memoryReviewAvailable && (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-mode", title: caption("对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。", "After-turn review is separate from Bot memory tools.") },
+        caption("对话后自动整理", "Auto review"),
+        (0, import_react59.createElement)(Switch, { label: caption("对话后自动整理", "Auto review"), on: roster.memoryReview === true, disabled: busy || roster.readOnly, onChange: toggle })
+      )
+    ),
+    error && (0, import_react59.createElement)("div", { role: "alert" }, error),
+    !roster.ready ? "…" : page === "profile" ? (0, import_react59.createElement)(Instructions, { env, roster }) : page === "review" ? (0, import_react59.createElement)(Weekly, { env, roster }) : (0, import_react59.createElement)(Memories, { key: page, roster, actions: env.actions, revision, duration: page })
+  );
+}
+function Memories({ roster, actions, revision, duration }) {
+  const short = duration === "short";
   const [filter, select] = (0, import_react59.useState)("all");
   const [destination, setDestination] = (0, import_react59.useState)("");
   const [library, show2] = (0, import_react59.useState)(null);
@@ -77487,7 +77650,7 @@ function Memories({ roster, actions, revision }) {
   const [busy, wait] = (0, import_react59.useState)(false);
   const [query, search] = (0, import_react59.useState)("");
   const [version2, retry] = (0, import_react59.useState)(0);
-  const [limit, more] = (0, import_react59.useState)(60);
+  const [limit, more] = (0, import_react59.useState)(30);
   const refresh = () => retry((v) => v + 1);
   const targets = [
     ...roster.bots.map(({ id, name: name2, instructions }) => ({ id, name: name2, instructions, scope: "own" })),
@@ -77524,7 +77687,17 @@ function Memories({ roster, actions, revision }) {
       wait(false);
     }
   };
-  const visible = (0, import_react59.useMemo)(() => library?.rows.filter((row) => (filter === "all" || scopeKey(row) === filter) && [row.text, row.topic, scopeLabel2(row)].join(" ").toLowerCase().includes(query.trim().toLowerCase())), [library, filter, query]);
+  const { visible, counts: counts2 } = (0, import_react59.useMemo)(() => {
+    const counts3 = /* @__PURE__ */ new Map();
+    const q2 = query.trim().toLowerCase();
+    const visible2 = (library?.rows ?? []).filter((row) => {
+      if (!!row.until !== short || ![row.text, row.topic, row.source, originLabel(row.source), scopeLabel2(row)].join(" ").toLowerCase().includes(q2)) return false;
+      const id = scopeKey(row);
+      for (const k of ["all", id]) counts3.set(k, (counts3.get(k) ?? 0) + 1);
+      return filter === "all" || id === filter;
+    });
+    return { visible: visible2, counts: counts3 };
+  }, [library, short, query, filter]);
   const disabled = roster.readOnly || busy;
   const picker = (0, import_react59.createElement)(
     "label",
@@ -77532,81 +77705,126 @@ function Memories({ roster, actions, revision }) {
     caption("保存到", "Save to"),
     (0, import_react59.createElement)(SelectMenu, { label: caption("保存到", "Save to"), value: destination, disabled, onChange: setDestination, options: options(scopes) })
   );
+  const heading = short ? caption("短期记忆", "Short-term memory") : caption("长期记忆", "Long-term memory");
+  const choose = (id) => {
+    select(id);
+    more(30);
+    remove(null);
+    fail2("");
+  };
+  const sources = [{ value: "all", label: caption("全部范围", "All scopes") }, ...options(scopes)];
   return (0, import_react59.createElement)(
     "div",
     { className: "bt-mem-page" },
     (0, import_react59.createElement)(
       "div",
       { className: "bt-board-line bt-mem-tools" },
-      (0, import_react59.createElement)("strong", null, caption("长期记忆", "Long-term memory") + (library ? " · " + library.rows.length : "")),
+      (0, import_react59.createElement)("div", { className: "bt-mem-heading" }, (0, import_react59.createElement)("strong", null, heading), library && (0, import_react59.createElement)("span", null, visible.length)),
       !editing && (0, import_react59.createElement)(
         "div",
         { className: "bt-mem-scopes" },
-        button(caption("导入 Markdown", "Import Markdown"), () => start("import"), { disabled: disabled || !targets.length }),
+        button(caption("导入 Markdown", "Import Markdown"), () => start("import"), { disabled: disabled || !targets.length }, FileIcon),
         button(caption("新增记忆", "Add memory"), () => start("new"), { disabled: disabled || !targets.length, className: primary }, PlusIcon)
       )
     ),
+    (0, import_react59.createElement)("small", { className: "bt-mem-caption" }, short ? caption("自动整理和 Bot 工具新增的记忆最多保留 7 天。期间可供对话使用，到期后不再自动引用。", "Automatic and Bot tool additions are available for up to 7 days. Keep an entry to make it permanent.") : caption("长期记忆没有到期日。这里保留了升级前的记录，旧记录可能来自自动整理或 Bot 工具。", "No expiry. Earlier records can include automatic reviews and Bot tool writes.")),
     library?.failed.length > 0 && (0, import_react59.createElement)("div", { role: "alert" }, caption("未能读取部分记忆 · ", "Could not load · ") + library.failed.join("、"), button(caption("重试", "Retry"), refresh)),
     error && (0, import_react59.createElement)("div", { role: "alert" }, error),
     editing && !target2 && typeof editing === "string" && button(caption("目标已变更，返回", "Target changed, back"), () => edit(null)),
-    editing === "import" && target2 && (0, import_react59.createElement)(ImportProfile, { picker, target: target2, actions, refresh, locked: disabled, close: () => edit(null) }),
+    editing === "import" && target2 && (0, import_react59.createElement)(ImportProfile, { picker, target: target2, actions, refresh, duration, locked: disabled, close: () => edit(null) }),
     editing === "new" && target2 && (0, import_react59.createElement)(Editor, {
-      title: caption("新增记忆", "Add memory"),
+      title: caption("新增", "New ") + heading,
       cancel: () => edit(null),
       busy: disabled,
-      save: (text) => change(() => actions.memoryAdd(target2.id, target2.scope, text))
+      save: (text) => change(async () => {
+        const { entries: entries3 } = await actions.memoryView(target2.id);
+        if (!await keepMemory(actions, target2, entries3, text, duration, "manual")) throw new Error(caption("该范围已有相同记忆。", "Already saved in this scope."));
+      })
     }, picker),
+    editing?.key && (0, import_react59.createElement)(Editor, {
+      key: editing.key,
+      title: caption("编辑记忆 · ", "Edit · ") + scopeLabel2(editing),
+      initial: editing.text,
+      cancel: () => edit(null),
+      busy: disabled,
+      save: (text) => change(() => actions.memoryEdit(editing.owner, editing, text, void 0, "manual"))
+    }),
     !editing && (0, import_react59.createElement)(
       "div",
-      { className: "bt-mem-filters" },
-      (0, import_react59.createElement)("input", { type: "search", placeholder: caption("搜索内容、Bot 或群聊", "Search text, Bots and groups"), value: query, onChange: (e) => {
-        search(e.target.value);
-        more(60);
-      } }),
-      (0, import_react59.createElement)(SelectMenu, {
-        value: filter,
-        label: caption("记忆范围", "Memory scope"),
-        onChange: (value) => {
-          select(value);
-          more(60);
-          remove(null);
-        },
-        options: [{ value: "all", label: caption("全部记忆", "All memories") }, ...options(scopes)]
-      })
-    ),
-    !library && (0, import_react59.createElement)("small", null, caption("正在读取…", "Loading…")),
-    !visible?.length && visible && !editing && !library.failed.length && (0, import_react59.createElement)(
-      "small",
-      null,
-      query || filter !== "all" ? caption("没有匹配的记忆", "No matches") : caption("还没有记忆。可以新增、导入 Markdown 或从每周回顾中保留。", "Add a memory, import Markdown or review your week.")
-    ),
-    (0, import_react59.createElement)("div", { className: "bt-library-grid" }, visible?.slice(0, limit).map((row) => editing?.key === row.key ? (0, import_react59.createElement)(Editor, {
-      key: row.key,
-      title: caption("编辑记忆 · ", "Edit · ") + scopeLabel2(row),
-      initial: row.text,
-      cancel: () => edit(null),
-      busy: disabled,
-      save: (text) => change(() => actions.memoryEdit(row.owner, row, text))
-    }) : (0, import_react59.createElement)(
-      "article",
-      { key: row.key, className: "bt-library-row" },
-      (0, import_react59.createElement)("div", { className: "bt-board-line" }, (0, import_react59.createElement)("small", null, scopeLabel2(row)), (0, import_react59.createElement)("time", null, row.added)),
-      (row.pinned || row.topic) && (0, import_react59.createElement)("small", null, [row.pinned && caption("置顶", "Pinned"), row.topic].filter(Boolean).join(" · ")),
-      (0, import_react59.createElement)("div", { className: "bt-library-content" }, row.text),
-      /\.m(?:d|arkdown)\b/i.test(row.text) && (0, import_react59.createElement)("small", null, caption("含文件引用 · 仅保存了上方文字。可导入 Markdown 正文。", "File reference · Only this text is stored. Import the Markdown to include its contents.")),
-      !editing && !roster.readOnly && (0, import_react59.createElement)("footer", null, deleting === row.key ? [
-        button(caption("取消", "Cancel"), () => remove(null), { key: "no", disabled }),
-        button(caption("确认删除", "Confirm deletion"), () => change(() => actions.memoryForget(row.owner, row)), { key: "yes", disabled })
-      ] : [
-        button(caption("编辑", "Edit"), () => {
-          edit(row);
-          remove(null);
-          fail2("");
-        }, { key: "edit", disabled }),
-        button(caption("删除", "Delete"), () => remove(row.key), { key: "del", disabled })
-      ])
-    ))),
-    visible?.length > limit && button(caption("显示更多", "Show more"), () => more((n) => n + 60))
+      { className: "bt-mem-layout" },
+      (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-index" },
+        (0, import_react59.createElement)("div", { className: "bt-mem-search" }, (0, import_react59.createElement)(SearchIcon), (0, import_react59.createElement)("input", { type: "search", placeholder: caption("搜索记忆或来源", "Find memory or origin"), value: query, onChange: (e) => {
+          search(e.target.value);
+          more(30);
+        } })),
+        (0, import_react59.createElement)("div", { className: "bt-mem-narrow" }, (0, import_react59.createElement)(SelectMenu, { value: filter, label: caption("记忆范围", "Scope"), onChange: choose, options: sources })),
+        (0, import_react59.createElement)("div", { className: "bt-mem-owners" }, sources.map(({ value, label: label2 }) => (0, import_react59.createElement)(
+          "button",
+          { type: "button", key: value, title: label2, "aria-pressed": value === filter, onClick: () => choose(value) },
+          (0, import_react59.createElement)("span", null, label2),
+          (0, import_react59.createElement)("small", null, counts2.get(value) ?? 0)
+        )))
+      ),
+      (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-notes" },
+        !library ? (0, import_react59.createElement)("small", null, caption("正在读取…", "Loading…")) : !visible.length && (0, import_react59.createElement)(
+          "div",
+          { className: "bt-mem-empty" },
+          (0, import_react59.createElement)(short ? ClockIcon : MemoryIcon),
+          query || filter !== "all" ? caption("没有匹配的记忆", "No matches") : short ? caption("暂无有效的短期记忆", "No active short-term memories") : caption("从短期记忆或每周回顾中保留一条记忆。", "Keep a short-term entry or review your week.")
+        ),
+        visible.slice(0, limit).map((row) => (0, import_react59.createElement)(
+          "details",
+          { key: row.key, className: "bt-mem-note" },
+          (0, import_react59.createElement)(
+            "summary",
+            null,
+            (0, import_react59.createElement)(
+              "span",
+              { className: "bt-mem-meta" },
+              (0, import_react59.createElement)("b", null, scopeLabel2(row)),
+              (0, import_react59.createElement)("span", null, originLabel(row.source)),
+              row.pinned && (0, import_react59.createElement)("span", null, caption("置顶", "Pinned")),
+              row.topic && (0, import_react59.createElement)("span", null, row.topic),
+              (0, import_react59.createElement)("time", null, short ? caption("有效至 ", "Through ") + row.until : row.added),
+              (0, import_react59.createElement)(ChevronDownIcon)
+            ),
+            (0, import_react59.createElement)("span", { className: "bt-mem-text" }, row.text)
+          ),
+          (0, import_react59.createElement)(
+            "div",
+            { className: "bt-mem-detail" },
+            (0, import_react59.createElement)(
+              "div",
+              { className: "bt-mem-trace" },
+              ["auto", "tool", "chat"].includes(originOf(row.source)) && (0, import_react59.createElement)("small", null, row.source.replace(/^(auto|tool) /, "")),
+              (0, import_react59.createElement)(WriteHistory, { row, actions })
+            ),
+            /\.m(?:d|arkdown)\b/i.test(row.text) && (0, import_react59.createElement)("small", null, caption("文件引用只保存路径，未读取文件正文。", "File references do not include file contents.")),
+            !roster.readOnly && (0, import_react59.createElement)("footer", null, deleting === row.key ? [
+              button(caption("取消", "Cancel"), () => remove(null), { key: "no", disabled }),
+              button(caption("确认删除", "Confirm deletion"), () => change(() => actions.memoryForget(row.owner, row)), { key: "yes", disabled })
+            ] : [
+              button(caption("编辑", "Edit"), () => {
+                edit(row);
+                remove(null);
+                fail2("");
+              }, { key: "edit", disabled }, PencilIcon),
+              button(caption("删除", "Delete"), () => remove(row.key), { key: "del", disabled }),
+              button(
+                short ? caption("转为长期记忆", "Keep permanently") : caption("转为短期记忆 · 7 天", "Keep for 7 days"),
+                () => change(() => actions.memoryEdit(row.owner, row, row.text, short ? "long" : "short")),
+                { key: "move", disabled, className: short ? primary : "bt-board-btn" }
+              )
+            ])
+          )
+        )),
+        visible.length > limit && button(caption("显示更多", "Show more"), () => more((n) => n + 30))
+      )
+    )
   );
 }
 function Heart() {
@@ -77803,9 +78021,7 @@ function Weekly({ env, roster }) {
         const id = source.owner ?? owner(roster);
         if (!id) throw new Error(caption("请等待 Bot 启动", "Wait for Bot startup"));
         const view = await env.actions.memoryView(id);
-        if (!view.entries.some((row) => row.scope === source.scope && !row.expired && row.text === text)) {
-          await env.actions.memoryAdd(id, source.scope, text);
-        }
+        await keepMemory(env.actions, { id, scope: source.scope }, view.entries, text, "long", "weekly");
         count((n) => n + 1);
       }
       const seen = decisions();
@@ -77843,7 +78059,7 @@ function Weekly({ env, roster }) {
         } })
       )
     ),
-    (0, import_react59.createElement)("small", null, caption("按需在本机筛选你明确表达的偏好。普通会话的建议由全部 Bot 共享，Bot 和群聊的建议只保留在各自范围。", "Find explicit preferences locally in your own messages. Ordinary chats suggest shared memories. Bot and group suggestions stay separate.")),
+    (0, import_react59.createElement)("small", null, caption("从选中的会话筛选近 7 天的偏好，点「保留」或右滑才写入长期记忆。普通会话存入全体共享，Bot 和群聊各自保存。", "Review preferences from selected chats. Keep or swipe right to save permanently. Ordinary chats suggest shared memories. Bot and group suggestions stay separate.")),
     error && (0, import_react59.createElement)("div", { role: "alert" }, error),
     items === null ? (0, import_react59.createElement)(
       "section",
@@ -79464,8 +79680,7 @@ function Dashboard({ env }) {
   };
   const tabs = [
     ["overview", label("看板", "Overview")],
-    ["memory", label("长期记忆", "Long-term memory")],
-    ["review", label("每周回顾", "Weekly review")],
+    ["memory", label("记忆", "Memory")],
     ["schedule", t("Scheduled tasks")],
     ...dashboard?.extra ? [["extra", dashboard.label]] : [],
     ["settings", label("设置", "Settings")]
@@ -79482,13 +79697,12 @@ function Dashboard({ env }) {
       button2("bt-board-btn", refresh, label("刷新", "Refresh"), RefreshIcon, { disabled: busy }),
       button2("bt-board-btn", env.closeBoard, null, CloseIcon, { "aria-label": label("返回会话", "Back to chat") })
     ),
-    (0, import_react63.createElement)("nav", null, tabs.map(([key, text]) => button2("", () => go(key), text, null, { key, "data-tab": key, "aria-current": tab === key ? "page" : void 0 }))),
+    (0, import_react63.createElement)("nav", null, tabs.map(([key, text]) => button2("", () => go(key), text, null, { key, "data-tab": key, "aria-current": (tab === "review" ? "memory" : tab) === key ? "page" : void 0 }))),
     (0, import_react63.createElement)(
       "div",
       { className: "bt-board-body", key: tab },
       tab === "overview" && (0, import_react63.createElement)(Overview, { env, roster, schedule, go }),
-      tab === "memory" && (0, import_react63.createElement)(Memories, { roster, actions, revision }),
-      tab === "review" && (roster.ready ? (0, import_react63.createElement)(Weekly, { env, roster }) : "…"),
+      (tab === "memory" || tab === "review") && (0, import_react63.createElement)(MemoryHub, { env, roster, revision, initial: tab === "review" ? "review" : "long" }),
       tab === "schedule" && (0, import_react63.createElement)(Agenda, { schedule, roster, actions, full: true }),
       tab === "extra" && (0, import_react63.createElement)(dashboard.extra),
       tab === "settings" && (0, import_react63.createElement)(
@@ -79594,6 +79808,56 @@ var BOARD_CSS = `
 }
 `;
 var MEMORY_CSS = `
+.bt-mem-hub{max-width:1120px;margin:0 auto;--mem-tint:color-mix(in srgb,var(--bt-accent) 14%,transparent)}
+.bt-mem-bar,.bt-mem-heading,.bt-mem-tabs,.bt-mem-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bt-mem-bar{justify-content:space-between;gap:14px;margin:0 auto 22px;max-width:1080px}
+.bt-mem-bar .bt-mem-mode{font-size:12px;color:var(--bb-muted)}
+.bt-mem-tabs{gap:4px;padding:4px;background:var(--bb-fill);border-radius:12px}
+.bt-board .bt-mem-tabs button{padding:7px 12px;color:var(--bb-muted);border-radius:8px}
+.bt-board .bt-mem-tabs button[aria-pressed=true]{color:var(--bb-ink);background:var(--mem-tint);font-weight:600}
+.bt-mem-tabs [aria-pressed=true] svg{color:var(--bb-blue)}
+.bt-mem-heading strong{font-size:19px}
+.bt-mem-heading span{font-weight:600;color:var(--bb-blue);background:var(--mem-tint);border-radius:6px;padding:1px 7px}
+.bt-mem-caption{margin-top:-12px}
+.bt-mem-layout{display:grid;grid-template-columns:minmax(180px,22%) minmax(0,1fr);gap:26px;align-items:start;margin-top:8px}
+.bt-mem-index{position:sticky;top:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.bt-mem-search{position:relative;display:flex;align-items:center}
+.bt-mem-search svg{position:absolute;left:11px;width:15px;height:15px;color:var(--bb-muted)}
+.bt-mem-page .bt-mem-search input[type=search]{padding-inline-start:34px}
+.bt-mem-owners{max-height:56vh;overflow:auto;scrollbar-width:thin}
+.bt-board .bt-mem-owners button{justify-content:space-between;width:100%;padding:9px 12px;border-radius:8px;color:var(--bb-muted);margin-bottom:2px}
+.bt-mem-owners button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bt-mem-owners button:hover,.bt-mem-note:hover{background:var(--bb-fill)}
+.bt-board .bt-mem-owners button[aria-pressed=true]{background:var(--mem-tint);color:var(--bb-blue);font-weight:600}
+.bt-mem-narrow{display:none}
+.bt-mem-notes{border:1px solid var(--bb-rule);border-radius:12px;background:color-mix(in srgb,var(--bb-ink) 2%,transparent);overflow:hidden}
+.bt-mem-empty,.bt-mem-notes>small{padding:54px 18px;text-align:center;color:var(--bb-muted)}
+.bt-mem-empty svg{width:32px;height:32px;display:block;margin:0 auto 12px;color:var(--bb-blue)}
+.bt-mem-note+.bt-mem-note{border-top:1px solid var(--bb-rule)}
+.bt-mem-notes .bt-mem-note summary{list-style:none;padding:17px 21px;display:grid;gap:8px}
+.bt-mem-meta{font-size:12px;color:var(--bb-muted);gap:6px 12px;overflow-wrap:anywhere}
+.bt-mem-meta b{font-size:13px;color:var(--bb-blue)}
+.bt-mem-meta time{margin-inline-start:auto}
+.bt-mem-meta svg{width:14px;height:14px}
+.bt-mem-note[open] .bt-mem-meta svg{transform:rotate(180deg)}
+.bt-mem-text{font-size:15px;line-height:1.75;overflow-wrap:anywhere;user-select:text}
+.bt-mem-note:not([open]) .bt-mem-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bt-mem-note[open]{background:var(--bb-fill);box-shadow:inset 3px 0 var(--bb-blue)}
+.bt-mem-detail{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 21px 14px;overflow-wrap:anywhere}
+.bt-mem-detail footer{margin:0 0 0 auto}
+.bt-mem-trace{display:grid;justify-items:start;gap:4px}
+.bt-mem-trace .bt-board-btn{color:var(--bb-blue);font-size:12px;background:none;border:0;padding:0;min-height:24px}
+.bt-mem-profile label{display:grid;gap:8px;color:var(--bb-blue)}
+.bt-mem-profile label textarea{color:var(--bb-ink)}
+@container (max-width:760px){
+.bt-mem-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+.bt-mem-index{grid-template-columns:1fr minmax(105px,36%);gap:8px;position:static}
+.bt-mem-owners{display:none}
+.bt-mem-narrow{display:grid;min-width:0}
+.bt-mem-notes .bt-mem-note summary{padding:13px 14px}
+.bt-mem-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}
+.bt-mem-tabs button{justify-content:center}
+}
 .bt-mem-page{display:grid;gap:12px;max-width:1080px;margin-inline:auto;grid-template-columns:minmax(0,1fr)}
 .bt-mem-page>small{line-height:1.7}
 .bt-mem-page .bt-board-btn[aria-pressed=true],.bt-mem-page .bt-mem-primary{background:var(--bt-accent);color:var(--bt-accent-ink)}
@@ -79605,7 +79869,6 @@ var MEMORY_CSS = `
 .bt-mem-page footer{justify-content:flex-end}
 .bt-mem-page fieldset{border:none;margin:0;padding:0;min-width:0}
 .bt-mem-page .bt-sel{justify-content:space-between;background:var(--bt-card);color:var(--bb-ink);font:inherit;min-width:0;max-width:100%;padding:8px 12px;border:1px solid var(--bb-rule);border-radius:8px}
-.bt-mem-filters{display:grid;gap:12px;grid-template-columns:1fr minmax(140px,30%);margin-bottom:6px}
 .bt-library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:14px}
 .bt-library-row{background:var(--bb-fill);border:1px solid var(--bb-rule);padding:18px 20px;border-radius:12px;min-width:0;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
 .bt-library-row>.bt-board-line small:first-child{color:var(--bb-blue);font-weight:600;font-size:13px}
@@ -79646,7 +79909,7 @@ var MEMORY_CSS = `
 .bt-board .bt-deck-actions button:hover{background:color-mix(in srgb,var(--choice) 16%,transparent)}
 @container (max-width:440px){.bt-board .bt-deck-actions button{padding:9px}.bt-deck-stack article{padding:16px}}
 .bt-mem-page .bt-mem-primary:hover{color:var(--bt-accent-ink);filter:brightness(1.1)}
-@container (max-width:520px){.bt-mem-filters{grid-template-columns:1fr}.bt-library-row{padding:12px}}
+@container (max-width:520px){.bt-library-row{padding:12px}}
 .bt-mem-page summary{cursor:pointer;padding-block:14px}
 .bt-mem-pick{max-height:44vh;overflow:auto}
 .bt-mem-pick label{display:flex;gap:10px;align-items:center;border-top:1px solid var(--bb-rule);padding:10px 4px;cursor:pointer}

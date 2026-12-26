@@ -1500,6 +1500,34 @@ for (const [label, message, saved, expectedCalls] of [
   })
 }
 
+test('Native memory limits new automatic and tool entries, protects permanent entries and supports promotion', async t => {
+  const history = { b2: [{ event: { seq: 20, type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Use plain language.' }] } } }] }
+  const replies = [JSON.stringify({ changes: [
+    { op: 'remove', entry: 1 }, { op: 'add', text: 'Use plain language' },
+  ] })]
+  const { ctx, tool, call, stop } = start({ replies, history, config: { memoryReviewDelayMs: 0, nativeMemory: true } })
+  t.after(() => stop())
+  const target = { botId: 'b2', scope: 'own' }
+  const view = async () => (await call('memory-view', target)).value.entries
+  await call('memory-add', { ...target, text: 'Keep examples', origin: 'weekly', duration: 'long' })
+  ctx.emit('agent/status', { agent: { id: 'b2' }, status: 'idle' })
+  await reviewed(call)
+  await tool('bot_remember', { text: 'Use headings', until: '2099-12-31' }, 'b2')
+  const entries = await view()
+  assert.equal(entries.find(e => e.source === 'weekly review').until, null)
+  const historyRows = (await call('memory-history', { botId: 'b2' })).value.rows
+  for (const kind of ['auto', 'tool']) {
+    const row = entries.find(e => e.source.startsWith(kind + ' '))
+    const record = historyRows.find(item => item.entryId === row.id)
+    assert.equal(record.auto, kind === 'auto')
+    assert.equal(record.userWrite, false)
+    assert.equal(Date.parse(row.until) - Date.parse(row.added), 6 * 86400000)
+    const saved = await call('memory-edit', { ...target, text: row.text, next: row.text, duration: 'long' })
+    assert.equal(saved.ok, true)
+    assert.equal((await view()).find(e => e.id === row.id && e.source === row.source).until, null)
+  }
+})
+
 test('when a turn ends, the memory review keeps what the user said, through the same rules', async (t) => {
   const history = {
     b2: [

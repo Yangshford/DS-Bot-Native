@@ -8,6 +8,7 @@
 export { name, inject } from './src/host/entry.js'
 
 export async function apply(ctx, config = {}) {
+  config = { ...config, nativeMemory: true }
   const host = await import('./index.js')
   const explicitEnabled = config.codeMode?.enabled === true
   let codeMode

@@ -1,5 +1,43 @@
 // Matches MEMORY_LIMITS.entry in host/memory-entries.js. Each memory is one line.
 export const entryLimit = 300
+
+export function originOf(source) {
+  if (source === 'weekly review') return 'weekly'
+  if (source === 'markdown import') return 'import'
+  if (source === 'manual entry') return 'manual'
+  if (source === 'memory panel') return 'panel'
+  if (/^auto(?: |$)/.test(source)) return 'auto'
+  if (source?.startsWith('tool ')) return 'tool'
+  if (/^(part|group|task) /.test(source)) return 'chat'
+  return 'unknown'
+}
+
+// Keep an existing single instructions document intact until its owner edits it.
+const divider = '\n\n## AGENTS.md\n\n'
+export function splitInstructions(text) {
+  if (text.startsWith(divider.trimStart())) return ['', text.slice(divider.trimStart().length)]
+  const at = text.indexOf(divider)
+  return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + divider.length)]
+}
+export const instructionsOf = (role, rules) => rules.trim() ? role + (role ? divider : divider.trimStart()) + rules : role
+
+export function historyMatch(rows, entry) {
+  const row = rows.find(item => item.scope === entry.scope && item.entryId === entry.id)
+  if (!row || row.restored || row.op === 'remove' || row.text !== entry.text) return null
+  return row
+}
+
+// The host deduplicates even expired rows. Refresh in place instead of reporting
+// a successful add for a row that would remain expired or temporary.
+export async function keepMemory(actions, target, entries, text, duration, origin) {
+  const normalized = value => value.trim().replace(/\s+/g, ' ').toLowerCase()
+  const previous = entries.find(e => e.scope === target.scope && normalized(e.text) === normalized(text))
+  if (!previous) await actions.memoryAdd(target.id, target.scope, text, duration, origin)
+  else if (previous.expired || (duration === 'long' && previous.until)) {
+    await actions.memoryEdit(target.id, previous, previous.text, duration, origin)
+  } else return false
+  return true
+}
 export const oneLine = text => text.replace(/\s+/g, ' ').trim().replace(/^(?:[-*•]\s+)+/, '')
 
 export function splitProfile(markdown) {

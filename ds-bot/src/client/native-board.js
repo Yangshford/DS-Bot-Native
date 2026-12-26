@@ -1,6 +1,6 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
 import { ChiefEntry } from './native-chief.js'
-import { Memories, Weekly } from './native-memory.js'
+import { MemoryHub } from './native-memory.js'
 import { language, t } from './i18n.js'
 import { isMainOf } from './sources.js'
 import { memberStates } from './native-threads.js'
@@ -149,8 +149,8 @@ export function Dashboard({ env }) {
     catch (error) { actions.reportError(error, 'dashboard') }
     finally { setBusy(false) }
   }
-  const tabs = [['overview', label('看板', 'Overview')], ['memory', label('长期记忆', 'Long-term memory')],
-    ['review', label('每周回顾', 'Weekly review')], ['schedule', t('Scheduled tasks')],
+  const tabs = [['overview', label('看板', 'Overview')], ['memory', label('记忆', 'Memory')],
+    ['schedule', t('Scheduled tasks')],
     ...(dashboard?.extra ? [['extra', dashboard.label]] : []), ['settings', label('设置', 'Settings')]]
   return h('div', { className: 'bt-board' },
     h('header', { className: 'bt-board-line' },
@@ -159,11 +159,10 @@ export function Dashboard({ env }) {
       roster.ready && !roster.readOnly && chief && h(ChiefEntry, { key: chief.id, env, bot: chief }),
       button('bt-board-btn', refresh, label('刷新', 'Refresh'), RefreshIcon, { disabled: busy }),
       button('bt-board-btn', env.closeBoard, null, CloseIcon, { 'aria-label': label('返回会话', 'Back to chat') })),
-    h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': tab === key ? 'page' : undefined }))),
+    h('nav', null, tabs.map(([key, text]) => button('', () => go(key), text, null, { key, 'data-tab': key, 'aria-current': (tab === 'review' ? 'memory' : tab) === key ? 'page' : undefined }))),
     h('div', { className: 'bt-board-body', key: tab },
       tab === 'overview' && h(Overview, { env, roster, schedule, go }),
-      tab === 'memory' && h(Memories, { roster, actions, revision }),
-      tab === 'review' && (roster.ready ? h(Weekly, { env, roster }) : '…'),
+      (tab === 'memory' || tab === 'review') && h(MemoryHub, { env, roster, revision, initial: tab === 'review' ? 'review' : 'long' }),
       tab === 'schedule' && h(Agenda, { schedule, roster, actions, full: true }),
       tab === 'extra' && h(dashboard.extra),
       tab === 'settings' && h('div', { className: 'bt-board-grid' },
