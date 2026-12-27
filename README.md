@@ -1,5 +1,9 @@
 # DS Bot 原生侧栏版
 
+## 1.0.0-rc.2 · DSH 0.4 兼容更新
+
+适配 DSH 0.4.0-rc.1 的 Cordis 子服务命名，修复看板与会话入口无法挂载的问题。继续支持旧版属性与点号服务。任务台、分身和知识库保留原有数据格式。
+
 ## 1.0.0-rc.1 · Chief 任务台
 
 Chief 可以自审、咨询一位专家，或由项目经理组织开发和独立测试。看板显示原始要求、派发次数、执行回执和审核依据。自动认领任务和创建团队默认关闭。详见[使用、权限边界与复测](ds-bot/docs/native-chief-work.md)。
@@ -54,7 +58,7 @@ Chief 可以自审、咨询一位专家，或由项目经理组织开发和独�
     cd ..
     node scripts/pack-dsh-offline.mjs dist
 
-在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-1.0.0-rc.1.tgz。避免同时启用包含同一套 Bot 的其他插件。
+在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-1.0.0-rc.2.tgz。避免同时启用包含同一套 Bot 的其他插件。
 
 ## 已发布的稳定版
 
