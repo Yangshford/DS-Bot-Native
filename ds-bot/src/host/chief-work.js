@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
-const roles = {
-  manager: ['项目经理', '负责拆解需求、协调开发与独立测试。用 delegate_work 顺序派发，按原验收条件汇总结果和未决风险，交给 Chief 审核。'],
-  developer: ['开发', '负责实现、说明改动及自测证据。不可代替独立测试验收。'],
-  tester: ['测试', '独立验证交付物，列出验收条件、实际结果、失败用例及残留风险。'],
-}
+import { roles as templates } from '../shared/native-roles.js'
+
+const roles = { manager: templates.manager, developer: templates.developer, tester: templates.tester }
 const kinds = ['question', 'review', 'task', 'project']
 const done = new Set(['approved', 'declined'])
 const defaults = { auto: false, create: false, limit: 2, filter: '' }

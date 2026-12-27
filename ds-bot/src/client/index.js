@@ -94,6 +94,7 @@ import { MEMBER_CSS } from './member-status.js'
 import { APPROVAL_CARD_CSS } from './approval-card.js'
 import { TASK_CSS } from './task-board.js'
 import { DELEGATIONS_CSS } from './group-delegations.js'
+import { GROUP_PANEL_CSS, installGroupPanel } from './native-group.js'
 import { GROUP_ACTIVITY_CSS } from './group-activity.js'
 import { GOAL_CSS } from './goal.js'
 import { BotMention, USER_MESSAGE_CSS, UserMessageCell, canDrawUserMessages, installUserBubble } from './user-message.js'
@@ -1057,6 +1058,7 @@ export function apply(ctx, options) {
     [APPROVAL_CARD_CSS, 'approvals'],
     [TASK_CSS, 'tasks'],
     [DELEGATIONS_CSS, 'delegations'],
+    [GROUP_PANEL_CSS, 'group-panel'],
     [GROUP_ACTIVITY_CSS, 'group-activity'],
     [PASTE_CSS + DSH_PASTE_CSS, 'paste'],
     [OPENING_CSS, 'opening'],
@@ -1071,6 +1073,7 @@ export function apply(ctx, options) {
   ]
   // Keep the additive rows and dialogs available from ordinary chats. Only our own
   // selectors and variables survive here. Session overrides have a shorter lifetime.
+  ctx.effect(() => installGroupPanel(ctx, { roster, work, computer, actions }), 'ds-bot: group panel')
   ctx.effect(() => installNativeSidebar(ctx, { dashboard: options?.dashboard, pull, prefs: nativePrefs, roster, actions, ui, surface, work, botCompletions, status: sessionStatus.source }), 'ds-bot: native sidebar')
   for (const [css, tag] of SHELL_SHEETS) {
     ctx.effect(() => installCompiledStyles(botOwnCss(css), tag), 'ds-bot: ' + tag)

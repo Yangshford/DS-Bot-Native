@@ -1,3 +1,4 @@
+import { coordinationRule } from '../shared/native-roles.js'
 // Prompt: one section whose text depends only on the rendering Session's own Bot
 // record, so the prefix stays byte-stable across turns and roster changes.
 import { join } from 'node:path'
@@ -69,6 +70,7 @@ export function install(rt) {
     const self = rt.selfOf(id)
     const bot = rt.botOf(self)
     if (bot !== undefined) {
+      const coordination = coordinationRule(bot)
       const main = rt.isMainForTurn?.(id) ?? rt.isMain(self)
       return [
         '# Your identity',
@@ -76,6 +78,7 @@ export function install(rt) {
         bot.instructions ? `\n${bot.instructions}` : '',
         ...(rt.chiefContext ? [rt.chiefContext(id, self)].filter(Boolean) : []),
         ...(main ? ['', MAIN_RULES] : []),
+        ...(coordination ? [coordination] : []),
       ].join('\n')
     }
     const room = rt.roomOf(id)

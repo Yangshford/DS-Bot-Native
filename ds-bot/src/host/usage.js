@@ -1,3 +1,4 @@
+import { hasHistory, historyPage } from './native-history.js'
 // Usage ledger: the tokens each model call in this DSH spent, for the Usage page.
 //
 // A call that a Session logs (one assistant settlement per attempt) is read from that
@@ -831,7 +832,7 @@ export function install(rt) {
     let beforeSeq
     for (let reached = false; !reached;) {
       if (disposed || book !== ledger) return
-      const page = await ctx.sessionController.page({
+      const page = await historyPage(ctx.sessionController, {
         address,
         throughSeq: through,
         ...(beforeSeq === undefined ? {} : { beforeSeq }),
@@ -1396,7 +1397,7 @@ export function install(rt) {
   const scheduleTurnSync = (sessionId) => {
     if (disposed || rt.readOnly?.() !== undefined || typeof sessionId !== 'string' || sessionId === '') return
     const hasReader = typeof optionalService('sessionQuery')?.observeSession === 'function'
-      || (typeof ctx.sessionController?.projections === 'function' && typeof ctx.sessionController?.page === 'function')
+      || (typeof ctx.sessionController?.projections === 'function' && hasHistory(ctx.sessionController))
     if (!hasReader) return
     if (unreadable.has(sessionId)) return
     if (turnSyncing.has(sessionId)) {

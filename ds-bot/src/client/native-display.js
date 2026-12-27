@@ -1,3 +1,4 @@
+import { roleOf } from '../shared/native-roles.js'
 import { folderList } from './native-categories.js'
 
 export const chatWidths = { standard: '880px', wide: '1120px', full: '100%' }
@@ -67,18 +68,50 @@ export const sidebarOrderCss = `
 :has(> .bt-native-team) > [data-co-team-sidebar]{order:-2}
 `
 
-// Share colors across direct and group chats. Sidebar sorting never changes them.
-const tones = ['violet', 'sky', 'tangerine', 'rose', 'green', 'blue', 'yellow', 'magenta', 'cyan', 'red', 'graphite']
+// Reserve distinct hues for the first member of each job, even with identical avatars.
+// Allocate duplicates in stable id order (including teams larger than the ink palette).
+const preferred = { chief: 'rose', manager: 'violet', developer: 'sky', tester: 'tangerine' }
+const tones = ['green', 'blue', 'yellow', 'magenta', 'cyan', 'graphite', 'red', ...Object.values(preferred)]
 const teamTints = new WeakMap()
+function mixedTint(index) {
+  const a = index % tones.length
+  const b = (a + 1 + Math.floor(index / tones.length) % (tones.length - 1)) % tones.length
+  const weight = 58 + (Math.floor(index / (tones.length * (tones.length - 1))) % 20)
+  return 'color-mix(in srgb,var(--bt-ink-' + tones[a] + ') ' + weight + '%,var(--bt-ink-' + tones[b] + '))'
+}
+
+function fallbackTint(id) {
+  let hash = 0
+  for (const c of id) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
+  return mixedTint(hash)
+}
+
 export function senderTint(roster, id) {
-  const team = roster?.bots
-  if (!team) return 'var(--bt-accent)'
+  if (!id) return 'var(--bt-accent)'
+  const team = roster?.bots ?? roster?.byId
+  if (!team) return fallbackTint(id)
   let colors = teamTints.get(team)
   if (!colors) {
-    colors = new Map(team.map(bot => bot.id).sort().map((key, i) =>
-      [key, i < tones.length ? 'var(--bt-ink-' + tones[i] + ')'
-        : 'color-mix(in srgb,var(--bt-ink-' + tones[i % tones.length] + ') 58%,var(--bt-ink-' + tones[(i + 1 + Math.floor(i / tones.length)) % tones.length] + '))']))
+    colors = new Map()
+    const bots = [...new Map(Object.values(team).map(bot => [bot.id, bot])).values()]
+      .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    const used = new Set()
+    const assign = (bot, tone) => {
+      used.add(tone)
+      colors.set(bot.id, 'var(--bt-ink-' + tone + ')')
+    }
+    for (const bot of bots) {
+      const tone = preferred[roleOf(bot)]
+      if (tone && !used.has(tone)) assign(bot, tone)
+    }
+    let extra = 0
+    for (const bot of bots) {
+      if (colors.has(bot.id)) continue
+      const tone = tones.find(value => !used.has(value))
+      if (tone) assign(bot, tone)
+      else colors.set(bot.id, mixedTint(extra++))
+    }
     teamTints.set(team, colors)
   }
-  return colors.get(id) ?? 'var(--bt-accent)'
+  return colors.get(roster.byId?.[id]?.id ?? id) ?? fallbackTint(id)
 }

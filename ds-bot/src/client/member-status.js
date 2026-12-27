@@ -320,7 +320,7 @@ export function memberTasks(room, botId) {
 
 // A member's second line in the group's details: what it is doing here, its most
 // urgent open task here, or its role.
-export function MemberState({ entry, bot, room }) {
+export function MemberState({ entry, bot, room, delegation, showIdle }) {
   if (entry?.state === 'ask') {
     const at = entry.approvals?.[0]?.at ?? entry.computerAsks?.[0]?.at
     return stateLine('bt-member-state bt-mw-ask', at, t('Waiting for your approval'))
@@ -333,6 +333,8 @@ export function MemberState({ entry, bot, room }) {
         `${t(STATUS_KEY[top.status] ?? top.status)} · ${top.goal}`,
         more > 0 ? h('span', { className: 'bt-member-more' }, `+${more}`) : null)
     }
+    if (delegation) return stateLine('bt-member-state', delegation.startedAt, delegation.label)
+    if (showIdle) return stateLine('bt-member-state', undefined, [t('Idle'), bot.role].filter(Boolean).join(' · '))
     return bot.role ? stateLine('bt-member-state', undefined, bot.role) : null
   }
   return stateLine('bt-member-state', entry.doing.since, h(Shimmer, null, `${workPhrase(entry.doing)}…`))

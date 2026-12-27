@@ -1,3 +1,4 @@
+import { historyPage } from './native-history.js'
 // Keep temporary report previews available to the local DSH window. Never
 // accept a caller-supplied filesystem path without matching an assistant event.
 import { createHash } from 'node:crypto'
@@ -94,7 +95,7 @@ export async function replyPreview(rt, id, seq, path) {
   if (cached && raster(cached)) return cached
   // Older replies predate the cache. Only trust the exact stored message,
   // never Markdown supplied by the browser or text pasted by a user.
-  const page = await rt.ctx.sessionController.page({
+  const page = await historyPage(rt.ctx.sessionController, {
     address: { kind: 'session', sessionId: id }, throughSeq: seq, maxMessages: 2,
   }, AbortSignal.timeout(5000))
   const event = page.records.find(row => row.event.seq === seq)?.event

@@ -180,8 +180,8 @@ body[data-bt-layout] .bt-group-name:has(>.bt-lead){
 body[data-bt-layout] .bt-group-msg[data-chain-next]>.bt-group-name .bt-lead{visibility:visible}
 .bt-group-msg[data-chain-prev]:has(>.bt-group-name>.bt-lead){margin-top:14px}
 body[data-bt-layout=bubble] .bt-astack .bt-bubble{
-  background:color-mix(in srgb,var(--bt-sender,var(--bt-accent)) 17%,var(--bt-main));
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bt-sender,var(--bt-accent)) 28%,transparent);
+  background:color-mix(in srgb,var(--bt-sender,var(--bt-accent)) 23%,var(--bt-main));
+  box-shadow:inset 3px 0 var(--bt-sender,var(--bt-accent)),inset 0 0 0 1px color-mix(in srgb,var(--bt-sender,var(--bt-accent)) 28%,transparent);
   border-start-start-radius:4px;padding:10px 15px
 }
 body[data-bt-layout=bubble] .bt-group-msg>.bt-astack{margin-inline-start:31px}
