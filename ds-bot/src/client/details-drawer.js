@@ -15,10 +15,11 @@ import { WorkingFolders } from './folder-menu.js'
 import { MemoryRow } from './memory-panel.js'
 import { ScheduleSummary } from './schedules.js'
 import { useGlide, useMorph } from './motion.js'
-import { MemberApprovals, MemberState, StopMemberWork, StopRoomWork, useMemberWork, workState } from './member-status.js'
+import { teamSnapshot } from './native-team.js'
+import { MemberApprovals, MemberState, memberTasks, StopMemberWork, StopRoomWork, useMemberWork, workState } from './member-status.js'
 import { canSetGoal, goalView, hasGoalAdmin } from './goal-model.js'
 import { PermissionPicker, presetDanger, presetName } from './permission-picker.js'
-import { TaskBoard } from './task-board.js'
+import { TaskBoard, STATUS_KEY } from './task-board.js'
 import { GroupDelegations, memberDelegation } from './group-delegations.js'
 import { ComputerView } from './computer.js'
 import { useEscape } from './overlay-hooks.js'
@@ -167,7 +168,28 @@ function MemberPile({ room, roster }) {
 
 const markOf = entry => (entry?.state === 'ask' ? 'alert' : entry?.state === 'work' ? workState(entry.doing) : 'idle')
 
-function MemberRow({ member, entry, room, roster, actions, delegation, inspect }) {
+const teamLabels = { work: '工作中', ask: '待批准', waiting: '等回复', idle: '未运行' }
+
+function TeamSummary({ team }) {
+  const { counts, tasks, total } = team
+  return h('div', { className: 'bt-team-summary' },
+    h('div', { className: 'bt-team-stats' },
+      Object.entries(counts).map(([state, count]) => count ? h('span', {
+        key: state, className: 'bt-team-state', 'data-state': state,
+      }, count + ' 人' + teamLabels[state]) : null)),
+    total ? h('div', { className: 'bt-team-progress' },
+      h('div', { className: 'bt-team-stats' },
+        h('strong', null, '群任务完成 ' + tasks.done + ' / ' + total),
+        ['active', 'review', 'blocked'].map(key => tasks[key] ? h('span', { key }, t(STATUS_KEY[key]) + ' ' + tasks[key]) : null)),
+      h('div', { className: 'bt-team-bar', 'aria-hidden': true }, Object.entries(tasks).map(([key, count]) =>
+        count ? h('span', { key, 'data-status': key, style: { flexGrow: count } }) : null))) : null)
+}
+
+function MemberRow({ member, flow, room, roster, actions, delegation, inspect }) {
+  const { entry, state, waitingFor } = flow
+  const waiting = [...waitingFor].map(id => roster.byId[id]?.name).filter(Boolean)
+  const tasks = memberTasks(room, member.id)
+  const task = tasks?.top
   const activeHere = entry?.here === true || entry?.approvals.some(item => item.roomId === room.id) || entry?.computerAsks.length > 0
   const activity = activeHere && actions.openGroupActivity
   const label = activity ? t('View {name}’s group activity', { name: member.name }) : t("Open {name}'s chat", { name: member.name })
@@ -181,8 +203,13 @@ function MemberRow({ member, entry, room, roster, actions, delegation, inspect }
         h('span', { className: 'bt-member-text' },
           h('span', { className: 'bt-member-line' },
             h('span', { className: 'bt-member-name' }, member.name),
-            room.admin === member.id ? h('span', { className: 'bt-tag' }, t('Admin')) : null),
-          h(MemberState, { entry, bot: member, room, roster, showIdle: true, delegation }))),
+            room.admin === member.id ? h('span', { className: 'bt-tag' }, t('Admin')) : null,
+            h('span', { className: 'bt-team-state', 'data-state': state }, teamLabels[state])),
+          waiting.length ? h('span', { className: 'bt-team-wait' }, '等待 ' + waiting.join('、') + ' 回复') : null,
+          entry.state !== 'idle' || task || delegation
+            ? h(MemberState, { entry, bot: member, room, roster, delegation, tasks }) : null,
+          task && entry.state !== 'idle' ? h('span', { className: 'bt-team-goal' }, t(STATUS_KEY[task.status]) + ' · ' + task.goal) : null,
+          task?.progress ? h('span', { className: 'bt-team-update' }, '进展 · ' + task.progress) : null)),
       inspect && room.memberSessions?.[member.id] ? h('button', {
         type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => inspect(member.id),
       }, '上下文') : null,
@@ -196,13 +223,15 @@ export function GroupOverview({ room, roster, actions, usage, useWork, useComput
   const members = room.members.map(id => roster.byId[id]).filter(Boolean)
   const { entries } = useMemberWork(room, useWork, useComputer)
   const jobs = useWork?.(value => value.delegations?.[room.id])
+  const team = teamSnapshot(room, entries.filter(entry => roster.byId[entry.id]), jobs)
   return [
     h('div', { key: 'members' },
       h('div', { className: 'bt-members-head' },
         h('div', { className: 'bt-section-title' }, t('Members · {count}', { count: members.length })),
         h(StopRoomWork, { room, entries, actions })),
+      h(TeamSummary, { team }),
       h('div', { className: 'bt-members', role: 'list' }, members.map(member => h(MemberRow, {
-        key: member.id, member, inspect, delegation: memberDelegation(jobs, member.id), entry: entries.find(item => item.id === member.id), room, roster, actions,
+        key: member.id, member, inspect, delegation: memberDelegation(jobs, member.id), flow: team.members.get(member.id), room, roster, actions,
       })))),
     h(GroupDelegations, { key: 'delegations', room, roster, actions, useWork }),
     h('div', { key: 'tasks' }, h(TaskBoard, { room, roster, actions })),
