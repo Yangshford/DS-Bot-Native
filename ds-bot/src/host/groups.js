@@ -1,5 +1,5 @@
 import { hasHistory, historyPage } from './native-history.js'
-import { roleOf } from '../shared/native-roles.js'
+import { roleOf, roles, instructionsOf } from '../shared/native-roles.js'
 // Group chats: the room ledger, members' group Sessions, 3-way message protocol
 // (`visible` / `invite` / `call`), SQLite-backed Bot-to-Bot delegations (`room_work`
 // + `calls` + `waits`), group report-back, and group tools (`group_relay`,
@@ -213,7 +213,7 @@ const slotLabel = (slot, self) => {
 
 const adminNote = (room, member) => [
   'You are this group\'s admin.',
-  roleOf(member) === 'manager'
+  roleOf(member) === 'manager' && instructionsOf(member) === roles.manager[1]
     ? 'Delegate implementation and independent verification with delegate_work. Do not perform either yourself.'
     : room.mode === 'admin' ? 'Plain messages come to you first: answer them, or assign tasks to members with delegate_work.' : '',
   'When the user asks, change the group with update_group.',

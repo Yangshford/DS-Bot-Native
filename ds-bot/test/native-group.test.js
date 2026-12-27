@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { senderTint } from '../src/client/native-display.js'
-import { roles, roleOf } from '../src/shared/native-roles.js'
+import { roles, roleOf, instructionsOf } from '../src/shared/native-roles.js'
 import { historyPage, hasHistory } from '../src/host/native-history.js'
 import { install } from '../src/host/prompt.js'
 
@@ -16,14 +16,28 @@ test('group members keep their role colors across sorting, session parts and rep
   assert.notEqual(senderTint({}, 'a'), senderTint({}, 'b'))
 })
 
-test('only managers receive the dispatch contract once, including existing group agents', () => {
+test('known jobs follow their defaults until a custom description overrides them', () => {
+  for (const [label, template] of Object.values(roles)) {
+    const bot = { role: label, name: '团队 · 测试' }
+    assert.equal(instructionsOf(bot), template)
+    bot.instructions = '只做初审'
+    assert.equal(instructionsOf(bot), '只做初审')
+    bot.instructions = '   '
+    assert.equal(instructionsOf(bot), template)
+  }
+  assert.equal(instructionsOf({ name: '其他' }), '')
+})
+
+test('managers default to delegation and can override or restore it in existing group sessions', () => {
   const sections = {}
   const bot = { name: '报表 · 项目经理', instructions: '保留原说明' }
   const ctx = { effect: start => start(), systemPrompt: { section: s => { sections[s.name] = s.text } } }
   install({ ctx, selfOf: () => 'pm', botOf: () => bot, isMain: () => false })
   const identity = () => sections['bot-identity']({ agent: { id: 'group-session' } })
-  assert.match(identity(), /delegate_work.*开发.*测试/)
   assert.match(identity(), /保留原说明/)
+  assert.doesNotMatch(identity(), /delegate_work/)
+  bot.instructions = ''
+  assert.match(identity(), /delegate_work.*开发.*测试/)
   bot.instructions = roles.manager[1]
   assert.equal(identity().split('delegate_work').length, 2)
   bot.name = '开发'

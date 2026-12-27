@@ -1,3 +1,4 @@
+import { instructionsOf } from '../shared/native-roles.js'
 import { createElement as h, useRef, useState } from 'react'
 import { BotMark } from './mark.js'
 import { CharacterGrid } from './bot-settings.js'
@@ -133,7 +134,7 @@ export function CreateBot({ roster, actions, start, brief = '', onBack, canGoBac
       h('input', { className: 'bt-input', value: role, placeholder: t('Research, admin…'), maxLength: 24, 'aria-label': t('Label'), onChange: event => setRole(event.target.value), onKeyDown: createOnEnter })) : null,
     inline ? h('label', { className: 'bt-field' },
       h('span', { className: 'bt-field-label' }, t('Instructions')),
-      h('textarea', { className: 'bt-input bt-input-area', value: instructions, placeholder: t('What this Bot is responsible for…'), 'aria-label': t('Instructions'), onChange: event => setInstructions(event.target.value) })) : null,
+      h('textarea', { className: 'bt-input bt-input-area', value: instructions, placeholder: instructionsOf({ name: finalName, role }) || t('What this Bot is responsible for…'), 'aria-label': t('Instructions'), onChange: event => setInstructions(event.target.value) })) : null,
     local ? h('div', { className: 'bt-field' },
       h('span', { className: 'bt-field-label' }, t('Local agent')),
       h(CliList, { ...localAgents, selected: routeOf(chosen), onPick: pickAgent, actions })) : null,
