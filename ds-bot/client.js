@@ -91113,13 +91113,13 @@ function memberTasks(room2, botId) {
   if (open.length === 0) return null;
   return { top: open[0], more: open.length - 1 };
 }
-function MemberState({ entry, bot, room: room2, delegation, showIdle }) {
+function MemberState({ entry, bot, room: room2, delegation, showIdle, tasks }) {
   if (entry?.state === "ask") {
     const at3 = entry.approvals?.[0]?.at ?? entry.computerAsks?.[0]?.at;
     return stateLine("bt-member-state bt-mw-ask", at3, t("Waiting for your approval"));
   }
   if (entry?.state !== "work") {
-    const tasks = memberTasks(room2, bot.id);
+    if (tasks === void 0) tasks = memberTasks(room2, bot.id);
     if (tasks) {
       const { top, more } = tasks;
       return stateLine(
@@ -114681,6 +114681,29 @@ function sideAppMenuItems(subject, actions, onView, extraItems = [], options2 = 
   return out;
 }
 
+// src/client/native-team.js
+function teamSnapshot(room2, entries3, jobs2 = []) {
+  const members = new Map(entries3.map((entry) => [entry.id, { entry, waitingFor: /* @__PURE__ */ new Set() }]));
+  for (const job of jobs2) {
+    const caller = members.get(job.waitingCallerId);
+    if (caller && members.has(job.botId) && job.botId !== job.waitingCallerId) caller.waitingFor.add(job.botId);
+  }
+  const counts2 = { work: 0, ask: 0, waiting: 0, idle: 0 };
+  for (const member of members.values()) {
+    const { state } = member.entry;
+    member.state = state === "idle" && member.waitingFor.size ? "waiting" : state;
+    counts2[member.state]++;
+  }
+  const tasks = { done: 0, active: 0, review: 0, blocked: 0 };
+  let total = 0;
+  for (const task of Object.values(room2.tasks ?? {})) {
+    if (!Object.hasOwn(tasks, task.status)) continue;
+    tasks[task.status]++;
+    total++;
+  }
+  return { members, counts: counts2, tasks, total };
+}
+
 // src/client/group-delegations.js
 var import_react132 = require("react");
 init_i18n();
@@ -114989,7 +115012,39 @@ function MemberPile({ room: room2, roster }) {
   );
 }
 var markOf = (entry) => entry?.state === "ask" ? "alert" : entry?.state === "work" ? workState(entry.doing) : "idle";
-function MemberRow({ member, entry, room: room2, roster, actions, delegation, inspect }) {
+var teamLabels = { work: "工作中", ask: "待批准", waiting: "等回复", idle: "未运行" };
+function TeamSummary({ team: team2 }) {
+  const { counts: counts2, tasks, total } = team2;
+  return (0, import_react133.createElement)(
+    "div",
+    { className: "bt-team-summary" },
+    (0, import_react133.createElement)(
+      "div",
+      { className: "bt-team-stats" },
+      Object.entries(counts2).map(([state, count]) => count ? (0, import_react133.createElement)("span", {
+        key: state,
+        className: "bt-team-state",
+        "data-state": state
+      }, count + " 人" + teamLabels[state]) : null)
+    ),
+    total ? (0, import_react133.createElement)(
+      "div",
+      { className: "bt-team-progress" },
+      (0, import_react133.createElement)(
+        "div",
+        { className: "bt-team-stats" },
+        (0, import_react133.createElement)("strong", null, "群任务完成 " + tasks.done + " / " + total),
+        ["active", "review", "blocked"].map((key) => tasks[key] ? (0, import_react133.createElement)("span", { key }, t(STATUS_KEY[key]) + " " + tasks[key]) : null)
+      ),
+      (0, import_react133.createElement)("div", { className: "bt-team-bar", "aria-hidden": true }, Object.entries(tasks).map(([key, count]) => count ? (0, import_react133.createElement)("span", { key, "data-status": key, style: { flexGrow: count } }) : null))
+    ) : null
+  );
+}
+function MemberRow({ member, flow, room: room2, roster, actions, delegation, inspect }) {
+  const { entry, state, waitingFor } = flow;
+  const waiting = [...waitingFor].map((id2) => roster.byId[id2]?.name).filter(Boolean);
+  const tasks = memberTasks(room2, member.id);
+  const task = tasks?.top;
   const activeHere = entry?.here === true || entry?.approvals.some((item) => item.roomId === room2.id) || entry?.computerAsks.length > 0;
   const activity = activeHere && actions.openGroupActivity;
   const label2 = activity ? t("View {name}’s group activity", { name: member.name }) : t("Open {name}'s chat", { name: member.name });
@@ -115013,9 +115068,13 @@ function MemberRow({ member, entry, room: room2, roster, actions, delegation, in
             "span",
             { className: "bt-member-line" },
             (0, import_react133.createElement)("span", { className: "bt-member-name" }, member.name),
-            room2.admin === member.id ? (0, import_react133.createElement)("span", { className: "bt-tag" }, t("Admin")) : null
+            room2.admin === member.id ? (0, import_react133.createElement)("span", { className: "bt-tag" }, t("Admin")) : null,
+            (0, import_react133.createElement)("span", { className: "bt-team-state", "data-state": state }, teamLabels[state])
           ),
-          (0, import_react133.createElement)(MemberState, { entry, bot: member, room: room2, roster, showIdle: true, delegation })
+          waiting.length ? (0, import_react133.createElement)("span", { className: "bt-team-wait" }, "等待 " + waiting.join("、") + " 回复") : null,
+          entry.state !== "idle" || task || delegation ? (0, import_react133.createElement)(MemberState, { entry, bot: member, room: room2, roster, delegation, tasks }) : null,
+          task && entry.state !== "idle" ? (0, import_react133.createElement)("span", { className: "bt-team-goal" }, t(STATUS_KEY[task.status]) + " · " + task.goal) : null,
+          task?.progress ? (0, import_react133.createElement)("span", { className: "bt-team-update" }, "进展 · " + task.progress) : null
         )
       ),
       inspect && room2.memberSessions?.[member.id] ? (0, import_react133.createElement)("button", {
@@ -115032,6 +115091,7 @@ function GroupOverview({ room: room2, roster, actions, usage, useWork, useComput
   const members = room2.members.map((id2) => roster.byId[id2]).filter(Boolean);
   const { entries: entries3 } = useMemberWork(room2, useWork, useComputer);
   const jobs2 = useWork?.((value) => value.delegations?.[room2.id]);
+  const team2 = teamSnapshot(room2, entries3.filter((entry) => roster.byId[entry.id]), jobs2);
   return [
     (0, import_react133.createElement)(
       "div",
@@ -115042,12 +115102,13 @@ function GroupOverview({ room: room2, roster, actions, usage, useWork, useComput
         (0, import_react133.createElement)("div", { className: "bt-section-title" }, t("Members · {count}", { count: members.length })),
         (0, import_react133.createElement)(StopRoomWork, { room: room2, entries: entries3, actions })
       ),
+      (0, import_react133.createElement)(TeamSummary, { team: team2 }),
       (0, import_react133.createElement)("div", { className: "bt-members", role: "list" }, members.map((member) => (0, import_react133.createElement)(MemberRow, {
         key: member.id,
         member,
         inspect,
         delegation: memberDelegation(jobs2, member.id),
-        entry: entries3.find((item) => item.id === member.id),
+        flow: team2.members.get(member.id),
         room: room2,
         roster,
         actions
@@ -120498,6 +120559,25 @@ var GROUP_PANEL_CSS = `
 .bt-room-panel .bt-member-what{white-space:normal;overflow-wrap:anywhere}
 .bt-room-panel .bt-member-open{align-items:flex-start}
 .bt-room-panel .bt-member-name{font-weight:600}
+.bt-team-summary{display:grid;gap:10px;margin:6px 0 12px;color:var(--bt-ink-2);font-size:12px}
+.bt-team-stats{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}
+.bt-team-stats strong{color:var(--bt-ink);font-weight:600}
+.bt-team-state{display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--bt-ink-2);font-size:12px;font-weight:400}
+.bt-team-state:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+.bt-team-state[data-state=work]{color:var(--bt-green,var(--bt-accent))}
+.bt-team-state[data-state=ask],.bt-team-state[data-state=waiting]{color:var(--bt-warn)}
+.bt-team-bar{height:4px;border-radius:4px;display:flex;overflow:hidden;gap:2px;margin-top:8px}
+.bt-team-bar span{background:var(--bt-line)}
+.bt-team-bar [data-status=done]{background:var(--bt-green,var(--bt-accent))}
+.bt-team-bar [data-status=review]{background:var(--bt-accent)}
+.bt-team-bar [data-status=blocked]{background:var(--bt-warn)}
+.bt-team-goal,.bt-team-update,.bt-team-wait{font-size:12px;line-height:18px;white-space:normal;overflow-wrap:anywhere}
+.bt-team-update{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--bt-ink-2)}
+.bt-team-wait{color:var(--bt-warn)}
+.bt-room-panel .bt-member-text{gap:3px}
+.bt-room-panel .bt-member-line{flex-wrap:wrap}
+.bt-room-panel .bt-member-name{max-width:100%}
+.bt-room-panel .bt-member+.bt-member{border-radius:0;border-top:1px solid var(--bt-line);padding-top:4px;margin-top:4px}
 .bt-room-plugin>.bt-note{padding:10px 12px}
 .bt-room-inspect{min-width:0;overflow:auto}
 `;

@@ -186,8 +186,11 @@ test('hot external named requests coexist with native delegations without duplic
   assert.deepEqual(visible.map(row => [row.botId, row.status]).sort(), [['b', 'running'], ['c', 'running']])
   assert.match(visible.find(row => row.botId === 'b').id, /^room-invite:/)
   assert.equal(rt.coordDb.getWork(visible.find(row => row.botId === 'c').id)?.meta.kind, 'room_call')
+  assert.equal(visible.find(row => row.botId === 'c').waitingCallerId, 'b')
+  assert.equal(visible.find(row => row.botId === 'b').waitingCallerId, undefined)
   await rt.stopRoomWork('r1')
   await round
+  assert.ok((rt.roomDelegationsView().r1 ?? []).every(row => !row.waitingCallerId))
 })
 
 async function yieldExternalInvite(t) {

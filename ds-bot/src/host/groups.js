@@ -4282,6 +4282,21 @@ export function install(rt) {
     finishExternalInvites(tracked.roomId, tracked.slot, status, resultSeq)
   }
 
+  // Only expose a caller for an actual required, open wait within this
+  // room. Never pass work metadata or the parent's private goal to the UI.
+  const waitingCaller = (room, work, handle, waits) => {
+    const caller = work.meta?.callerBotId
+    const parent = work.parentWorkId
+    if (!parent || !caller || caller === work.botId || work.roomId !== room.id
+      || work.meta?.calleeBotId !== work.botId || !room.members?.includes(caller)
+      || !room.members.includes(work.botId) || !handle.listWaits) return {}
+    if (!waits.has(parent)) {
+      const rows = handle.listWaits({ workId: parent, kind: 'call', status: 'open', limit: DELEGATION_ACTIVE_LIMIT })
+      waits.set(parent, new Set(rows.filter(row => row.required).map(row => row.targetWorkId)))
+    }
+    return waits.get(parent).has(work.workId) ? { waitingCallerId: caller } : {}
+  }
+
   const projectRoomDelegation = (room, work) => {
     const startedAt = Number.isFinite(work.startedAt)
       ? work.startedAt
@@ -4309,6 +4324,7 @@ export function install(rt) {
     const out = {}
     for (const room of Object.values(rt.state?.rooms ?? {})) {
       if (!room?.id) continue
+      const waits = new Map()
       const active = handle.listWorks({
         kind: 'room_work',
         roomId: room.id,
@@ -4316,7 +4332,7 @@ export function install(rt) {
         limit: DELEGATION_ACTIVE_LIMIT,
       })
         .filter(isVisibleRoomDelegation)
-        .map(work => projectRoomDelegation(room, work))
+        .map(work => ({ ...projectRoomDelegation(room, work), ...waitingCaller(room, work, handle, waits) }))
         .concat(projectExternalInvites(handle, room, true, DELEGATION_ACTIVE_LIMIT))
         .sort((a, b) => (a.startedAt - b.startedAt) || a.id.localeCompare(b.id))
         .slice(0, DELEGATION_ACTIVE_LIMIT)

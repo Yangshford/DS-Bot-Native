@@ -320,13 +320,13 @@ export function memberTasks(room, botId) {
 
 // A member's second line in the group's details: what it is doing here, its most
 // urgent open task here, or its role.
-export function MemberState({ entry, bot, room, delegation, showIdle }) {
+export function MemberState({ entry, bot, room, delegation, showIdle, tasks }) {
   if (entry?.state === 'ask') {
     const at = entry.approvals?.[0]?.at ?? entry.computerAsks?.[0]?.at
     return stateLine('bt-member-state bt-mw-ask', at, t('Waiting for your approval'))
   }
   if (entry?.state !== 'work') {
-    const tasks = memberTasks(room, bot.id)
+    if (tasks === undefined) tasks = memberTasks(room, bot.id)
     if (tasks) {
       const { top, more } = tasks
       return stateLine(top.status === 'blocked' ? 'bt-member-state bt-mw-ask' : 'bt-member-state', taskSince(top),
