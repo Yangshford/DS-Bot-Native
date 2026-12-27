@@ -1,3 +1,4 @@
+import { historyPage } from './native-history.js'
 // Parts: making room in a long conversation (a checkpoint in place, or a switch to a
 // fresh Session), the handoff note and package, and earlier pages for the chat view.
 //
@@ -7385,7 +7386,7 @@ export function install(rt) {
 
   async function turnBefore(sessionId, beforeSeq, signal) {
     while (Number.isInteger(beforeSeq)) {
-      const page = await ctx.sessionController.page({
+      const page = await historyPage(ctx.sessionController, {
         address: { kind: 'session', sessionId },
         beforeSeq,
         maxMessages: EARLIER_PAGE,
@@ -7416,7 +7417,7 @@ export function install(rt) {
     if (boundThroughSeq !== undefined && boundThroughSeq < 0) {
       return { items: [], cursor: index > 0 ? { part: index - 1 } : null }
     }
-    const page = await ctx.sessionController.page({
+    const page = await historyPage(ctx.sessionController, {
       address: { kind: 'session', sessionId: part.sessionId },
       ...(throughSeq !== undefined ? { throughSeq } : {}),
       ...(Number.isInteger(cursor?.beforeSeq) ? { beforeSeq: cursor.beforeSeq } : {}),
@@ -7602,7 +7603,7 @@ export function install(rt) {
       let lastBotAt
       let latestTurn = await projectionLatestTurn(sessionId)
       for (let pages = 0; pages < 10; pages += 1) {
-        const page = await ctx.sessionController.page({
+        const page = await historyPage(ctx.sessionController, {
           address: { kind: 'session', sessionId },
           ...(beforeSeq !== undefined ? { beforeSeq } : {}),
           maxMessages: EARLIER_PAGE,

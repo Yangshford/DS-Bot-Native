@@ -1,3 +1,4 @@
+import { hasHistory, historyPage } from './native-history.js'
 // Unified DSH execution adapter (D1–D4 dual-mode with 0.2.2-rc.5 fallback) and single
 // coordination scheduler pump consuming `rt.coordDb` ready cards in strict priority order.
 import { randomUUID } from 'node:crypto'
@@ -1241,14 +1242,14 @@ export function install(rt) {
         obs?.[Symbol.dispose]?.()
       }
     }
-    if (typeof ctx.sessionController?.page === 'function') {
+    if (hasHistory(ctx.sessionController)) {
       const pages = []
       let beforeSeq
       let truncated = false
       const effectiveSignal = signal ?? new AbortController().signal
       try {
         for (let i = 0; i < 20; i += 1) {
-          const page = await ctx.sessionController.page({
+          const page = await historyPage(ctx.sessionController, {
             address: { kind: 'session', sessionId },
             ...(beforeSeq !== undefined ? { beforeSeq } : {}),
             maxMessages: 200,
@@ -2855,7 +2856,7 @@ export function install(rt) {
       }
     }
     if (typeof sessionQuery?.observeSession === 'function') return true
-    if (typeof ctx.sessionController?.page === 'function') return true
+    if (hasHistory(ctx.sessionController)) return true
     return false
   }
 
@@ -5444,7 +5445,7 @@ export function install(rt) {
         return { status: 'error', error }
       }
     }
-    if (typeof ctx.sessionController?.page === 'function' && typeof rt.eventsBackwards === 'function') {
+    if (hasHistory(ctx.sessionController) && typeof rt.eventsBackwards === 'function') {
       try {
         const collected = []
         const read = {}

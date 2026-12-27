@@ -18,7 +18,7 @@ import { MemberApprovals, MemberState, StopMemberWork, StopRoomWork, useMemberWo
 import { canSetGoal, goalView, hasGoalAdmin } from './goal-model.js'
 import { PermissionPicker, presetDanger, presetName } from './permission-picker.js'
 import { TaskBoard } from './task-board.js'
-import { GroupDelegations } from './group-delegations.js'
+import { GroupDelegations, memberDelegation } from './group-delegations.js'
 import { ComputerView } from './computer.js'
 import { useEscape } from './overlay-hooks.js'
 import { t } from './i18n.js'
@@ -166,7 +166,7 @@ function MemberPile({ room, roster }) {
 
 const markOf = entry => (entry?.state === 'ask' ? 'alert' : entry?.state === 'work' ? workState(entry.doing) : 'idle')
 
-function MemberRow({ member, entry, room, roster, actions }) {
+function MemberRow({ member, entry, room, roster, actions, delegation, inspect }) {
   const activeHere = entry?.here === true || entry?.approvals.some(item => item.roomId === room.id) || entry?.computerAsks.length > 0
   const activity = activeHere && actions.openGroupActivity
   const label = activity ? t('View {name}’s group activity', { name: member.name }) : t("Open {name}'s chat", { name: member.name })
@@ -181,30 +181,34 @@ function MemberRow({ member, entry, room, roster, actions }) {
           h('span', { className: 'bt-member-line' },
             h('span', { className: 'bt-member-name' }, member.name),
             room.admin === member.id ? h('span', { className: 'bt-tag' }, t('Admin')) : null),
-          h(MemberState, { entry, bot: member, room, roster }))),
+          h(MemberState, { entry, bot: member, room, roster, showIdle: true, delegation }))),
+      inspect && room.memberSessions?.[member.id] ? h('button', {
+        type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => inspect(member.id),
+      }, '上下文') : null,
       h(StopMemberWork, { entry, bot: member, room, actions })),
     h(MemberApprovals, { entry, bot: member, actions, readOnly: Boolean(roster?.readOnly) }))
 }
 
 // A group's overview: what members read, who is in it, who answers, and what it
 // remembers. Changes are made in its settings.
-function GroupOverview({ room, roster, actions, usage, useWork, useComputer, openSettings }) {
+export function GroupOverview({ room, roster, actions, usage, useWork, useComputer, openSettings, inspect }) {
   const members = room.members.map(id => roster.byId[id]).filter(Boolean)
   const { entries } = useMemberWork(room, useWork, useComputer)
+  const jobs = useWork?.(value => value.delegations?.[room.id])
   return [
-    room.notice
-      ? h(About, { key: 'notice', title: 'Notice', text: room.notice })
-      : h('button', { key: 'notice', type: 'button', className: 'bt-more', onClick: openSettings }, t('Add a notice in group settings')),
-    h(GroupTodos, { key: 'todos', room, actions }),
     h('div', { key: 'members' },
       h('div', { className: 'bt-members-head' },
         h('div', { className: 'bt-section-title' }, t('Members · {count}', { count: members.length })),
         h(StopRoomWork, { room, entries, actions })),
       h('div', { className: 'bt-members', role: 'list' }, members.map(member => h(MemberRow, {
-        key: member.id, member, entry: entries.find(item => item.id === member.id), room, roster, actions,
+        key: member.id, member, inspect, delegation: memberDelegation(jobs, member.id), entry: entries.find(item => item.id === member.id), room, roster, actions,
       })))),
     h(GroupDelegations, { key: 'delegations', room, roster, actions, useWork }),
     h('div', { key: 'tasks' }, h(TaskBoard, { room, roster, actions })),
+    room.notice
+      ? h(About, { key: 'notice', title: 'Notice', text: room.notice })
+      : h('button', { key: 'notice', type: 'button', className: 'bt-more', onClick: openSettings }, t('Add a notice in group settings')),
+    h(GroupTodos, { key: 'todos', room, actions }),
     h('div', { key: 'goal' }, h('div', { className: 'bt-section-title' }, t('Goal')),
       h('div', { className: 'bt-kv' },
         room.goal

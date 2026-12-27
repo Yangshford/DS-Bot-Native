@@ -1,5 +1,9 @@
 # DS Bot 原生侧栏版
 
+## 0.6.11 · 群动态与岗位分工
+
+在群聊右上角打开「群动态」，查看成员、审批、任务与派单。安装 Better Sidebar 时在右侧打开。安装 dsh-context 后可按成员查看上下文与编队。开发与测试分色，编辑 Bot 时可追加[岗位提示词](docs/bot-role-prompts.md)。
+
 ## 0.6.10 · DSH 0.4 兼容更新
 
 适配 DSH 0.4.0-rc.1 的 Cordis 子服务命名，修复插件初始化失败后看板和 Bots 侧栏消失的问题。保留旧版会话状态订阅方式。基于主线 0.6.8 构建，未并入实验分支的记忆和任务台功能。
@@ -44,7 +48,7 @@
     cd ..
     node scripts/pack-dsh-offline.mjs dist
 
-在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-0.6.10.tgz。避免同时启用包含同一套 Bot 的其他插件。
+在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-0.6.11.tgz。避免同时启用包含同一套 Bot 的其他插件。
 
 ## 已发布的稳定版
 

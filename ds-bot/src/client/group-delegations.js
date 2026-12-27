@@ -25,6 +25,11 @@ const STATUS_KEY = {
   stopped: 'Stopped',
 }
 
+export function memberDelegation(entries, botId) {
+  const job = entries?.find(entry => entry.botId === botId && !TERMINAL_STATUSES.has(entry.status))
+  return job ? { startedAt: job.startedAt, label: t(STATUS_KEY[job.status] ?? job.status) } : undefined
+}
+
 export const isTerminalDelegation = status => TERMINAL_STATUSES.has(status)
 
 export const delegationDurationText = (entry) => {

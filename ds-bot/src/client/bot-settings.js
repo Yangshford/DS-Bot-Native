@@ -1,3 +1,4 @@
+import { roles, roleOf } from '../shared/native-roles.js'
 import { createElement as h, Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { paintCss } from './inks.js'
 import { CHARACTERS, PICKER_SHAPES, CHARACTER_COLORS, SHAPES, hasShape, shapeOf, bodyOf, maskBox, holes, nextMarkSerial } from './characters.js'
@@ -29,6 +30,19 @@ import { InlineText, SettingCard as Card, SettingRow, Switch, SwitchRow } from '
 export { Card, InlineText, Switch, SwitchRow }
 
 const capitalize = word => word[0].toUpperCase() + word.slice(1)
+
+function RoleTemplates({ bot, save }) {
+  const [choice, setChoice] = useState(roleOf(bot) ?? 'manager')
+  const text = roles[choice][1]
+  const applied = bot.instructions?.includes(text)
+  return h('details', { className: 'bt-role-templates' },
+    h('summary', null, '岗位提示词模板'),
+    h('div', { className: 'bt-role-options' }, Object.entries(roles).map(([key, [label]]) =>
+      h('button', { key, type: 'button', className: 'bt-soft bt-soft-sm', 'aria-pressed': choice === key, onClick: () => setChoice(key) }, label))),
+    h('p', null, text),
+    h('button', { type: 'button', className: 'bt-soft', disabled: applied,
+      onClick: () => save({ instructions: [bot.instructions, text].filter(Boolean).join('\n\n') }) }, applied ? '已添加' : '追加到说明'))
+}
 
 // One labelled card row with its control on the right, or below when `stack`.
 export function Row({ label, hint, stack = false, children }) {
@@ -309,7 +323,8 @@ export function BotSettingsForm({ bot, roster, actions, run, drawer = false }) {
       })),
     h(Card, { title: t('Instructions') },
       h(Row, { label: t('What this Bot does'), stack: true },
-        h(InlineText, { label: t('Instructions'), value: bot.instructions, multiline: true, disabled: readOnly, placeholder: t('What this Bot is responsible for…'), onSave: instructions => save({ instructions }) }))),
+        h(InlineText, { label: t('Instructions'), value: bot.instructions, multiline: true, disabled: readOnly, placeholder: t('What this Bot is responsible for…'), onSave: instructions => save({ instructions }) })),
+      readOnly ? null : h(RoleTemplates, { key: bot.id, bot, save })),
     h(BotCapabilitiesCard, { bot, roster, actions, run, Card, disabled: readOnly }),
     h(BotComputerCard, { bot, roster, actions, run, Card, Row, disabled: readOnly }),
     roster.memory === false ? null : h(MemoryCard, { bot, actions }),
