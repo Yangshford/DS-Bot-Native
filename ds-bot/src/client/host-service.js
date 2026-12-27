@@ -13,7 +13,9 @@ const EMPTY_SESSION_STATUS = new Map()
 
 export function hasContextProperty(ctx, name) {
   const props = ctx?.reflect?.props
-  return Boolean(props && Object.prototype.hasOwnProperty.call(props, name))
+  // Cordis 4.3 normalizes dotted inject/get keys, but reflect.props stores
+  // only the colon form. Never fall through to a guarded service proxy.
+  return Boolean(props && (Object.hasOwn(props, name) || Object.hasOwn(props, name.replaceAll('.', ':'))))
 }
 
 export function readServiceMember(ctx, serviceName, propName) {

@@ -79659,7 +79659,7 @@ var MEMORY_CSS = `
 var EMPTY_SESSION_STATUS = /* @__PURE__ */ new Map();
 function hasContextProperty(ctx, name2) {
   const props = ctx?.reflect?.props;
-  return Boolean(props && Object.prototype.hasOwnProperty.call(props, name2));
+  return Boolean(props && (Object.hasOwn(props, name2) || Object.hasOwn(props, name2.replaceAll(".", ":"))));
 }
 function readServiceMember(ctx, serviceName, propName) {
   const dotted = `${serviceName}.${propName}`;
