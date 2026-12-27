@@ -124,10 +124,10 @@ async function projectTeam(rt, job, owner, allowCreate, guard) {
   if (existing && (ids.length !== 3 || existing.admin !== members.manager ||
     ![owner, ...ids].every(id => existing.members.includes(id)))) throw Error('已有同名群的分工不同，请核对成员和管理员。')
   if (!existing && !allowCreate) throw Error('需要新团队，先在看板允许创建或使用已有群。')
-  for (const [role, [label, instructions]] of Object.entries(roles)) {
+  for (const [role, [label]] of Object.entries(roles)) {
     if (members[role]) continue
     guard()
-    const created = await rt.createBot({ name: title + ' · ' + label, role: label, instructions, createdBy: owner,
+    const created = await rt.createBot({ name: title + ' · ' + label, role: label, createdBy: owner,
       main: false, fallbackModels: [rt.state.prefs.defaultBotModel, rt.botOf(owner).model] })
     members[role] = created.id
   }

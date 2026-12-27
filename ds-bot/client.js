@@ -49599,12 +49599,15 @@ function roleOf(bot) {
     if (/(?:项目经理|project manager|(?:^|[ ·_-])pm)$/i.test(label2)) return "manager";
     if (/(?:测试|测试工程师|tester|(?:^|[ ·_-])qa)$/i.test(label2)) return "tester";
     if (/(?:开发|开发工程师|developer)$/i.test(label2)) return "developer";
+    if (/(?:领域专家|(?:^|[ ·_-])specialist)$/i.test(label2)) return "specialist";
     if (/^(?:chief|chief of staff|我的数字分身|数字分身)$/i.test(label2)) return "chief";
   }
 }
-function coordinationRule(bot) {
-  const rule = roles.manager[1];
-  return roleOf(bot) === "manager" && !bot.instructions?.includes(rule) ? rule : "";
+function roleDefault(bot) {
+  return roles[roleOf(bot)]?.[1] ?? "";
+}
+function instructionsOf(bot) {
+  return bot.instructions?.trim() ? bot.instructions : roleDefault(bot);
 }
 
 // src/client/native-categories.js
@@ -77776,7 +77779,7 @@ function splitInstructions(text) {
   const at3 = text.indexOf(divider);
   return at3 < 0 ? [text, ""] : [text.slice(0, at3), text.slice(at3 + divider.length)];
 }
-var instructionsOf = (role, rules) => rules.trim() ? role + (role ? divider : divider.trimStart()) + rules : role;
+var instructionsOf2 = (role, rules) => rules.trim() ? role + (role ? divider : divider.trimStart()) + rules : role;
 function historyMatch(rows2, entry) {
   const row = rows2.find((item) => item.scope === entry.scope && item.entryId === entry.id);
   if (!row || row.restored || row.op === "remove" || row.text !== entry.text) return null;
@@ -78059,7 +78062,7 @@ function InstructionForm({ env, bot, locked }) {
   const [rules, setRules] = (0, import_react62.useState)(() => splitInstructions(base)[1]);
   const [busy, wait] = (0, import_react62.useState)(false);
   const [error, fail2] = (0, import_react62.useState)("");
-  const next = instructionsOf(role, rules);
+  const next = instructionsOf2(role, rules);
   const save = async () => {
     const snapshot = env.roster.getSnapshot();
     const current2 = snapshot.bots.find((item) => item.id === bot.id);
@@ -87937,7 +87940,7 @@ var capitalize2 = (word) => word[0].toUpperCase() + word.slice(1);
 function RoleTemplates({ bot, save }) {
   const [choice2, setChoice] = (0, import_react83.useState)(roleOf(bot) ?? "manager");
   const text = roles[choice2][1];
-  const applied = bot.instructions?.includes(text);
+  const applied = instructionsOf(bot).includes(text);
   return (0, import_react83.createElement)(
     "details",
     { className: "bt-role-templates" },
@@ -87949,7 +87952,7 @@ function RoleTemplates({ bot, save }) {
       className: "bt-soft",
       disabled: applied,
       onClick: () => save({ instructions: [bot.instructions, text].filter(Boolean).join("\n\n") })
-    }, applied ? "已添加" : "追加到说明")
+    }, applied ? "已生效" : "追加到说明")
   );
 }
 function Row({ label: label2, hint, stack = false, children }) {
@@ -88210,6 +88213,8 @@ function BotSettingsForm({ bot, roster, actions, run: run2, drawer = false }) {
   const inGroup = (roster.rooms ?? []).some((room2) => room2.members?.includes(bot.id));
   const privateHint = t("Other Bots cannot read its folder, memory or chats, and you approve what it shares with them.");
   const privacyHint = bot.private === true ? privateHint : isMainBot2 ? t("A Main Bot cannot be private.") : inGroup ? t("Leave its group chats before making it private.") : !bot.workDir ? t("Choose a working folder of its own first.") : bot.extraDirs?.length ? t("Remove its extra folders first.") : privateHint;
+  const defaultText = roleDefault(bot);
+  const roleHint = defaultText && (instructionsOf(bot) === defaultText ? "使用" + roles[roleOf(bot)][0] + "默认提示词，直接编辑即可自定义。" : "已使用自定义说明。清空后恢复" + roles[roleOf(bot)][0] + "默认提示词。");
   const save = (patch) => readOnly ? void 0 : run2(actions.updateBot(bot.id, patch));
   const savePreset = (id2) => {
     if (readOnly) return;
@@ -88342,10 +88347,10 @@ function BotSettingsForm({ bot, roster, actions, run: run2, drawer = false }) {
       { title: t("Instructions") },
       (0, import_react83.createElement)(
         Row,
-        { label: t("What this Bot does"), stack: true },
-        (0, import_react83.createElement)(InlineText, { label: t("Instructions"), value: bot.instructions, multiline: true, disabled: readOnly, placeholder: t("What this Bot is responsible for…"), onSave: (instructions) => save({ instructions }) })
+        { label: t("What this Bot does"), stack: true, hint: roleHint || void 0 },
+        (0, import_react83.createElement)(InlineText, { label: t("Instructions"), value: instructionsOf(bot), multiline: true, disabled: readOnly, placeholder: t("What this Bot is responsible for…"), onSave: (instructions) => save({ instructions: instructions === defaultText ? "" : instructions }) })
       ),
-      readOnly ? null : (0, import_react83.createElement)(RoleTemplates, { key: bot.id, bot, save })
+      readOnly ? null : (0, import_react83.createElement)(RoleTemplates, { key: bot.id + ":" + roleOf(bot), bot, save })
     ),
     (0, import_react83.createElement)(BotCapabilitiesCard, { bot, roster, actions, run: run2, Card: SettingCard, disabled: readOnly }),
     (0, import_react83.createElement)(BotComputerCard, { bot, roster, actions, run: run2, Card: SettingCard, Row, disabled: readOnly }),
@@ -91576,7 +91581,7 @@ function CreateBot({ roster, actions, start, brief = "", onBack, canGoBack, onCr
       "label",
       { className: "bt-field" },
       (0, import_react92.createElement)("span", { className: "bt-field-label" }, t("Instructions")),
-      (0, import_react92.createElement)("textarea", { className: "bt-input bt-input-area", value: instructions, placeholder: t("What this Bot is responsible for…"), "aria-label": t("Instructions"), onChange: (event) => setInstructions(event.target.value) })
+      (0, import_react92.createElement)("textarea", { className: "bt-input bt-input-area", value: instructions, placeholder: instructionsOf({ name: finalName, role }) || t("What this Bot is responsible for…"), "aria-label": t("Instructions"), onChange: (event) => setInstructions(event.target.value) })
     ) : null,
     local ? (0, import_react92.createElement)(
       "div",
@@ -115262,9 +115267,9 @@ function DetailsDrawer({ sessionId, startRenaming, startTab, hasStrip, extraMenu
             onChange: (patch) => run2(actions.updateBot(bot.id, patch))
           })
         ),
-        roster.readOnly ? bot.instructions ? (0, import_react133.createElement)(About, { key: `about:${bot.id}`, text: bot.instructions }) : null : (0, import_react133.createElement)(About, {
+        roster.readOnly ? instructionsOf(bot) ? (0, import_react133.createElement)(About, { key: `about:${bot.id}`, text: instructionsOf(bot) }) : null : (0, import_react133.createElement)(About, {
           key: `about:${bot.id}`,
-          text: bot.instructions ?? "",
+          text: instructionsOf(bot),
           label: t("Instructions"),
           placeholder: t("What this Bot is responsible for…"),
           onSave: (instructions) => run2(actions.updateBot(bot.id, { instructions }))

@@ -1,3 +1,4 @@
+import { instructionsOf } from '../shared/native-roles.js'
 // Roster: creating, changing, and deleting Bots and group chats, the Main Bot role, and
 // the first Main Bot of a new team.
 import { foregroundAddress, isMissingSessionError, openSessions, ownChatSessions, retiredTaskSessionIds } from './threads.js'
@@ -1028,12 +1029,12 @@ export function install(rt) {
     } finally {
       permission?.dispose()
     }
+    const instructionsBefore = instructionsOf(bot)
     if (nextName !== undefined) {
       if (nextName !== bot.name) bot.mentionNames = [...(bot.mentionNames ?? []), { name: bot.name, until: Date.now() }]
       bot.name = nextName
     }
     const roleBefore = bot.role
-    const instructionsBefore = bot.instructions
     if (patch.role !== undefined) bot.role = String(patch.role).trim().slice(0, ROLE_MAX)
     if (patch.instructions !== undefined) bot.instructions = String(patch.instructions).trim()
     let modelChanged = false
@@ -1110,7 +1111,7 @@ export function install(rt) {
     // lands; notify the Bot's chat so the next turn honors the new profile.
     const notes = []
     if (bot.role !== roleBefore) notes.push(`Your role is now "${bot.role || '(none)'}"`)
-    if (bot.instructions !== instructionsBefore) notes.push(`Your instructions now read:\n${bot.instructions || '(none)'}`)
+    if (instructionsOf(bot) !== instructionsBefore) notes.push(`Your instructions now read:\n${instructionsOf(bot) || '(none)'}`)
     // A held greeting already reads the new profile when the model is picked.
     // A Bot editing itself in its own chat sees the change in the tool result.
     // An edit from a group Session still leaves a note in the own chat.

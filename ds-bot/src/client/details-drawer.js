@@ -1,3 +1,4 @@
+import { instructionsOf } from '../shared/native-roles.js'
 import { createElement as h, Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { isMainOf } from './sources.js'
 import { currentPart, runStatsOf, usageOf } from './text.js'
@@ -375,9 +376,9 @@ export function DetailsDrawer({ sessionId, startRenaming, startTab, hasStrip, ex
             onChange: patch => run(actions.updateBot(bot.id, patch)),
           })),
         roster.readOnly
-          ? (bot.instructions ? h(About, { key: `about:${bot.id}`, text: bot.instructions }) : null)
+          ? (instructionsOf(bot) ? h(About, { key: `about:${bot.id}`, text: instructionsOf(bot) }) : null)
           : h(About, {
-              key: `about:${bot.id}`, text: bot.instructions ?? '', label: t('Instructions'), placeholder: t('What this Bot is responsible for…'),
+              key: `about:${bot.id}`, text: instructionsOf(bot), label: t('Instructions'), placeholder: t('What this Bot is responsible for…'),
               onSave: instructions => run(actions.updateBot(bot.id, { instructions })),
             }),
         roster.memory === false ? null : h(MemoryRow, { key: 'memory', owner: { id: bot.id, name: bot.name }, actions }),

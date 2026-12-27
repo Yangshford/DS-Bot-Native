@@ -14,11 +14,17 @@ export function roleOf(bot) {
     if (/(?:项目经理|project manager|(?:^|[ ·_-])pm)$/i.test(label)) return 'manager'
     if (/(?:测试|测试工程师|tester|(?:^|[ ·_-])qa)$/i.test(label)) return 'tester'
     if (/(?:开发|开发工程师|developer)$/i.test(label)) return 'developer'
+    if (/(?:领域专家|(?:^|[ ·_-])specialist)$/i.test(label)) return 'specialist'
     if (/^(?:chief|chief of staff|我的数字分身|数字分身)$/i.test(label)) return 'chief'
   }
 }
 
-export function coordinationRule(bot) {
-  const rule = roles.manager[1]
-  return roleOf(bot) === 'manager' && !bot.instructions?.includes(rule) ? rule : ''
+// Resolve at read time. Empty instructions follow the current job, while a
+// custom description replaces the whole template, including its routing rules.
+export function roleDefault(bot) {
+  return roles[roleOf(bot)]?.[1] ?? ''
+}
+
+export function instructionsOf(bot) {
+  return bot.instructions?.trim() ? bot.instructions : roleDefault(bot)
 }

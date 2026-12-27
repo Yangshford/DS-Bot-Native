@@ -1,4 +1,4 @@
-import { coordinationRule } from '../shared/native-roles.js'
+import { instructionsOf } from '../shared/native-roles.js'
 // Prompt: one section whose text depends only on the rendering Session's own Bot
 // record, so the prefix stays byte-stable across turns and roster changes.
 import { join } from 'node:path'
@@ -70,15 +70,14 @@ export function install(rt) {
     const self = rt.selfOf(id)
     const bot = rt.botOf(self)
     if (bot !== undefined) {
-      const coordination = coordinationRule(bot)
+      const instructions = instructionsOf(bot)
       const main = rt.isMainForTurn?.(id) ?? rt.isMain(self)
       return [
         '# Your identity',
         `You are ${bot.name}, a Bot on the user's team in DS Bot.${bot.role ? ` Your role: ${bot.role}.` : ''}`,
-        bot.instructions ? `\n${bot.instructions}` : '',
+        instructions ? `\n${instructions}` : '',
         ...(rt.chiefContext ? [rt.chiefContext(id, self)].filter(Boolean) : []),
         ...(main ? ['', MAIN_RULES] : []),
-        ...(coordination ? [coordination] : []),
       ].join('\n')
     }
     const room = rt.roomOf(id)
