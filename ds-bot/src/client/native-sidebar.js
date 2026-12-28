@@ -1,3 +1,4 @@
+import { INKS } from './inks.js'
 import { Dashboard } from './native-board.js'
 import { BOARD_CSS, MEMORY_CSS } from './native-board-css.js'
 import { createElement as h, Fragment, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -10,7 +11,7 @@ import { currentPart, outlinePreview, turnOutlineOf } from './text.js'
 import { BotAvatar, RoomAvatar } from './mark.js'
 import { ChevronRightIcon, FolderIcon, DotsIcon, PinIcon, OverviewIcon, PlusIcon, SearchIcon } from './icons.js'
 import { Choice, SettingRow, SwitchRow } from './ui/controls.js'
-import { displayOptions, duplicateCss, nativeDefaults, sidebarOrderCss } from './native-display.js'
+import { senderTint, displayOptions, duplicateCss, nativeDefaults, sidebarOrderCss } from './native-display.js'
 import { installCompiledStyles } from './style-install.js'
 import { readServiceMember } from './host-service.js'
 import { DESK_CSS } from './native-work.js'
@@ -296,6 +297,26 @@ function FontSize({ prefs, size }) {
       h('button', { type: 'button', 'aria-pressed': !size, onClick: () => prefs.change('fontSize', 0) }, t('Follow DSH'))))
 }
 
+function BubbleColors({ env, colors }) {
+  const roster = useSource(env.roster)
+  const change = (key, color) => env.prefs.change('bubbleColors', { ...colors, [key]: color })
+  const row = (key, name, auto) => {
+    const value = colors[key]
+    return h('div', { className: 'bt-set-row bt-tint-row', key },
+      h('label', { className: 'bt-tint-label' },
+        h('span', { className: 'bt-tint-chip', style: { backgroundColor: value || auto } },
+          h('input', { type: 'color', 'aria-label': name + ' · 气泡颜色', value: value || INKS.deepseek[0],
+            onChange: event => change(key, event.target.value) })),
+        h('span', { className: 'bt-tint-sample', style: { '--bt-preview': value || auto } }, name)),
+      h('button', { type: 'button', className: 'bt-soft bt-soft-sm', disabled: !value,
+        onClick: () => change(key, null) }, value ? '恢复自动' : '自动'))
+  }
+  return h('details', { className: 'bt-tint-settings' },
+    h('summary', null, '气泡颜色'),
+    row('self', '我', 'var(--bt-accent)'),
+    roster.bots.map(bot => row('bot:' + bot.id, bot.name, senderTint(roster, bot.id))))
+}
+
 function Preferences({ env }) {
   const { prefs } = env
   const options = useSource(prefs)
@@ -313,7 +334,8 @@ function Preferences({ env }) {
           options: [['standard', caption('标准', 'Standard')], ['wide', caption('加宽', 'Wide')], ['full', caption('全宽', 'Full')]],
           pick: value => prefs.change('chatWidth', value) })),
       h(FontSize, { prefs, size: options.fontSize }),
-      setting('bubbles', t('Show Bot replies in bubbles'))),
+      setting('bubbles', t('Show Bot replies in bubbles')),
+      h(BubbleColors, { env, colors: options.bubbleColors })),
     h('h3', null, t('Performance')),
     h('div', { className: 'bt-native-prefs' }, setting('lowPower', t('Reduce animations and blur on this device'))))
 }
@@ -447,6 +469,14 @@ ${sidebarOrderCss}
 .bt-native-prefs>*+*{border-top:1px solid var(--dsw-alias-border-l3)}
 .bt-native-prefs .bt-set-row{gap:8px;flex-wrap:wrap}
 .bt-native-prefs .bt-native-width button{padding-inline:9px}
+.bt-tint-settings summary{cursor:pointer;padding:12px 16px}
+.bt-tint-settings .bt-tint-row{padding-block:6px;flex-wrap:nowrap}
+.bt-tint-label{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
+.bt-tint-chip{width:24px;height:24px;border-radius:50%;flex:none;border:1px solid var(--bt-line)}
+.bt-tint-chip:focus-within{outline:2px solid var(--bt-accent);outline-offset:2px}
+.bt-tint-chip input{width:100%;height:100%;opacity:0;cursor:pointer}
+.bt-tint-sample{background:color-mix(in srgb,var(--bt-preview) 23%,var(--bt-main));border-inline-start:3px solid var(--bt-preview);border-radius:6px;padding:5px 10px;overflow-wrap:anywhere}
+.bt-tint-row button{white-space:nowrap}
 .bt-native-size{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .bt-native-size button{color:inherit;background:var(--bt-hover);font:inherit;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
 .bt-native-size button[aria-pressed=true]{color:var(--bt-accent)}

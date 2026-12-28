@@ -27750,6 +27750,37 @@ var init_i18n = __esm({
   }
 });
 
+// src/client/native-usage.js
+function roomUsageIds(room2) {
+  return [...new Set([
+    room2.sessionId ?? room2.id,
+    ...room2.ownParts ?? [],
+    ...room2.parts ?? [],
+    ...Object.values(room2.memberSessions ?? {})
+  ].filter(Boolean))];
+}
+function usageTotals(list, ids) {
+  let input = 0;
+  let cached = 0;
+  let output = 0;
+  let missing = 0;
+  for (const id2 of new Set(ids)) {
+    const usage = list.projectionsBySession?.[id2]?.values?.tokenUsage;
+    if (!usage) {
+      missing++;
+      continue;
+    }
+    cached += usage.cacheReadTokens ?? 0;
+    input += (usage.uncachedInputTokens ?? 0) + (usage.cacheWriteTokens ?? 0) + (usage.cacheReadTokens ?? 0);
+    output += usage.outputTokens ?? 0;
+  }
+  return { input, cached, output, total: input + output, missing };
+}
+var init_native_usage = __esm({
+  "src/client/native-usage.js"() {
+  }
+});
+
 // src/shared/mentions.js
 function sortedBotEntries(bots) {
   if (!Array.isArray(bots) || bots.length === 0) return [];
@@ -28302,16 +28333,7 @@ function outlinePreview(outline2, hiddenTurns = []) {
   return "";
 }
 function usageOf(list, ids) {
-  let input = 0;
-  let cacheRead = 0;
-  let output = 0;
-  for (const id2 of ids) {
-    const usage = list.projectionsBySession?.[id2]?.values?.tokenUsage;
-    if (!usage) continue;
-    input += (usage.uncachedInputTokens ?? 0) + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
-    cacheRead += usage.cacheReadTokens ?? 0;
-    output += usage.outputTokens ?? 0;
-  }
+  const { input, cached: cacheRead, output } = usageTotals(list, ids);
   if (input + output === 0) return "";
   const hit = input > 0 ? Math.round(cacheRead / input * 100) : 0;
   return t("{tokens} tok · Cache hit {hit}%", { tokens: formatTokens(input + output), hit });
@@ -28349,6 +28371,7 @@ function runStatsOf(values) {
 var MENTION_ORIGIN, DRIVE_BACKSLASH_PATH, isEscaped, lineEnd, isBlankLine, WINDOWS_DRIVE_LINK_RE, MAX_DATE_MS, dateFormatters, clock, midnight, daysBefore, contentText, HEADER, currentPart, SCHEDULE_CHANGE_FIRST_LINE, isScheduleChangeText, stripHeader, toolName, RELAY_ROLES, isRelayContext, stepShows, stepHasReasoning, relayPart, formatTokens;
 var init_text = __esm({
   "src/client/text.js"() {
+    init_native_usage();
     init_i18n();
     init_mentions();
     init_assistant_text();
@@ -48975,7 +48998,7 @@ body[data-bt-goal="2"] [class*="_scroll"]:has(> [class*="_column"]){padding-top:
 body[data-bt-room] [data-composer-card]:has(button[class*="_primary"]:disabled) .bt-mic:not([aria-pressed=true]){background:var(--bt-accent);color:var(--bt-accent-ink)}
 
 body[data-ds-dark-theme] :is([data-chat-flow],[data-bt-flow],.bt-urow,.bt-uhost){
-  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-accent));--bt-user-ink:var(--bt-ink)
+  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-self-tint,var(--bt-accent)));--bt-user-ink:var(--bt-ink)
 }
 body[data-bt-layout] .bt-group-name:has(>.bt-lead){
   display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;margin:0 0 6px;line-height:24px;
@@ -49734,6 +49757,7 @@ function partition(entries3, folders) {
 // src/client/native-display.js
 var chatWidths = { standard: "880px", wide: "1120px", full: "100%" };
 var nativeDefaults = {
+  bubbleColors: {},
   botFolders: [],
   groupFolders: [],
   bots: true,
@@ -49750,6 +49774,9 @@ function displayOptions(saved) {
   const result = { ...nativeDefaults };
   for (const key of Object.keys(result)) {
     if (typeof saved?.[key] === "boolean" && typeof nativeDefaults[key] === "boolean") result[key] = saved[key];
+  }
+  if (saved?.bubbleColors && typeof saved.bubbleColors === "object") {
+    result.bubbleColors = Object.fromEntries(Object.entries(saved.bubbleColors).filter(([key, value]) => (key === "self" || key.startsWith("bot:")) && isHex(value)));
   }
   result.botFolders = folderList(saved?.botFolders);
   result.groupFolders = folderList(saved?.groupFolders);
@@ -49840,6 +49867,17 @@ function senderTint(roster, id2) {
     teamTints.set(team2, colors);
   }
   return colors.get(roster.byId?.[id2]?.id ?? id2) ?? fallbackTint(id2);
+}
+var tintKey = (id2) => "--bt-tint-" + Array.from(id2, (c) => c.codePointAt(0).toString(16)).join("-");
+function bubbleTint(roster, id2) {
+  if (!id2) return senderTint(roster, id2);
+  return "var(" + tintKey(roster?.byId?.[id2]?.id ?? id2) + "," + senderTint(roster, id2) + ")";
+}
+function tintSheet(colors) {
+  const vars = Object.entries(colors).filter(([key]) => key.startsWith("bot:")).map(([key, color]) => tintKey(key.slice(4)) + ":" + color);
+  if (colors.self) vars.push("--bt-self-tint:" + colors.self);
+  const light = colors.self ? "body:not([data-ds-dark-theme]) :is(.bt-urow,.bt-uhost,[data-bt-flow]){--bt-user:color-mix(in srgb,var(--bt-main) 74%,var(--bt-self-tint));--bt-user-ink:var(--bt-ink)}" : "";
+  return (vars.length ? "html body{" + vars.join(";") + "}" : "") + light;
 }
 
 // src/client/reply-files.js
@@ -71843,7 +71881,7 @@ var Bubbles = memo(function Bubbles2({ texts: texts2, speaker, roster, selfId, a
   }, [firstLegacyKey, msgKey, legacyMsgKeys, actions]);
   return (0, import_react52.createElement)(
     "div",
-    { className: "bt-astack", style: selfId ? { "--bt-sender": senderTint(roster, selfId) } : void 0, "data-lead": lead ? "" : void 0, ...anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, "response", messageId) : void 0, onClickCapture: onClick },
+    { className: "bt-astack", style: selfId ? { "--bt-sender": bubbleTint(roster, selfId) } : void 0, "data-lead": lead ? "" : void 0, ...anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, "response", messageId) : void 0, onClickCapture: onClick },
     speaker ? (0, import_react52.createElement)(SpeakerHead, { bot: speaker, time: mentionTime }) : null,
     cleaned.map(({ text, sourceIndex }, index) => {
       const first = index === 0;
@@ -72438,7 +72476,7 @@ function GroupMessage({ bot, text, texts: texts2 = [text], files = [], openFile,
   const fileList = presentedFiles(safeFiles).filter((file) => file !== null && typeof file === "object");
   const filesOnly = visibleTexts.length === 0 && fileList.length > 0;
   const fileCards = fileList.length > 0 ? (0, import_react52.createElement)(PresentedFiles, { files: fileList, openFile, actions }) : null;
-  const tint = senderTint(roster, safeBot.id);
+  const tint = bubbleTint(roster, safeBot.id);
   return (0, import_react52.createElement)(
     "div",
     { ref, className: "bt-group-msg", style: { "--bt-sender": tint }, "data-bot-id": safeBot.id, ...messageAnchor(anchorSessionId, turn, "response", messageId, messageIds) },
@@ -80900,6 +80938,45 @@ function FontSize({ prefs, size }) {
     )
   );
 }
+function BubbleColors({ env, colors }) {
+  const roster = useSource2(env.roster);
+  const change = (key, color) => env.prefs.change("bubbleColors", { ...colors, [key]: color });
+  const row = (key, name2, auto) => {
+    const value = colors[key];
+    return (0, import_react67.createElement)(
+      "div",
+      { className: "bt-set-row bt-tint-row", key },
+      (0, import_react67.createElement)(
+        "label",
+        { className: "bt-tint-label" },
+        (0, import_react67.createElement)(
+          "span",
+          { className: "bt-tint-chip", style: { backgroundColor: value || auto } },
+          (0, import_react67.createElement)("input", {
+            type: "color",
+            "aria-label": name2 + " · 气泡颜色",
+            value: value || INKS.deepseek[0],
+            onChange: (event) => change(key, event.target.value)
+          })
+        ),
+        (0, import_react67.createElement)("span", { className: "bt-tint-sample", style: { "--bt-preview": value || auto } }, name2)
+      ),
+      (0, import_react67.createElement)("button", {
+        type: "button",
+        className: "bt-soft bt-soft-sm",
+        disabled: !value,
+        onClick: () => change(key, null)
+      }, value ? "恢复自动" : "自动")
+    );
+  };
+  return (0, import_react67.createElement)(
+    "details",
+    { className: "bt-tint-settings" },
+    (0, import_react67.createElement)("summary", null, "气泡颜色"),
+    row("self", "我", "var(--bt-accent)"),
+    roster.bots.map((bot) => row("bot:" + bot.id, bot.name, senderTint(roster, bot.id)))
+  );
+}
 function Preferences({ env }) {
   const { prefs } = env;
   const options2 = useSource2(prefs);
@@ -80934,7 +81011,8 @@ function Preferences({ env }) {
         })
       ),
       (0, import_react67.createElement)(FontSize, { prefs, size: options2.fontSize }),
-      setting("bubbles", t("Show Bot replies in bubbles"))
+      setting("bubbles", t("Show Bot replies in bubbles")),
+      (0, import_react67.createElement)(BubbleColors, { env, colors: options2.bubbleColors })
     ),
     (0, import_react67.createElement)("h3", null, t("Performance")),
     (0, import_react67.createElement)("div", { className: "bt-native-prefs" }, setting("lowPower", t("Reduce animations and blur on this device")))
@@ -81079,6 +81157,14 @@ ${sidebarOrderCss}
 .bt-native-prefs>*+*{border-top:1px solid var(--dsw-alias-border-l3)}
 .bt-native-prefs .bt-set-row{gap:8px;flex-wrap:wrap}
 .bt-native-prefs .bt-native-width button{padding-inline:9px}
+.bt-tint-settings summary{cursor:pointer;padding:12px 16px}
+.bt-tint-settings .bt-tint-row{padding-block:6px;flex-wrap:nowrap}
+.bt-tint-label{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
+.bt-tint-chip{width:24px;height:24px;border-radius:50%;flex:none;border:1px solid var(--bt-line)}
+.bt-tint-chip:focus-within{outline:2px solid var(--bt-accent);outline-offset:2px}
+.bt-tint-chip input{width:100%;height:100%;opacity:0;cursor:pointer}
+.bt-tint-sample{background:color-mix(in srgb,var(--bt-preview) 23%,var(--bt-main));border-inline-start:3px solid var(--bt-preview);border-radius:6px;padding:5px 10px;overflow-wrap:anywhere}
+.bt-tint-row button{white-space:nowrap}
 .bt-native-size{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .bt-native-size button{color:inherit;background:var(--bt-hover);font:inherit;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
 .bt-native-size button[aria-pressed=true]{color:var(--bt-accent)}
@@ -115040,7 +115126,7 @@ function TeamSummary({ team: team2 }) {
     ) : null
   );
 }
-function MemberRow({ member, flow, room: room2, roster, actions, delegation, inspect }) {
+function MemberRow({ member, flow, room: room2, roster, actions, delegation }) {
   const { entry, state, waitingFor } = flow;
   const waiting = [...waitingFor].map((id2) => roster.byId[id2]?.name).filter(Boolean);
   const tasks = memberTasks(room2, member.id);
@@ -115077,22 +115163,17 @@ function MemberRow({ member, flow, room: room2, roster, actions, delegation, ins
           task?.progress ? (0, import_react133.createElement)("span", { className: "bt-team-update" }, "进展 · " + task.progress) : null
         )
       ),
-      inspect && room2.memberSessions?.[member.id] ? (0, import_react133.createElement)("button", {
-        type: "button",
-        className: "bt-soft bt-soft-sm",
-        onClick: () => inspect(member.id)
-      }, "上下文") : null,
       (0, import_react133.createElement)(StopMemberWork, { entry, bot: member, room: room2, actions })
     ),
     (0, import_react133.createElement)(MemberApprovals, { entry, bot: member, actions, readOnly: Boolean(roster?.readOnly) })
   );
 }
-function GroupOverview({ room: room2, roster, actions, usage, useWork, useComputer, openSettings, inspect }) {
+function GroupOverview({ room: room2, roster, actions, usage, useWork, useComputer, openSettings, tasksOnly }) {
   const members = room2.members.map((id2) => roster.byId[id2]).filter(Boolean);
   const { entries: entries3 } = useMemberWork(room2, useWork, useComputer);
   const jobs2 = useWork?.((value) => value.delegations?.[room2.id]);
   const team2 = teamSnapshot(room2, entries3.filter((entry) => roster.byId[entry.id]), jobs2);
-  return [
+  const activity = [
     (0, import_react133.createElement)(
       "div",
       { key: "members" },
@@ -115106,7 +115187,6 @@ function GroupOverview({ room: room2, roster, actions, usage, useWork, useComput
       (0, import_react133.createElement)("div", { className: "bt-members", role: "list" }, members.map((member) => (0, import_react133.createElement)(MemberRow, {
         key: member.id,
         member,
-        inspect,
         delegation: memberDelegation(jobs2, member.id),
         flow: team2.members.get(member.id),
         room: room2,
@@ -115115,7 +115195,11 @@ function GroupOverview({ room: room2, roster, actions, usage, useWork, useComput
       })))
     ),
     (0, import_react133.createElement)(GroupDelegations, { key: "delegations", room: room2, roster, actions, useWork }),
-    (0, import_react133.createElement)("div", { key: "tasks" }, (0, import_react133.createElement)(TaskBoard, { room: room2, roster, actions })),
+    (0, import_react133.createElement)("div", { key: "tasks" }, (0, import_react133.createElement)(TaskBoard, { room: room2, roster, actions }))
+  ];
+  if (tasksOnly) return activity;
+  return [
+    ...activity,
     room2.notice ? (0, import_react133.createElement)(About, { key: "notice", title: "Notice", text: room2.notice }) : (0, import_react133.createElement)("button", { key: "notice", type: "button", className: "bt-more", onClick: openSettings }, t("Add a notice in group settings")),
     (0, import_react133.createElement)(GroupTodos, { key: "todos", room: room2, actions }),
     (0, import_react133.createElement)(
@@ -120390,7 +120474,7 @@ function createSwitchWindow(settle) {
 
 // src/client/native-group.js
 var import_react143 = require("react");
-init_text();
+init_native_usage();
 var id = "ds-bot-group";
 var title = "群动态";
 var useSource3 = (source) => (0, import_react143.useSyncExternalStore)(source.subscribe, source.getSnapshot);
@@ -120412,80 +120496,157 @@ function choice(key, name2, current2, choose) {
     onClick: () => choose(key)
   }, name2);
 }
-function MemberView({ env, sid, plugin }) {
+function GroupContext({ env, room: room2, roster, plugin, viewProps }) {
+  const [selected, select] = (0, import_react143.useState)(null);
   const sessions2 = env.sessions;
-  const values = (0, import_react143.useSyncExternalStore)(
-    sessions2.subscribe,
-    () => sessions2.getSnapshot().projectionsBySession?.[sid]?.values
-  );
+  const ids = roomUsageIds(room2);
+  const signature = JSON.stringify(ids);
+  const list = useSource3(sessions2);
+  const members = room2.members.filter((key) => room2.memberSessions?.[key] && roster.byId[key]);
+  const total = usageTotals(list, ids);
+  const sid = members.includes(selected) ? room2.memberSessions[selected] : null;
+  const values = list.projectionsBySession?.[sid]?.values;
   (0, import_react143.useEffect)(() => {
-    void env.refresh(sid).catch((error) => env.actions.reportError(error, "group projections"));
-  }, [env, sid]);
-  const usage = usageOf(sessions2.getSnapshot(), [sid]);
+    let stopped = false;
+    const pending = JSON.parse(signature);
+    const worker = async () => {
+      while (!stopped && pending.length) {
+        const id2 = pending.shift();
+        try {
+          await env.refresh(id2);
+        } catch {
+        }
+      }
+    };
+    void Promise.all([worker(), worker(), worker()]);
+    return () => {
+      stopped = true;
+    };
+  }, [env, signature]);
+  const number = (n) => n.toLocaleString();
   return (0, import_react143.createElement)(
     "div",
-    { className: "bt-room-plugin" },
-    (0, import_react143.createElement)("div", { className: "bt-note" }, usage || "暂无用量记录"),
-    (0, import_react143.createElement)(plugin.component, {
+    { className: "bt-room-inspect" },
+    (0, import_react143.createElement)(
+      "div",
+      { className: "bt-room-totals" },
+      (0, import_react143.createElement)("strong", null, "全群用量 ", total.missing === ids.length ? "暂无记录" : number(total.total) + " tokens"),
+      (0, import_react143.createElement)("span", null, "输入 " + number(total.input)),
+      (0, import_react143.createElement)("span", null, "输出 " + number(total.output)),
+      (0, import_react143.createElement)("span", null, "缓存命中 " + (total.input ? (total.cached * 100 / total.input).toFixed(1) + "%" : "—")),
+      total.missing > 0 && (0, import_react143.createElement)("small", null, total.missing + " 个会话分段暂无用量记录")
+    ),
+    (0, import_react143.createElement)(
+      "div",
+      { className: "bt-role-options" },
+      choice("all", "全群", sid ? selected : "all", () => select(null)),
+      members.map((key) => choice(key, roster.byId[key].name, selected, select))
+    ),
+    sid ? (0, import_react143.createElement)(ViewBoundary, { key: sid }, (0, import_react143.createElement)(plugin.component, {
+      ...viewProps,
       sessionId: sid,
-      host: "sidebar",
-      useProjection: (key, select) => select ? select(values?.[key]) : values?.[key]
-    })
+      useProjection: (key, pick2) => pick2 ? pick2(values?.[key]) : values?.[key]
+    })) : (0, import_react143.createElement)(
+      "div",
+      { className: "bt-room-usage" },
+      (0, import_react143.createElement)("h3", null, "成员用量"),
+      room2.members.map((key) => {
+        const member = roster.byId[key];
+        if (!member) return null;
+        const id2 = room2.memberSessions?.[key];
+        const usage = id2 && usageTotals(list, [id2]);
+        return (0, import_react143.createElement)(
+          "button",
+          { type: "button", key, className: "bt-room-detail", disabled: !id2, onClick: () => select(key) },
+          (0, import_react143.createElement)("span", null, member.name),
+          (0, import_react143.createElement)("span", null, !id2 ? "尚未执行" : usage.missing ? "暂无用量记录" : number(usage.total) + " tokens  ›")
+        );
+      }),
+      (0, import_react143.createElement)("p", null, "全群包含群会话和历史分段。选择成员查看其当前群内会话的上下文明细。")
+    )
   );
+}
+function installContext(slots, env) {
+  const slot = "conversation.view";
+  return slots.inject(slot, () => {
+    let current2, dispose;
+    const sync2 = () => {
+      const plugin = slots.entries(slot).find((e) => e.options.id === "context" && e.component !== Context);
+      if (plugin === current2) return;
+      current2 = plugin;
+      dispose?.();
+      dispose = plugin && slots.register({
+        name: slot,
+        id: "context",
+        label: plugin.options.label,
+        order: plugin.options.order,
+        priority: (plugin.options.priority ?? 0) - 1,
+        locale: plugin.locale
+      }, Context);
+    };
+    function Context(props) {
+      const roster = useSource3(env.roster);
+      const room2 = roster.roomsById[props.sessionId];
+      if (!current2) return null;
+      return room2 ? (0, import_react143.createElement)(GroupContext, { key: room2.id, env, roster, room: room2, plugin: current2, viewProps: props }) : (0, import_react143.createElement)(current2.component, props);
+    }
+    sync2();
+    const unsubscribe = slots.subscribe(slot, sync2);
+    return () => {
+      unsubscribe();
+      dispose?.();
+    };
+  });
 }
 function GroupPanel({ env, sessionId }) {
   const roster = useSource3(env.roster);
   const room2 = roster.roomsById[sessionId];
-  const [view, setView] = (0, import_react143.useState)("status");
-  const [selected, select] = (0, import_react143.useState)(null);
-  const slots = env.slots;
-  (0, import_react143.useSyncExternalStore)((fn2) => slots.subscribe("conversation.view", fn2), () => slots.entries("conversation.view"));
   if (!room2) return null;
-  const tabs = (slots.entriesOfSlot?.("conversation.view") ?? slots.entries("conversation.view")).filter((entry) => ["context", "fleet"].includes(entry.options.id));
-  const plugin = tabs.find((entry) => entry.options.id === view);
-  const members = room2.members.filter((key) => room2.memberSessions?.[key] && roster.byId[key]);
-  const member = members.includes(selected) ? selected : members[0];
-  const sid = room2.memberSessions?.[member];
   return (0, import_react143.createElement)(
     "div",
     { className: "bt-room-panel" },
     (0, import_react143.createElement)(
-      "div",
-      { className: "bt-role-options" },
-      choice("status", "成员与任务", plugin ? view : "status", setView),
-      tabs.map(({ options: options2 }) => choice(options2.id, options2.id === "fleet" ? "编队" : "上下文", view, setView))
-    ),
-    plugin ? (0, import_react143.createElement)(
-      "div",
-      { className: "bt-room-inspect" },
-      (0, import_react143.createElement)("div", { className: "bt-role-options" }, members.map((key) => choice(key, roster.byId[key].name, member, select))),
-      sid ? (0, import_react143.createElement)(
-        ViewBoundary,
-        { key: view + sid },
-        (0, import_react143.createElement)(MemberView, { env, sid, plugin })
-      ) : (0, import_react143.createElement)("p", null, "还没有成员执行过任务。")
-    ) : (0, import_react143.createElement)(
       "div",
       { className: "bt-drawer-body" },
       (0, import_react143.createElement)(GroupOverview, {
         room: room2,
         roster,
         actions: env.actions,
-        inspect: tabs.some((entry) => entry.options.id === "context") ? (key) => {
-          select(key);
-          setView("context");
-        } : void 0,
+        tasksOnly: true,
         useWork: env.useWork,
-        useComputer: env.useComputer,
-        openSettings: () => env.actions.openSettings("groups", room2.id)
+        useComputer: env.useComputer
       })
     )
   );
 }
+function useContextTabs(env, anchor) {
+  const [hideAt, setHideAt] = (0, import_react143.useState)(0);
+  (0, import_react143.useLayoutEffect)(() => {
+    let parent = anchor.current;
+    while (parent && !parent.querySelector("[data-conversation-tabs]")) parent = parent.parentElement;
+    const tabs = parent?.querySelector("[data-conversation-tabs]");
+    if (!tabs) return;
+    const sync2 = () => {
+      const labels2 = [...tabs.children].map((node) => node.textContent?.trim());
+      const context = env.slots.entries("conversation.view").find((entry) => entry.options.id === "context");
+      const label2 = context?.options.label;
+      const text = typeof label2 === "function" ? label2() : label2;
+      const first = text ? labels2.indexOf(text) : -1;
+      setHideAt(first >= 0 && first !== labels2.lastIndexOf(text) ? first + 1 : 0);
+    };
+    const observer2 = new MutationObserver(sync2);
+    observer2.observe(tabs, { childList: true, subtree: true, characterData: true });
+    sync2();
+    return () => observer2.disconnect();
+  }, [env, anchor]);
+  return (0, import_react143.createElement)("style", { ref: anchor }, hideAt ? "[data-conversation-tabs]>[role=tab]:nth-child(" + hideAt + "){display:none}" : "");
+}
 function GroupButton({ env, sessionId }) {
   const room2 = (0, import_react143.useSyncExternalStore)(env.roster.subscribe, () => env.roster.getSnapshot().roomsById[sessionId]);
   const [open, setOpen] = (0, import_react143.useState)(false);
-  if (!room2) return null;
+  const anchor = (0, import_react143.useRef)(null);
+  const style = useContextTabs(env, anchor);
+  if (!room2) return style;
   const show2 = () => {
     try {
       if (env.open?.(sessionId)) return;
@@ -120497,6 +120658,7 @@ function GroupButton({ env, sessionId }) {
   return (0, import_react143.createElement)(
     "div",
     null,
+    style,
     (0, import_react143.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm bt-group-action", title: "查看群成员状态与任务", onClick: show2 }, title),
     open ? (0, import_react143.createElement)(
       Dialog,
@@ -120514,6 +120676,7 @@ function installGroupPanel(ctx, sources) {
     useWork: (pick2) => pick2(useSource3(sources.work)),
     useComputer: (pick2) => pick2(useSource3(sources.computer))
   };
+  const offContext = installContext(ctx.slots, env);
   const slot = "conversation.session.header.utilities";
   const remove = ctx.slots.inject(slot, () => ctx.slots.register(
     { name: slot, id, order: -10 },
@@ -120542,6 +120705,7 @@ function installGroupPanel(ctx, sources) {
     }, "ds-bot: Better Sidebar group tab");
   });
   return () => {
+    offContext?.();
     remove?.();
     fiber?.dispose?.();
   };
@@ -120553,7 +120717,6 @@ var GROUP_PANEL_CSS = `
 .bt-role-options{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px 0}
 .bt-role-options button[aria-pressed=true]{color:var(--bt-accent-ink);background:var(--bt-accent)}
 .bt-room-panel{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;overflow:auto;color:var(--bt-ink)}
-.bt-room-panel>.bt-role-options,.bt-room-inspect>.bt-role-options{padding:10px 12px;border-bottom:1px solid var(--bt-line)}
 .bt-room-panel>.bt-drawer-body>*{flex-shrink:0}
 .bt-room-panel .bt-member-state:not(.bt-mw-ask){color:var(--bt-ink-2)}
 .bt-room-panel .bt-member-what{white-space:normal;overflow-wrap:anywhere}
@@ -120578,8 +120741,15 @@ var GROUP_PANEL_CSS = `
 .bt-room-panel .bt-member-line{flex-wrap:wrap}
 .bt-room-panel .bt-member-name{max-width:100%}
 .bt-room-panel .bt-member+.bt-member{border-radius:0;border-top:1px solid var(--bt-line);padding-top:4px;margin-top:4px}
-.bt-room-plugin>.bt-note{padding:10px 12px}
-.bt-room-inspect{min-width:0;overflow:auto}
+.bt-room-inspect{min-width:0;min-height:0;display:flex;flex-direction:column;height:100%;flex:1;overflow:auto;color:var(--bt-ink)}
+.bt-room-totals,.bt-room-inspect>.bt-role-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--bt-line);font-size:13px;color:var(--bt-ink-2)}
+.bt-room-totals strong{font-size:16px;color:var(--bt-ink);margin-right:auto}
+.bt-room-inspect>.bt-role-options{gap:6px}
+.bt-room-usage{padding:4px 18px;font-size:14px}
+.bt-room-usage p{font-size:12px;color:var(--bt-ink-2)}
+.bt-room-detail{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:14px 8px;border:none;border-bottom:1px solid var(--bt-line);background:none;color:inherit;font:inherit;cursor:pointer}
+.bt-room-detail:disabled{cursor:default;color:var(--bt-ink-2)}
+.bt-room-detail:not(:disabled):hover{background:var(--bt-hover)}
 `;
 
 // src/client/goal.js
@@ -122497,12 +122667,12 @@ ${rules.join("\n")}` : rules.join("\n");
       const id2 = themes[prefs.theme] ? prefs.theme : "deepseek";
       const accent = isHex(prefs.accent) ? prefs.accent : void 0;
       const motion = lowPower() ? "quiet" : prefs.motion === "quiet" || prefs.motion === "lively" ? prefs.motion : "normal";
-      const { bubbles, fontSize, chatWidth } = nativePrefs.getSnapshot();
+      const { bubbles, fontSize, chatWidth, bubbleColors } = nativePrefs.getSnapshot();
       const layout = bubbles ? "bubble" : "flat";
       const effects = lowPower() ? "off" : effectsOf(prefs);
       const width = widthOf(prefs);
       const flatWidth = flatWidthOf(prefs);
-      const next = `${id2}|${JSON.stringify(themes[id2])}|${accent ?? ""}|${motion}|${layout}|${fontSize}|${chatWidth}|${effects}|${width}|${flatWidth}|${registry2.getSnapshot()}`;
+      const next = `${id2}|${JSON.stringify(themes[id2])}|${accent ?? ""}|${motion}|${layout}|${fontSize}|${chatWidth}|${JSON.stringify(bubbleColors)}|${effects}|${width}|${flatWidth}|${registry2.getSnapshot()}`;
       if (next === key) return;
       key = next;
       setStaticMarks(lowPower());
@@ -122514,7 +122684,7 @@ ${rules.join("\n")}` : rules.join("\n");
       if (document.body.style.getPropertyValue("--bt-msg-w") !== msgW) document.body.style.setProperty("--bt-msg-w", msgW);
       const flatW = String(flatWidth / 100);
       if (document.body.style.getPropertyValue("--bt-flat-w") !== flatW) document.body.style.setProperty("--bt-flat-w", flatW);
-      style.textContent = botOwnCss(themeCss({ ...themes[id2], css: "" }, accent)) + "html body{--bt-reading-width:" + chatWidths[chatWidth] + ";" + (fontSize ? "--bt-content-fs:" + fontSize + "px" : "") + "}";
+      style.textContent = botOwnCss(themeCss({ ...themes[id2], css: "" }, accent)) + tintSheet(bubbleColors) + "html body{--bt-reading-width:" + chatWidths[chatWidth] + ";" + (fontSize ? "--bt-content-fs:" + fontSize + "px" : "") + "}";
     };
     render();
     const offRoster = roster.subscribe(render);

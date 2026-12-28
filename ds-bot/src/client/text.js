@@ -1,5 +1,6 @@
 // -------------------------------------------------------------------------
 // Text helpers
+import { usageTotals } from './native-usage.js'
 import { dateLocale, t } from './i18n.js'
 import { resolvedMentionSpans } from '../shared/mentions.js'
 import { stripToolCallTags } from '../shared/assistant-text.js'
@@ -513,16 +514,7 @@ const formatTokens = count => (count >= 1e6 ? `${(count / 1e6).toFixed(1)}M` : c
 
 // Same buckets as the shell's usage pill: every prompt-side billing bucket plus output.
 export function usageOf(list, ids) {
-  let input = 0
-  let cacheRead = 0
-  let output = 0
-  for (const id of ids) {
-    const usage = list.projectionsBySession?.[id]?.values?.tokenUsage
-    if (!usage) continue
-    input += (usage.uncachedInputTokens ?? 0) + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
-    cacheRead += usage.cacheReadTokens ?? 0
-    output += usage.outputTokens ?? 0
-  }
+  const { input, cached: cacheRead, output } = usageTotals(list, ids)
   if (input + output === 0) return ''
   const hit = input > 0 ? Math.round((cacheRead / input) * 100) : 0
   return t('{tokens} tok · Cache hit {hit}%', { tokens: formatTokens(input + output), hit })

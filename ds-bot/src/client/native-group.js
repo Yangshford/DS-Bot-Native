@@ -1,7 +1,7 @@
-import { Component, createElement as h, useEffect, useState, useSyncExternalStore } from 'react'
+import { Component, createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { GroupOverview } from './details-drawer.js'
 import { Dialog } from './ui/dialog.js'
-import { usageOf } from './text.js'
+import { roomUsageIds, usageTotals } from './native-usage.js'
 
 const id = 'ds-bot-group'
 const title = '群动态'
@@ -20,54 +20,123 @@ function choice(key, name, current, choose) {
     onClick: () => choose(key) }, name)
 }
 
-function MemberView({ env, sid, plugin }) {
+function GroupContext({ env, room, roster, plugin, viewProps }) {
+  const [selected, select] = useState(null)
   const sessions = env.sessions
-  const values = useSyncExternalStore(sessions.subscribe,
-    () => sessions.getSnapshot().projectionsBySession?.[sid]?.values)
+  const ids = roomUsageIds(room)
+  const signature = JSON.stringify(ids)
+  const list = useSource(sessions)
+  const members = room.members.filter(key => room.memberSessions?.[key] && roster.byId[key])
+  const total = usageTotals(list, ids)
+  const sid = members.includes(selected) ? room.memberSessions[selected] : null
+  const values = list.projectionsBySession?.[sid]?.values
   useEffect(() => {
-    void env.refresh(sid).catch(error => env.actions.reportError(error, 'group projections'))
-  }, [env, sid])
-  const usage = usageOf(sessions.getSnapshot(), [sid])
-  return h('div', { className: 'bt-room-plugin' },
-    h('div', { className: 'bt-note' }, usage || '暂无用量记录'),
-    h(plugin.component, { sessionId: sid, host: 'sidebar',
-      useProjection: (key, select) => select ? select(values?.[key]) : values?.[key] }))
+    let stopped = false
+    const pending = JSON.parse(signature)
+    // Refresh only the lightweight usage projections, never the chat history.
+    const worker = async () => {
+      while (!stopped && pending.length) {
+        const id = pending.shift()
+        try { await env.refresh(id) } catch { /* A pruned part may no longer be available. */ }
+      }
+    }
+    void Promise.all([worker(), worker(), worker()])
+    return () => { stopped = true }
+  }, [env, signature])
+  const number = n => n.toLocaleString()
+  return h('div', { className: 'bt-room-inspect' },
+    h('div', { className: 'bt-room-totals' },
+      h('strong', null, '全群用量 ', total.missing === ids.length ? '暂无记录' : number(total.total) + ' tokens'),
+      h('span', null, '输入 ' + number(total.input)),
+      h('span', null, '输出 ' + number(total.output)),
+      h('span', null, '缓存命中 ' + (total.input ? (total.cached * 100 / total.input).toFixed(1) + '%' : '—')),
+      total.missing > 0 && h('small', null, total.missing + ' 个会话分段暂无用量记录')),
+    h('div', { className: 'bt-role-options' },
+      choice('all', '全群', sid ? selected : 'all', () => select(null)),
+      members.map(key => choice(key, roster.byId[key].name, selected, select))),
+    sid ? h(ViewBoundary, { key: sid }, h(plugin.component, { ...viewProps, sessionId: sid,
+      useProjection: (key, pick) => pick ? pick(values?.[key]) : values?.[key] }))
+      : h('div', { className: 'bt-room-usage' },
+        h('h3', null, '成员用量'),
+        room.members.map(key => {
+          const member = roster.byId[key]
+          if (!member) return null
+          const id = room.memberSessions?.[key]
+          const usage = id && usageTotals(list, [id])
+          return h('button', { type: 'button', key, className: 'bt-room-detail', disabled: !id, onClick: () => select(key) },
+            h('span', null, member.name),
+            h('span', null, !id ? '尚未执行' : usage.missing ? '暂无用量记录' : number(usage.total) + ' tokens  ›'))
+        }),
+        h('p', null, '全群包含群会话和历史分段。选择成员查看其当前群内会话的上下文明细。')))
+}
+
+function installContext(slots, env) {
+  const slot = 'conversation.view'
+  return slots.inject(slot, () => {
+    let current, dispose
+    const sync = () => {
+      const plugin = slots.entries(slot).find(e => e.options.id === 'context' && e.component !== Context)
+      if (plugin === current) return
+      current = plugin
+      dispose?.()
+      dispose = plugin && slots.register({ name: slot, id: 'context', label: plugin.options.label,
+        order: plugin.options.order, priority: (plugin.options.priority ?? 0) - 1, locale: plugin.locale }, Context)
+    }
+    function Context(props) {
+      const roster = useSource(env.roster)
+      const room = roster.roomsById[props.sessionId]
+      if (!current) return null
+      return room ? h(GroupContext, { key: room.id, env, roster, room, plugin: current, viewProps: props })
+        : h(current.component, props)
+    }
+    sync()
+    const unsubscribe = slots.subscribe(slot, sync)
+    return () => { unsubscribe(); dispose?.() }
+  })
 }
 
 function GroupPanel({ env, sessionId }) {
   const roster = useSource(env.roster)
   const room = roster.roomsById[sessionId]
-  const [view, setView] = useState('status')
-  const [selected, select] = useState(null)
-  const slots = env.slots
-  useSyncExternalStore(fn => slots.subscribe('conversation.view', fn), () => slots.entries('conversation.view'))
   if (!room) return null
-  const tabs = (slots.entriesOfSlot?.('conversation.view') ?? slots.entries('conversation.view')).filter(entry => ['context', 'fleet'].includes(entry.options.id))
-  const plugin = tabs.find(entry => entry.options.id === view)
-  const members = room.members.filter(key => room.memberSessions?.[key] && roster.byId[key])
-  const member = members.includes(selected) ? selected : members[0]
-  const sid = room.memberSessions?.[member]
   return h('div', { className: 'bt-room-panel' },
-    h('div', { className: 'bt-role-options' },
-      choice('status', '成员与任务', plugin ? view : 'status', setView),
-      tabs.map(({ options }) => choice(options.id, options.id === 'fleet' ? '编队' : '上下文', view, setView))),
-    plugin ? h('div', { className: 'bt-room-inspect' },
-      h('div', { className: 'bt-role-options' }, members.map(key => choice(key, roster.byId[key].name, member, select))),
-      sid ? h(ViewBoundary, { key: view + sid },
-        h(MemberView, { env, sid, plugin }))
-        : h('p', null, '还没有成员执行过任务。'))
-      : h('div', { className: 'bt-drawer-body' },
-        h(GroupOverview, { room, roster, actions: env.actions,
-          inspect: tabs.some(entry => entry.options.id === 'context')
-            ? key => { select(key); setView('context') } : undefined,
-          useWork: env.useWork, useComputer: env.useComputer,
-          openSettings: () => env.actions.openSettings('groups', room.id) })))
+    h('div', { className: 'bt-drawer-body' },
+      h(GroupOverview, { room, roster, actions: env.actions, tasksOnly: true,
+        useWork: env.useWork, useComputer: env.useComputer })))
+}
+
+// The session header in DSH 0.4 lists all registrations, while the view
+// renderer elects one per ID. Preserve the original position on wide screens
+// and keep the sole visible entry on narrow screens. No session DOM is edited.
+function useContextTabs(env, anchor) {
+  const [hideAt, setHideAt] = useState(0)
+  useLayoutEffect(() => {
+    let parent = anchor.current
+    while (parent && !parent.querySelector('[data-conversation-tabs]')) parent = parent.parentElement
+    const tabs = parent?.querySelector('[data-conversation-tabs]')
+    if (!tabs) return
+    const sync = () => {
+      const labels = [...tabs.children].map(node => node.textContent?.trim())
+      const context = env.slots.entries('conversation.view').find(entry => entry.options.id === 'context')
+      const label = context?.options.label
+      const text = typeof label === 'function' ? label() : label
+      const first = text ? labels.indexOf(text) : -1
+      setHideAt(first >= 0 && first !== labels.lastIndexOf(text) ? first + 1 : 0)
+    }
+    const observer = new MutationObserver(sync)
+    observer.observe(tabs, { childList: true, subtree: true, characterData: true })
+    sync()
+    return () => observer.disconnect()
+  }, [env, anchor])
+  return h('style', { ref: anchor }, hideAt ? '[data-conversation-tabs]>[role=tab]:nth-child(' + hideAt + '){display:none}' : '')
 }
 
 function GroupButton({ env, sessionId }) {
   const room = useSyncExternalStore(env.roster.subscribe, () => env.roster.getSnapshot().roomsById[sessionId])
   const [open, setOpen] = useState(false)
-  if (!room) return null
+  const anchor = useRef(null)
+  const style = useContextTabs(env, anchor)
+  if (!room) return style
   const show = () => {
     try {
       if (env.open?.(sessionId)) return
@@ -76,7 +145,7 @@ function GroupButton({ env, sessionId }) {
     }
     setOpen(true)
   }
-  return h('div', null,
+  return h('div', null, style,
     h('button', { type: 'button', className: 'bt-soft bt-soft-sm bt-group-action', title: '查看群成员状态与任务', onClick: show }, title),
     open ? h(Dialog, { title, label: title, size: 'lg', onClose: () => setOpen(false) },
       h(GroupPanel, { env, sessionId, key: sessionId })) : null)
@@ -87,6 +156,7 @@ export function installGroupPanel(ctx, sources) {
     refresh: async sid => ctx.sessions.refreshProjections?.(sid),
     useWork: pick => pick(useSource(sources.work)),
     useComputer: pick => pick(useSource(sources.computer)) }
+  const offContext = installContext(ctx.slots, env)
   const slot = 'conversation.session.header.utilities'
   const remove = ctx.slots.inject(slot, () => ctx.slots.register({ name: slot, id, order: -10 },
     ({ sessionId }) => h(GroupButton, { env, sessionId })))
@@ -108,7 +178,7 @@ export function installGroupPanel(ctx, sources) {
       return () => { env.open = undefined; dispose?.() }
     }, 'ds-bot: Better Sidebar group tab')
   })
-  return () => { remove?.(); fiber?.dispose?.() }
+  return () => { offContext?.(); remove?.(); fiber?.dispose?.() }
 }
 
 export const GROUP_PANEL_CSS = `
@@ -118,7 +188,6 @@ export const GROUP_PANEL_CSS = `
 .bt-role-options{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px 0}
 .bt-role-options button[aria-pressed=true]{color:var(--bt-accent-ink);background:var(--bt-accent)}
 .bt-room-panel{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;overflow:auto;color:var(--bt-ink)}
-.bt-room-panel>.bt-role-options,.bt-room-inspect>.bt-role-options{padding:10px 12px;border-bottom:1px solid var(--bt-line)}
 .bt-room-panel>.bt-drawer-body>*{flex-shrink:0}
 .bt-room-panel .bt-member-state:not(.bt-mw-ask){color:var(--bt-ink-2)}
 .bt-room-panel .bt-member-what{white-space:normal;overflow-wrap:anywhere}
@@ -143,6 +212,13 @@ export const GROUP_PANEL_CSS = `
 .bt-room-panel .bt-member-line{flex-wrap:wrap}
 .bt-room-panel .bt-member-name{max-width:100%}
 .bt-room-panel .bt-member+.bt-member{border-radius:0;border-top:1px solid var(--bt-line);padding-top:4px;margin-top:4px}
-.bt-room-plugin>.bt-note{padding:10px 12px}
-.bt-room-inspect{min-width:0;overflow:auto}
+.bt-room-inspect{min-width:0;min-height:0;display:flex;flex-direction:column;height:100%;flex:1;overflow:auto;color:var(--bt-ink)}
+.bt-room-totals,.bt-room-inspect>.bt-role-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--bt-line);font-size:13px;color:var(--bt-ink-2)}
+.bt-room-totals strong{font-size:16px;color:var(--bt-ink);margin-right:auto}
+.bt-room-inspect>.bt-role-options{gap:6px}
+.bt-room-usage{padding:4px 18px;font-size:14px}
+.bt-room-usage p{font-size:12px;color:var(--bt-ink-2)}
+.bt-room-detail{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:14px 8px;border:none;border-bottom:1px solid var(--bt-line);background:none;color:inherit;font:inherit;cursor:pointer}
+.bt-room-detail:disabled{cursor:default;color:var(--bt-ink-2)}
+.bt-room-detail:not(:disabled):hover{background:var(--bt-hover)}
 `

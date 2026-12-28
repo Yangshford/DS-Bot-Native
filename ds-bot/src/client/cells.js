@@ -1,4 +1,4 @@
-import { senderTint } from './native-display.js'
+import { bubbleTint } from './native-display.js'
 import { createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MarkdownText, writeClipboard } from './dsh-primitives.js'
@@ -141,7 +141,7 @@ export const Bubbles = memo(function Bubbles({ texts, speaker, roster, selfId, a
   useEffect(() => {
     if (firstLegacyKey && msgKey) actions?.migrateReactions?.(msgKey, legacyMsgKeys)
   }, [firstLegacyKey, msgKey, legacyMsgKeys, actions])
-  return h('div', { className: 'bt-astack', style: selfId ? { '--bt-sender': senderTint(roster, selfId) } : undefined, 'data-lead': lead ? '' : undefined, ...(anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, 'response', messageId) : undefined), onClickCapture: onClick },
+  return h('div', { className: 'bt-astack', style: selfId ? { '--bt-sender': bubbleTint(roster, selfId) } : undefined, 'data-lead': lead ? '' : undefined, ...(anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, 'response', messageId) : undefined), onClickCapture: onClick },
     speaker ? h(SpeakerHead, { bot: speaker, time: mentionTime }) : null,
     cleaned.map(({ text, sourceIndex }, index) => {
       const first = index === 0
@@ -749,7 +749,7 @@ export function GroupMessage({ bot, text, texts = [text], files = [], openFile, 
   const fileList = presentedFiles(safeFiles).filter(file => file !== null && typeof file === 'object')
   const filesOnly = visibleTexts.length === 0 && fileList.length > 0
   const fileCards = fileList.length > 0 ? h(PresentedFiles, { files: fileList, openFile, actions }) : null
-  const tint = senderTint(roster, safeBot.id)
+  const tint = bubbleTint(roster, safeBot.id)
   return h('div', { ref, className: 'bt-group-msg', style: { '--bt-sender': tint }, 'data-bot-id': safeBot.id, ...messageAnchor(anchorSessionId, turn, 'response', messageId, messageIds) },
     h('span', { className: 'bt-group-name' }, lead, safeBot.name,
       room?.admin === safeBot.id ? h('span', { className: 'bt-group-role' }, t('Admin')) : null,

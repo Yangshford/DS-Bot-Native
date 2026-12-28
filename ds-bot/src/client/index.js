@@ -28,7 +28,7 @@ import { lookOf } from './mark.js'
 import { SIDEBAR_CSS } from './sidebar.js'
 import { bindNativeSettings } from './native-settings.js'
 import { setStaticMarks } from './mark.js'
-import { chatWidths } from './native-display.js'
+import { chatWidths, tintSheet } from './native-display.js'
 import { installNativeSidebar, nativePreferences, teamTarget } from './native-sidebar.js'
 import { frameLayout } from './frame-layout.js'
 import { installFrameWatch } from './frame-watch.js'
@@ -369,12 +369,12 @@ export function apply(ctx, options) {
       const id = themes[prefs.theme] ? prefs.theme : 'deepseek'
       const accent = isHex(prefs.accent) ? prefs.accent : undefined
       const motion = lowPower() ? 'quiet' : prefs.motion === 'quiet' || prefs.motion === 'lively' ? prefs.motion : 'normal'
-      const { bubbles, fontSize, chatWidth } = nativePrefs.getSnapshot()
+      const { bubbles, fontSize, chatWidth, bubbleColors } = nativePrefs.getSnapshot()
       const layout = bubbles ? 'bubble' : 'flat'
       const effects = lowPower() ? 'off' : effectsOf(prefs)
       const width = widthOf(prefs)
       const flatWidth = flatWidthOf(prefs)
-      const next = `${id}|${JSON.stringify(themes[id])}|${accent ?? ''}|${motion}|${layout}|${fontSize}|${chatWidth}|${effects}|${width}|${flatWidth}|${registry.getSnapshot()}`
+      const next = `${id}|${JSON.stringify(themes[id])}|${accent ?? ''}|${motion}|${layout}|${fontSize}|${chatWidth}|${JSON.stringify(bubbleColors)}|${effects}|${width}|${flatWidth}|${registry.getSnapshot()}`
       if (next === key) return
       key = next
       setStaticMarks(lowPower())
@@ -388,6 +388,7 @@ export function apply(ctx, options) {
       if (document.body.style.getPropertyValue('--bt-flat-w') !== flatW) document.body.style.setProperty('--bt-flat-w', flatW)
       // Never override DSH theme tokens, background, user styles or chrome.
       style.textContent = botOwnCss(themeCss({ ...themes[id], css: '' }, accent))
+        + tintSheet(bubbleColors)
         + 'html body{--bt-reading-width:' + chatWidths[chatWidth] + ';' + (fontSize ? '--bt-content-fs:' + fontSize + 'px' : '') + '}'
     }
     render()
