@@ -1813,8 +1813,8 @@ export function install(rt) {
       case 'file-download': return fileDownload(body, options)
       case 'markdown-image': return markdownImage(body, options)
       case 'usage-summary': return usageSummary(body)
-      case 'memory-edit': return rt.memoryEdit({ ...memoryTarget(body), scope: body.scope, topic: body.topic, text: body.text, next: body.next })
-      case 'memory-add': return rt.memoryAdd({ ...memoryTarget(body), scope: body.scope, topic: body.topic, text: body.text })
+      case 'memory-edit': return rt.memoryEdit({ ...memoryTarget(body), scope: body.scope, topic: body.topic, text: body.text, next: body.next, duration: body.duration, origin: body.origin })
+      case 'memory-add': return rt.memoryAdd({ ...memoryTarget(body), scope: body.scope, topic: body.topic, text: body.text, duration: body.duration, origin: body.origin })
       default: throw Object.assign(new Error(`Unknown endpoint ${endpoint}`), { code: 'bot/not-found' })
     }
   }

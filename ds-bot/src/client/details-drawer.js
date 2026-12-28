@@ -185,7 +185,7 @@ function TeamSummary({ team }) {
         count ? h('span', { key, 'data-status': key, style: { flexGrow: count } }) : null))) : null)
 }
 
-function MemberRow({ member, flow, room, roster, actions, delegation, inspect }) {
+function MemberRow({ member, flow, room, roster, actions, delegation }) {
   const { entry, state, waitingFor } = flow
   const waiting = [...waitingFor].map(id => roster.byId[id]?.name).filter(Boolean)
   const tasks = memberTasks(room, member.id)
@@ -210,31 +210,31 @@ function MemberRow({ member, flow, room, roster, actions, delegation, inspect })
             ? h(MemberState, { entry, bot: member, room, roster, delegation, tasks }) : null,
           task && entry.state !== 'idle' ? h('span', { className: 'bt-team-goal' }, t(STATUS_KEY[task.status]) + ' · ' + task.goal) : null,
           task?.progress ? h('span', { className: 'bt-team-update' }, '进展 · ' + task.progress) : null)),
-      inspect && room.memberSessions?.[member.id] ? h('button', {
-        type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => inspect(member.id),
-      }, '上下文') : null,
       h(StopMemberWork, { entry, bot: member, room, actions })),
     h(MemberApprovals, { entry, bot: member, actions, readOnly: Boolean(roster?.readOnly) }))
 }
 
 // A group's overview: what members read, who is in it, who answers, and what it
 // remembers. Changes are made in its settings.
-export function GroupOverview({ room, roster, actions, usage, useWork, useComputer, openSettings, inspect }) {
+export function GroupOverview({ room, roster, actions, usage, useWork, useComputer, openSettings, tasksOnly }) {
   const members = room.members.map(id => roster.byId[id]).filter(Boolean)
   const { entries } = useMemberWork(room, useWork, useComputer)
   const jobs = useWork?.(value => value.delegations?.[room.id])
   const team = teamSnapshot(room, entries.filter(entry => roster.byId[entry.id]), jobs)
-  return [
+  const activity = [
     h('div', { key: 'members' },
       h('div', { className: 'bt-members-head' },
         h('div', { className: 'bt-section-title' }, t('Members · {count}', { count: members.length })),
         h(StopRoomWork, { room, entries, actions })),
       h(TeamSummary, { team }),
       h('div', { className: 'bt-members', role: 'list' }, members.map(member => h(MemberRow, {
-        key: member.id, member, inspect, delegation: memberDelegation(jobs, member.id), flow: team.members.get(member.id), room, roster, actions,
+        key: member.id, member, delegation: memberDelegation(jobs, member.id), flow: team.members.get(member.id), room, roster, actions,
       })))),
     h(GroupDelegations, { key: 'delegations', room, roster, actions, useWork }),
     h('div', { key: 'tasks' }, h(TaskBoard, { room, roster, actions })),
+  ]
+  if (tasksOnly) return activity
+  return [...activity,
     room.notice
       ? h(About, { key: 'notice', title: 'Notice', text: room.notice })
       : h('button', { key: 'notice', type: 'button', className: 'bt-more', onClick: openSettings }, t('Add a notice in group settings')),

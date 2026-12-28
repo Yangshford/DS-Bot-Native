@@ -1,10 +1,11 @@
+import { isHex } from './inks.js'
 import { roleOf } from '../shared/native-roles.js'
 import { folderList } from './native-categories.js'
 
 export const chatWidths = { standard: '880px', wide: '1120px', full: '100%' }
 
 export const nativeDefaults = {
-  botFolders: [], groupFolders: [], bots: true, groups: true, previews: true, lowPower: true,
+  bubbleColors: {}, botFolders: [], groupFolders: [], bots: true, groups: true, previews: true, lowPower: true,
   hideDuplicates: true, bubbles: true, fontSize: 0, chatWidth: 'wide', teamHeight: 0,
 }
 
@@ -12,6 +13,10 @@ export function displayOptions(saved) {
   const result = { ...nativeDefaults }
   for (const key of Object.keys(result)) {
     if (typeof saved?.[key] === 'boolean' && typeof nativeDefaults[key] === 'boolean') result[key] = saved[key]
+  }
+  if (saved?.bubbleColors && typeof saved.bubbleColors === 'object') {
+    result.bubbleColors = Object.fromEntries(Object.entries(saved.bubbleColors)
+      .filter(([key, value]) => (key === 'self' || key.startsWith('bot:')) && isHex(value)))
   }
   result.botFolders = folderList(saved?.botFolders)
   result.groupFolders = folderList(saved?.groupFolders)
@@ -114,4 +119,19 @@ export function senderTint(roster, id) {
     teamTints.set(team, colors)
   }
   return colors.get(roster.byId?.[id]?.id ?? id) ?? fallbackTint(id)
+}
+
+// Encode IDs as CSS identifiers. Only validated #RRGGBB values reach the sheet.
+const tintKey = id => '--bt-tint-' + Array.from(id, c => c.codePointAt(0).toString(16)).join('-')
+export function bubbleTint(roster, id) {
+  if (!id) return senderTint(roster, id)
+  return 'var(' + tintKey(roster?.byId?.[id]?.id ?? id) + ',' + senderTint(roster, id) + ')'
+}
+
+export function tintSheet(colors) {
+  const vars = Object.entries(colors).filter(([key]) => key.startsWith('bot:'))
+    .map(([key, color]) => tintKey(key.slice(4)) + ':' + color)
+  if (colors.self) vars.push('--bt-self-tint:' + colors.self)
+  const light = colors.self ? 'body:not([data-ds-dark-theme]) :is(.bt-urow,.bt-uhost,[data-bt-flow]){--bt-user:color-mix(in srgb,var(--bt-main) 74%,var(--bt-self-tint));--bt-user-ink:var(--bt-ink)}' : ''
+  return (vars.length ? 'html body{' + vars.join(';') + '}' : '') + light
 }

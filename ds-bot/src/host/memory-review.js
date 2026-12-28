@@ -13,6 +13,7 @@
 // instruction cannot be laundered through an idle review into a permanent entry.
 // What remains is quoted behind a fence sized so no quoted content can close it.
 import { readFileSync } from 'node:fs'
+import { shortUntil } from './native-memory.js'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { GONE, REVIEW_MEMORY_MAX, ROUTED, TEAM_SHARED, bodySize, cleanDay, cleanEntry, cleanTopic, entryId, isEmptyTopic, isPinned, parseReview, reviewEntries, topicAbout } from './memory-entries.js'
@@ -520,6 +521,11 @@ export function installReview(rt, memory) {
       const clearUntil = change?.until === '' || change?.until === null
       const until = cleanDay(change?.until)
       const meta = { source, ...(scope.kind === 'team' ? { by: keeper.name } : {}), added: today(), ...(clearUntil ? { until: undefined } : until === undefined ? {} : { until }) }
+      if (config.nativeMemory) {
+        if (op !== 'add' && target && !target.meta.until) continue
+        meta.source = ('auto ' + (source ?? '')).trim()
+        meta.until = shortUntil(meta.added, until ?? (op === 'edit' ? target?.meta.until : undefined))
+      }
       // A change memory cannot keep is set aside and said, so what was not saved
       // shows in the diagnostics; the rest of the answer is kept all the same —
       // the same lines read again would meet the same limit. A secret's text is
@@ -896,7 +902,9 @@ export function installReview(rt, memory) {
       if (group) await rt.loadSecrets?.()
       if (group && rt.groupVaultUnavailable?.()) return
       const mask = group ? memory.groupMemoryMask(home.roomId) : undefined
-      reply = await reviewShot(keeper, reviewSystem({ teamWrites: teamWrites(), group, routes: !group && rt.isMain(keeper.id), rooms: group || !teamWrites() ? [] : writableRoomsOf(keeper).map(room => inlineUntrusted(room.name, 60)) }), mask?.(request) ?? request, tag, signal)
+      const system = reviewSystem({ teamWrites: teamWrites(), group, routes: !group && rt.isMain(keeper.id), rooms: group || !teamWrites() ? [] : writableRoomsOf(keeper).map(room => inlineUntrusted(room.name, 60)) })
+      const policy = config.nativeMemory ? '\nNew entries are temporary for up to seven days. Only the user promotes them. Do not edit or remove permanent entries.' : ''
+      reply = await reviewShot(keeper, system + policy, mask?.(request) ?? request, tag, signal)
       if (interrupted() || !alive()) return
       const parsed = parseReview(reply)
       // An unparseable answer must not advance reviewed.json and silently discard the

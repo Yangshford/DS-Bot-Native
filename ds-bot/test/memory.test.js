@@ -1500,6 +1500,57 @@ for (const [label, message, saved, expectedCalls] of [
   })
 }
 
+test('Native duration changes preserve projected group content and refuse stale substrings', async t => {
+  const { call, home, read, stop } = start({ config: { nativeMemory: true } })
+  t.after(() => stop())
+  const dir = join(home, 'memory', 'groups', 'r1')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'MEMORY.md'), '- Panel: private managed memory purpose\n- Ship on Friday\n')
+  const setup = await call('secret-set', { name: 'MANAGED_MEMORY_KEY', purpose: 'private managed memory purpose', value: 'synthetic managed memory value' })
+  assert.equal(setup.ok, true, JSON.stringify(setup.error))
+  const masked = 'Panel: [secret]'
+  const protectedEdit = await call('memory-edit', { roomId: 'r1', scope: 'group', text: masked, next: masked, duration: 'long' })
+  assert.equal(protectedEdit.error?.code, 'bot/refused')
+  assert.match(read('groups', 'r1', 'MEMORY.md'), /Panel: private managed memory purpose/)
+  const text = 'Ship on Friday'
+  for (const duration of ['short', 'long']) {
+    const result = await call('memory-edit', { roomId: 'r1', scope: 'group', text, next: text, duration })
+    assert.equal(result.ok, true, JSON.stringify(result.error))
+    assert.equal(Boolean(result.value.entries.find(item => item.text === text).until), duration === 'short')
+    assert.match(read('groups', 'r1', 'MEMORY.md'), /Panel: private managed memory purpose/)
+  }
+  await call('memory-add', { botId: 'b2', scope: 'own', text: 'Ship on Friday' })
+  assert.equal((await call('memory-edit', { botId: 'b2', scope: 'own', text: 'Friday', next: 'Friday', duration: 'short' })).ok, false)
+})
+
+test('Native memory limits new automatic and tool entries, protects permanent entries and supports promotion', async t => {
+  const history = { b2: [{ event: { seq: 20, type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Use plain language.' }] } } }] }
+  const replies = [JSON.stringify({ changes: [
+    { op: 'remove', entry: 1 }, { op: 'add', text: 'Use plain language' },
+  ] })]
+  const { ctx, tool, call, stop } = start({ replies, history, config: { memoryReviewDelayMs: 0, nativeMemory: true } })
+  t.after(() => stop())
+  const target = { botId: 'b2', scope: 'own' }
+  const view = async () => (await call('memory-view', target)).value.entries
+  await call('memory-add', { ...target, text: 'Keep examples', origin: 'weekly', duration: 'long' })
+  ctx.emit('agent/status', { agent: { id: 'b2' }, status: 'idle' })
+  await reviewed(call)
+  await tool('bot_remember', { text: 'Use headings', until: '2099-12-31' }, 'b2')
+  const entries = await view()
+  assert.equal(entries.find(e => e.source === 'weekly review').until, null)
+  const historyRows = (await call('memory-history', { botId: 'b2' })).value.rows
+  for (const kind of ['auto', 'tool']) {
+    const row = entries.find(e => e.source.startsWith(kind + ' '))
+    const record = historyRows.find(item => item.entryId === row.id)
+    assert.equal(record.auto, kind === 'auto')
+    assert.equal(record.userWrite, false)
+    assert.equal(Date.parse(row.until) - Date.parse(row.added), 6 * 86400000)
+    const saved = await call('memory-edit', { ...target, text: row.text, next: row.text, duration: 'long' })
+    assert.equal(saved.ok, true)
+    assert.equal((await view()).find(e => e.id === row.id && e.source === row.source).until, null)
+  }
+})
+
 test('when a turn ends, the memory review keeps what the user said, through the same rules', async (t) => {
   const history = {
     b2: [

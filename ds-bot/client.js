@@ -27750,6 +27750,37 @@ var init_i18n = __esm({
   }
 });
 
+// src/client/native-usage.js
+function roomUsageIds(room2) {
+  return [...new Set([
+    room2.sessionId ?? room2.id,
+    ...room2.ownParts ?? [],
+    ...room2.parts ?? [],
+    ...Object.values(room2.memberSessions ?? {})
+  ].filter(Boolean))];
+}
+function usageTotals(list, ids) {
+  let input = 0;
+  let cached = 0;
+  let output = 0;
+  let missing = 0;
+  for (const id2 of new Set(ids)) {
+    const usage = list.projectionsBySession?.[id2]?.values?.tokenUsage;
+    if (!usage) {
+      missing++;
+      continue;
+    }
+    cached += usage.cacheReadTokens ?? 0;
+    input += (usage.uncachedInputTokens ?? 0) + (usage.cacheWriteTokens ?? 0) + (usage.cacheReadTokens ?? 0);
+    output += usage.outputTokens ?? 0;
+  }
+  return { input, cached, output, total: input + output, missing };
+}
+var init_native_usage = __esm({
+  "src/client/native-usage.js"() {
+  }
+});
+
 // src/shared/mentions.js
 function sortedBotEntries(bots) {
   if (!Array.isArray(bots) || bots.length === 0) return [];
@@ -28302,16 +28333,7 @@ function outlinePreview(outline2, hiddenTurns = []) {
   return "";
 }
 function usageOf(list, ids) {
-  let input = 0;
-  let cacheRead = 0;
-  let output = 0;
-  for (const id2 of ids) {
-    const usage = list.projectionsBySession?.[id2]?.values?.tokenUsage;
-    if (!usage) continue;
-    input += (usage.uncachedInputTokens ?? 0) + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
-    cacheRead += usage.cacheReadTokens ?? 0;
-    output += usage.outputTokens ?? 0;
-  }
+  const { input, cached: cacheRead, output } = usageTotals(list, ids);
   if (input + output === 0) return "";
   const hit = input > 0 ? Math.round(cacheRead / input * 100) : 0;
   return t("{tokens} tok · Cache hit {hit}%", { tokens: formatTokens(input + output), hit });
@@ -28349,6 +28371,7 @@ function runStatsOf(values) {
 var MENTION_ORIGIN, DRIVE_BACKSLASH_PATH, isEscaped, lineEnd, isBlankLine, WINDOWS_DRIVE_LINK_RE, MAX_DATE_MS, dateFormatters, clock, midnight, daysBefore, contentText, HEADER, currentPart, SCHEDULE_CHANGE_FIRST_LINE, isScheduleChangeText, stripHeader, toolName, RELAY_ROLES, isRelayContext, stepShows, stepHasReasoning, relayPart, formatTokens;
 var init_text = __esm({
   "src/client/text.js"() {
+    init_native_usage();
     init_i18n();
     init_mentions();
     init_assistant_text();
@@ -40220,8 +40243,8 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     runStats: (botId) => call2("run-stats", { botId }),
     // `summarize` starts a summary when the entries changed; `regenerate` always does.
     reviewPage: (body, signal) => call2("session-page", body, signal),
-    memoryAdd: (id2, scope, text) => call2("memory-add", { ...memoryOf(id2), scope, text }),
-    memoryEdit: (id2, entry, next) => call2("memory-edit", { ...memoryOf(id2), scope: entry.scope, topic: entry.topic, text: entry.text, next }),
+    memoryAdd: (id2, scope, text, duration, origin) => call2("memory-add", { ...memoryOf(id2), scope, text, duration, origin }),
+    memoryEdit: (id2, entry, next, duration, origin) => call2("memory-edit", { ...memoryOf(id2), scope: entry.scope, topic: entry.topic, text: entry.text, next, duration, origin }),
     memoryView: (id2, flags = {}) => call2("memory-view", { ...memoryOf(id2), ...flags }),
     memoryAsk: (id2, text) => call2("memory-ask", { ...memoryOf(id2), text }),
     memoryLayer: (id2, entry, always) => call2("memory-layer", { ...memoryOf(id2), topic: entry.topic, text: entry.text, always }),
@@ -48974,7 +48997,7 @@ body[data-bt-goal="2"] [class*="_scroll"]:has(> [class*="_column"]){padding-top:
 body[data-bt-room] [data-composer-card]:has(button[class*="_primary"]:disabled) .bt-mic:not([aria-pressed=true]){background:var(--bt-accent);color:var(--bt-accent-ink)}
 
 body[data-ds-dark-theme] :is([data-chat-flow],[data-bt-flow],.bt-urow,.bt-uhost){
-  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-accent));--bt-user-ink:var(--bt-ink)
+  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-self-tint,var(--bt-accent)));--bt-user-ink:var(--bt-ink)
 }
 body[data-bt-layout] .bt-group-name:has(>.bt-lead){
   display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;margin:0 0 6px;line-height:24px;
@@ -49733,6 +49756,7 @@ function partition(entries3, folders) {
 // src/client/native-display.js
 var chatWidths = { standard: "880px", wide: "1120px", full: "100%" };
 var nativeDefaults = {
+  bubbleColors: {},
   botFolders: [],
   groupFolders: [],
   bots: true,
@@ -49749,6 +49773,9 @@ function displayOptions(saved) {
   const result = { ...nativeDefaults };
   for (const key of Object.keys(result)) {
     if (typeof saved?.[key] === "boolean" && typeof nativeDefaults[key] === "boolean") result[key] = saved[key];
+  }
+  if (saved?.bubbleColors && typeof saved.bubbleColors === "object") {
+    result.bubbleColors = Object.fromEntries(Object.entries(saved.bubbleColors).filter(([key, value]) => (key === "self" || key.startsWith("bot:")) && isHex(value)));
   }
   result.botFolders = folderList(saved?.botFolders);
   result.groupFolders = folderList(saved?.groupFolders);
@@ -49839,6 +49866,17 @@ function senderTint(roster, id2) {
     teamTints.set(team2, colors);
   }
   return colors.get(roster.byId?.[id2]?.id ?? id2) ?? fallbackTint(id2);
+}
+var tintKey = (id2) => "--bt-tint-" + Array.from(id2, (c) => c.codePointAt(0).toString(16)).join("-");
+function bubbleTint(roster, id2) {
+  if (!id2) return senderTint(roster, id2);
+  return "var(" + tintKey(roster?.byId?.[id2]?.id ?? id2) + "," + senderTint(roster, id2) + ")";
+}
+function tintSheet(colors) {
+  const vars = Object.entries(colors).filter(([key]) => key.startsWith("bot:")).map(([key, color]) => tintKey(key.slice(4)) + ":" + color);
+  if (colors.self) vars.push("--bt-self-tint:" + colors.self);
+  const light = colors.self ? "body:not([data-ds-dark-theme]) :is(.bt-urow,.bt-uhost,[data-bt-flow]){--bt-user:color-mix(in srgb,var(--bt-main) 74%,var(--bt-self-tint));--bt-user-ink:var(--bt-ink)}" : "";
+  return (vars.length ? "html body{" + vars.join(";") + "}" : "") + light;
 }
 
 // src/client/reply-files.js
@@ -71842,7 +71880,7 @@ var Bubbles = memo(function Bubbles2({ texts: texts2, speaker, roster, selfId, a
   }, [firstLegacyKey, msgKey, legacyMsgKeys, actions]);
   return (0, import_react52.createElement)(
     "div",
-    { className: "bt-astack", style: selfId ? { "--bt-sender": senderTint(roster, selfId) } : void 0, "data-lead": lead ? "" : void 0, ...anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, "response", messageId) : void 0, onClickCapture: onClick },
+    { className: "bt-astack", style: selfId ? { "--bt-sender": bubbleTint(roster, selfId) } : void 0, "data-lead": lead ? "" : void 0, ...anchor ? messageAnchor(anchorSessionId ?? sessionId, turn, "response", messageId) : void 0, onClickCapture: onClick },
     speaker ? (0, import_react52.createElement)(SpeakerHead, { bot: speaker, time: mentionTime }) : null,
     cleaned.map(({ text, sourceIndex }, index) => {
       const first = index === 0;
@@ -72437,7 +72475,7 @@ function GroupMessage({ bot, text, texts: texts2 = [text], files = [], openFile,
   const fileList = presentedFiles(safeFiles).filter((file) => file !== null && typeof file === "object");
   const filesOnly = visibleTexts.length === 0 && fileList.length > 0;
   const fileCards = fileList.length > 0 ? (0, import_react52.createElement)(PresentedFiles, { files: fileList, openFile, actions }) : null;
-  const tint = senderTint(roster, safeBot.id);
+  const tint = bubbleTint(roster, safeBot.id);
   return (0, import_react52.createElement)(
     "div",
     { ref, className: "bt-group-msg", style: { "--bt-sender": tint }, "data-bot-id": safeBot.id, ...messageAnchor(anchorSessionId, turn, "response", messageId, messageIds) },
@@ -77316,6 +77354,37 @@ var CHIEF_CSS = `
 
 // src/client/native-library.js
 var entryLimit = 300;
+function originOf(source) {
+  if (source === "weekly review") return "weekly";
+  if (source === "markdown import") return "import";
+  if (source === "manual entry") return "manual";
+  if (source === "memory panel") return "panel";
+  if (/^auto(?: |$)/.test(source)) return "auto";
+  if (source?.startsWith("tool ")) return "tool";
+  if (/^(part|group|task) /.test(source)) return "chat";
+  return "unknown";
+}
+var divider = "\n\n## AGENTS.md\n\n";
+function splitInstructions(text) {
+  if (text.startsWith(divider.trimStart())) return ["", text.slice(divider.trimStart().length)];
+  const at3 = text.indexOf(divider);
+  return at3 < 0 ? [text, ""] : [text.slice(0, at3), text.slice(at3 + divider.length)];
+}
+var instructionsOf2 = (role, rules) => rules.trim() ? role + (role ? divider : divider.trimStart()) + rules : role;
+function historyMatch(rows2, entry) {
+  const row = rows2.find((item) => item.scope === entry.scope && item.entryId === entry.id);
+  if (!row || row.restored || row.op === "remove" || row.text !== entry.text) return null;
+  return row;
+}
+async function keepMemory(actions, target2, entries3, text, duration, origin) {
+  const normalized2 = (value) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const previous = entries3.find((e) => e.scope === target2.scope && normalized2(e.text) === normalized2(text));
+  if (!previous) await actions.memoryAdd(target2.id, target2.scope, text, duration, origin);
+  else if (previous.expired || duration === "long" && previous.until) {
+    await actions.memoryEdit(target2.id, previous, previous.text, duration, origin);
+  } else return false;
+  return true;
+}
 var oneLine = (text) => text.replace(/\s+/g, " ").trim().replace(/^(?:[-*•]\s+)+/, "");
 function splitProfile(markdown) {
   const cards = [];
@@ -77413,7 +77482,7 @@ function Editor({ initial = "", cancel, save, busy, title: title2, children }) {
     )
   );
 }
-function ImportProfile({ target: target2, picker, close, actions, refresh, locked }) {
+function ImportProfile({ target: target2, picker, close, actions, refresh, locked, duration }) {
   const [text, write] = (0, import_react59.useState)("");
   const [cards, preview] = (0, import_react59.useState)(null);
   const [busy, wait] = (0, import_react59.useState)(false);
@@ -77451,13 +77520,12 @@ function ImportProfile({ target: target2, picker, close, actions, refresh, locke
     report("");
     try {
       const { entries: entries3 } = await actions.memoryView(target2.id);
-      const known = new Set(entries3.filter((r) => !r.expired && r.scope === target2.scope).map((r) => r.text));
+      const known = /* @__PURE__ */ new Set();
       for (const c of selected) {
         if (!mounted2.current) break;
         const line = oneLine(c.text);
         if (!known.has(line)) {
-          await actions.memoryAdd(target2.id, target2.scope, line);
-          count((n) => n + 1);
+          if (await keepMemory(actions, target2, entries3, line, duration, "import")) count((n) => n + 1);
           known.add(line);
         }
         done.add(c);
@@ -77533,7 +77601,140 @@ function ImportProfile({ target: target2, picker, close, actions, refresh, locke
     error && (0, import_react59.createElement)("div", { role: "alert" }, error)
   );
 }
-function Memories({ roster, actions, revision }) {
+var originLabel = (source) => ({
+  auto: caption("自动整理", "Auto review"),
+  tool: caption("Bot 写入", "Bot tool"),
+  weekly: caption("每周回顾", "Weekly review"),
+  manual: caption("手动新增", "Manual"),
+  import: caption("Markdown 导入", "Markdown import"),
+  chat: caption("会话记录", "Conversation"),
+  panel: caption("记忆面板", "Memory panel"),
+  unknown: caption("来源未记录", "Unknown source")
+})[originOf(source)];
+function WriteHistory({ row, actions }) {
+  const [state, set] = (0, import_react59.useState)({});
+  const lookup = async () => {
+    set({ ...state, busy: true, error: false });
+    try {
+      const { rows: rows2, more } = await actions.memoryHistory(row.owner, state.before);
+      const found = historyMatch(rows2, row);
+      const end = !more || more === state.before || rows2.some((item) => item.scope === row.scope && item.entryId === row.id);
+      set({ found, end, before: more });
+    } catch {
+      set({ ...state, error: true });
+    }
+  };
+  const record = state.found;
+  if (record) {
+    const who = record.userWrite ? caption("记忆面板", "Memory panel") : [record.by, record.auto ? caption("自动整理", "Auto review") : caption("Bot 操作", "Bot action")].filter(Boolean).join(" · ");
+    return (0, import_react59.createElement)("small", null, (record.op === "add" ? caption("首次写入", "Added") : caption("最近更新", "Updated")) + " · " + who + " · " + new Date(record.time).toLocaleString());
+  }
+  if (state.end) return (0, import_react59.createElement)("small", null, caption("未找到匹配的写入记录", "No matching log entry"));
+  return button(state.error ? caption("重试查询", "Retry") : state.before ? caption("查更早的记录", "Check older logs") : caption("查写入记录", "Check write log"), lookup, { disabled: state.busy });
+}
+function Instructions({ env, roster }) {
+  const [id2, select] = (0, import_react59.useState)(owner(roster));
+  const bot = roster.bots.find((item) => item.id === id2);
+  return (0, import_react59.createElement)(
+    "div",
+    { className: "bt-mem-page" },
+    (0, import_react59.createElement)(
+      "div",
+      { className: "bt-board-line bt-mem-tools" },
+      (0, import_react59.createElement)("strong", null, caption("Bot 档案", "Bot profile")),
+      (0, import_react59.createElement)(SelectMenu, { value: id2, label: caption("选择 Bot", "Choose Bot"), onChange: select, options: roster.bots.map((b2) => ({ value: b2.id, label: b2.name })) })
+    ),
+    bot ? (0, import_react59.createElement)(InstructionForm, { key: id2, env, bot, locked: roster.readOnly }) : caption("请选择 Bot", "Select a Bot")
+  );
+}
+function InstructionForm({ env, bot, locked }) {
+  const [base, reset] = (0, import_react59.useState)(bot.instructions ?? "");
+  const [role, setRole] = (0, import_react59.useState)(() => splitInstructions(base)[0]);
+  const [rules, setRules] = (0, import_react59.useState)(() => splitInstructions(base)[1]);
+  const [busy, wait] = (0, import_react59.useState)(false);
+  const [error, fail2] = (0, import_react59.useState)("");
+  const next = instructionsOf2(role, rules);
+  const save = async () => {
+    const snapshot = env.roster.getSnapshot();
+    const current2 = snapshot.bots.find((item) => item.id === bot.id);
+    if (snapshot.readOnly || !current2 || (current2.instructions ?? "") !== base) return fail2(caption("说明已在别处修改或当前只读，请重新打开档案。", "Read-only or instructions changed. Reopen the profile."));
+    wait(true);
+    fail2("");
+    try {
+      await env.actions.updateBot(bot.id, { instructions: next });
+      reset(next);
+    } catch (e) {
+      fail2(e.message);
+    } finally {
+      wait(false);
+    }
+  };
+  return (0, import_react59.createElement)(
+    "section",
+    { className: "bt-board-box bt-mem-editor bt-mem-profile" },
+    (0, import_react59.createElement)("small", null, caption("两部分共同构成此 Bot 的说明。旧说明原样显示在角色栏，保存不会修改工作区文件。", "Both sections form the Bot instructions. Existing text starts in Role. No workspace files are changed.")),
+    (0, import_react59.createElement)(
+      "label",
+      null,
+      caption("角色与风格", "Role and voice") + "  ·  SOUL.md",
+      (0, import_react59.createElement)("textarea", { value: role, disabled: locked || busy, rows: 7, onChange: (e) => setRole(e.target.value), placeholder: caption("你是谁，负责什么，怎么和我沟通？", "Purpose, responsibilities and tone") })
+    ),
+    (0, import_react59.createElement)(
+      "label",
+      null,
+      caption("工作规则", "Work rules") + "  ·  AGENTS.md",
+      (0, import_react59.createElement)("textarea", { value: rules, disabled: locked || busy, rows: 7, onChange: (e) => setRules(e.target.value), placeholder: caption("执行步骤、权限边界和需要我确认的操作", "Workflow, boundaries and approvals") })
+    ),
+    error && (0, import_react59.createElement)("div", { role: "alert" }, error),
+    (0, import_react59.createElement)(
+      "footer",
+      null,
+      (0, import_react59.createElement)("small", null, next === base ? caption("已同步", "Saved") : caption("尚未保存", "Unsaved")),
+      button(caption("保存档案", "Save profile"), save, { disabled: locked || busy || next === base, className: primary })
+    )
+  );
+}
+function MemoryHub({ env, roster, revision, initial }) {
+  const [page, go] = (0, import_react59.useState)(initial);
+  const [busy, wait] = (0, import_react59.useState)(false);
+  const [error, fail2] = (0, import_react59.useState)("");
+  const toggle = async (memoryReview) => {
+    wait(true);
+    fail2("");
+    try {
+      await env.actions.setPrefs({ memoryReview });
+    } catch (e) {
+      fail2(e.message);
+    } finally {
+      wait(false);
+    }
+  };
+  const tabs = [
+    ["long", MemoryIcon, caption("长期记忆", "Long-term")],
+    ["short", ClockIcon, caption("短期记忆", "Short-term")],
+    ["review", CalendarIcon, caption("每周回顾", "Weekly review")],
+    ["profile", FileIcon, caption("Bot 档案", "Bot profiles")]
+  ];
+  return (0, import_react59.createElement)(
+    "div",
+    { className: "bt-mem-hub" },
+    (0, import_react59.createElement)(
+      "div",
+      { className: "bt-mem-bar" },
+      (0, import_react59.createElement)("div", { className: "bt-mem-tabs" }, tabs.map(([key, Icon, text]) => (0, import_react59.createElement)("button", { type: "button", key, "data-tab": key, "aria-pressed": page === key, onClick: () => go(key) }, (0, import_react59.createElement)(Icon), text))),
+      roster.memoryReviewAvailable && (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-mode", title: caption("对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。", "After-turn review is separate from Bot memory tools.") },
+        caption("对话后自动整理", "Auto review"),
+        (0, import_react59.createElement)(Switch, { label: caption("对话后自动整理", "Auto review"), on: roster.memoryReview === true, disabled: busy || roster.readOnly, onChange: toggle })
+      )
+    ),
+    error && (0, import_react59.createElement)("div", { role: "alert" }, error),
+    !roster.ready ? "…" : page === "profile" ? (0, import_react59.createElement)(Instructions, { env, roster }) : page === "review" ? (0, import_react59.createElement)(Weekly, { env, roster }) : (0, import_react59.createElement)(Memories, { key: page, roster, actions: env.actions, revision, duration: page })
+  );
+}
+function Memories({ roster, actions, revision, duration }) {
+  const short = duration === "short";
   const [filter, select] = (0, import_react59.useState)("all");
   const [destination, setDestination] = (0, import_react59.useState)("");
   const [library, show2] = (0, import_react59.useState)(null);
@@ -77543,7 +77744,7 @@ function Memories({ roster, actions, revision }) {
   const [busy, wait] = (0, import_react59.useState)(false);
   const [query, search] = (0, import_react59.useState)("");
   const [version2, retry] = (0, import_react59.useState)(0);
-  const [limit, more] = (0, import_react59.useState)(60);
+  const [limit, more] = (0, import_react59.useState)(30);
   const refresh = () => retry((v) => v + 1);
   const targets = [
     ...roster.bots.map(({ id: id2, name: name2, instructions }) => ({ id: id2, name: name2, instructions, scope: "own" })),
@@ -77580,7 +77781,17 @@ function Memories({ roster, actions, revision }) {
       wait(false);
     }
   };
-  const visible = (0, import_react59.useMemo)(() => library?.rows.filter((row) => (filter === "all" || scopeKey(row) === filter) && [row.text, row.topic, scopeLabel2(row)].join(" ").toLowerCase().includes(query.trim().toLowerCase())), [library, filter, query]);
+  const { visible, counts: counts2 } = (0, import_react59.useMemo)(() => {
+    const counts3 = /* @__PURE__ */ new Map();
+    const q2 = query.trim().toLowerCase();
+    const visible2 = (library?.rows ?? []).filter((row) => {
+      if (!!row.until !== short || ![row.text, row.topic, row.source, originLabel(row.source), scopeLabel2(row)].join(" ").toLowerCase().includes(q2)) return false;
+      const id2 = scopeKey(row);
+      for (const k of ["all", id2]) counts3.set(k, (counts3.get(k) ?? 0) + 1);
+      return filter === "all" || id2 === filter;
+    });
+    return { visible: visible2, counts: counts3 };
+  }, [library, short, query, filter]);
   const disabled = roster.readOnly || busy;
   const picker = (0, import_react59.createElement)(
     "label",
@@ -77588,81 +77799,126 @@ function Memories({ roster, actions, revision }) {
     caption("保存到", "Save to"),
     (0, import_react59.createElement)(SelectMenu, { label: caption("保存到", "Save to"), value: destination, disabled, onChange: setDestination, options: options(scopes) })
   );
+  const heading = short ? caption("短期记忆", "Short-term memory") : caption("长期记忆", "Long-term memory");
+  const choose = (id2) => {
+    select(id2);
+    more(30);
+    remove(null);
+    fail2("");
+  };
+  const sources = [{ value: "all", label: caption("全部范围", "All scopes") }, ...options(scopes)];
   return (0, import_react59.createElement)(
     "div",
     { className: "bt-mem-page" },
     (0, import_react59.createElement)(
       "div",
       { className: "bt-board-line bt-mem-tools" },
-      (0, import_react59.createElement)("strong", null, caption("长期记忆", "Long-term memory") + (library ? " · " + library.rows.length : "")),
+      (0, import_react59.createElement)("div", { className: "bt-mem-heading" }, (0, import_react59.createElement)("strong", null, heading), library && (0, import_react59.createElement)("span", null, visible.length)),
       !editing && (0, import_react59.createElement)(
         "div",
         { className: "bt-mem-scopes" },
-        button(caption("导入 Markdown", "Import Markdown"), () => start("import"), { disabled: disabled || !targets.length }),
+        button(caption("导入 Markdown", "Import Markdown"), () => start("import"), { disabled: disabled || !targets.length }, FileIcon),
         button(caption("新增记忆", "Add memory"), () => start("new"), { disabled: disabled || !targets.length, className: primary }, PlusIcon)
       )
     ),
+    (0, import_react59.createElement)("small", { className: "bt-mem-caption" }, short ? caption("自动整理和 Bot 工具新增的记忆最多保留 7 天。期间可供对话使用，到期后不再自动引用。", "Automatic and Bot tool additions are available for up to 7 days. Keep an entry to make it permanent.") : caption("长期记忆没有到期日。这里保留了升级前的记录，旧记录可能来自自动整理或 Bot 工具。", "No expiry. Earlier records can include automatic reviews and Bot tool writes.")),
     library?.failed.length > 0 && (0, import_react59.createElement)("div", { role: "alert" }, caption("未能读取部分记忆 · ", "Could not load · ") + library.failed.join("、"), button(caption("重试", "Retry"), refresh)),
     error && (0, import_react59.createElement)("div", { role: "alert" }, error),
     editing && !target2 && typeof editing === "string" && button(caption("目标已变更，返回", "Target changed, back"), () => edit(null)),
-    editing === "import" && target2 && (0, import_react59.createElement)(ImportProfile, { picker, target: target2, actions, refresh, locked: disabled, close: () => edit(null) }),
+    editing === "import" && target2 && (0, import_react59.createElement)(ImportProfile, { picker, target: target2, actions, refresh, duration, locked: disabled, close: () => edit(null) }),
     editing === "new" && target2 && (0, import_react59.createElement)(Editor, {
-      title: caption("新增记忆", "Add memory"),
+      title: caption("新增", "New ") + heading,
       cancel: () => edit(null),
       busy: disabled,
-      save: (text) => change(() => actions.memoryAdd(target2.id, target2.scope, text))
+      save: (text) => change(async () => {
+        const { entries: entries3 } = await actions.memoryView(target2.id);
+        if (!await keepMemory(actions, target2, entries3, text, duration, "manual")) throw new Error(caption("该范围已有相同记忆。", "Already saved in this scope."));
+      })
     }, picker),
+    editing?.key && (0, import_react59.createElement)(Editor, {
+      key: editing.key,
+      title: caption("编辑记忆 · ", "Edit · ") + scopeLabel2(editing),
+      initial: editing.text,
+      cancel: () => edit(null),
+      busy: disabled,
+      save: (text) => change(() => actions.memoryEdit(editing.owner, editing, text, void 0, "manual"))
+    }),
     !editing && (0, import_react59.createElement)(
       "div",
-      { className: "bt-mem-filters" },
-      (0, import_react59.createElement)("input", { type: "search", placeholder: caption("搜索内容、Bot 或群聊", "Search text, Bots and groups"), value: query, onChange: (e) => {
-        search(e.target.value);
-        more(60);
-      } }),
-      (0, import_react59.createElement)(SelectMenu, {
-        value: filter,
-        label: caption("记忆范围", "Memory scope"),
-        onChange: (value) => {
-          select(value);
-          more(60);
-          remove(null);
-        },
-        options: [{ value: "all", label: caption("全部记忆", "All memories") }, ...options(scopes)]
-      })
-    ),
-    !library && (0, import_react59.createElement)("small", null, caption("正在读取…", "Loading…")),
-    !visible?.length && visible && !editing && !library.failed.length && (0, import_react59.createElement)(
-      "small",
-      null,
-      query || filter !== "all" ? caption("没有匹配的记忆", "No matches") : caption("还没有记忆。可以新增、导入 Markdown 或从每周回顾中保留。", "Add a memory, import Markdown or review your week.")
-    ),
-    (0, import_react59.createElement)("div", { className: "bt-library-grid" }, visible?.slice(0, limit).map((row) => editing?.key === row.key ? (0, import_react59.createElement)(Editor, {
-      key: row.key,
-      title: caption("编辑记忆 · ", "Edit · ") + scopeLabel2(row),
-      initial: row.text,
-      cancel: () => edit(null),
-      busy: disabled,
-      save: (text) => change(() => actions.memoryEdit(row.owner, row, text))
-    }) : (0, import_react59.createElement)(
-      "article",
-      { key: row.key, className: "bt-library-row" },
-      (0, import_react59.createElement)("div", { className: "bt-board-line" }, (0, import_react59.createElement)("small", null, scopeLabel2(row)), (0, import_react59.createElement)("time", null, row.added)),
-      (row.pinned || row.topic) && (0, import_react59.createElement)("small", null, [row.pinned && caption("置顶", "Pinned"), row.topic].filter(Boolean).join(" · ")),
-      (0, import_react59.createElement)("div", { className: "bt-library-content" }, row.text),
-      /\.m(?:d|arkdown)\b/i.test(row.text) && (0, import_react59.createElement)("small", null, caption("含文件引用 · 仅保存了上方文字。可导入 Markdown 正文。", "File reference · Only this text is stored. Import the Markdown to include its contents.")),
-      !editing && !roster.readOnly && (0, import_react59.createElement)("footer", null, deleting === row.key ? [
-        button(caption("取消", "Cancel"), () => remove(null), { key: "no", disabled }),
-        button(caption("确认删除", "Confirm deletion"), () => change(() => actions.memoryForget(row.owner, row)), { key: "yes", disabled })
-      ] : [
-        button(caption("编辑", "Edit"), () => {
-          edit(row);
-          remove(null);
-          fail2("");
-        }, { key: "edit", disabled }),
-        button(caption("删除", "Delete"), () => remove(row.key), { key: "del", disabled })
-      ])
-    ))),
-    visible?.length > limit && button(caption("显示更多", "Show more"), () => more((n) => n + 60))
+      { className: "bt-mem-layout" },
+      (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-index" },
+        (0, import_react59.createElement)("div", { className: "bt-mem-search" }, (0, import_react59.createElement)(SearchIcon), (0, import_react59.createElement)("input", { type: "search", placeholder: caption("搜索记忆或来源", "Find memory or origin"), value: query, onChange: (e) => {
+          search(e.target.value);
+          more(30);
+        } })),
+        (0, import_react59.createElement)("div", { className: "bt-mem-narrow" }, (0, import_react59.createElement)(SelectMenu, { value: filter, label: caption("记忆范围", "Scope"), onChange: choose, options: sources })),
+        (0, import_react59.createElement)("div", { className: "bt-mem-owners" }, sources.map(({ value, label: label2 }) => (0, import_react59.createElement)(
+          "button",
+          { type: "button", key: value, title: label2, "aria-pressed": value === filter, onClick: () => choose(value) },
+          (0, import_react59.createElement)("span", null, label2),
+          (0, import_react59.createElement)("small", null, counts2.get(value) ?? 0)
+        )))
+      ),
+      (0, import_react59.createElement)(
+        "div",
+        { className: "bt-mem-notes" },
+        !library ? (0, import_react59.createElement)("small", null, caption("正在读取…", "Loading…")) : !visible.length && (0, import_react59.createElement)(
+          "div",
+          { className: "bt-mem-empty" },
+          (0, import_react59.createElement)(short ? ClockIcon : MemoryIcon),
+          query || filter !== "all" ? caption("没有匹配的记忆", "No matches") : short ? caption("暂无有效的短期记忆", "No active short-term memories") : caption("从短期记忆或每周回顾中保留一条记忆。", "Keep a short-term entry or review your week.")
+        ),
+        visible.slice(0, limit).map((row) => (0, import_react59.createElement)(
+          "details",
+          { key: row.key, className: "bt-mem-note" },
+          (0, import_react59.createElement)(
+            "summary",
+            null,
+            (0, import_react59.createElement)(
+              "span",
+              { className: "bt-mem-meta" },
+              (0, import_react59.createElement)("b", null, scopeLabel2(row)),
+              (0, import_react59.createElement)("span", null, originLabel(row.source)),
+              row.pinned && (0, import_react59.createElement)("span", null, caption("置顶", "Pinned")),
+              row.topic && (0, import_react59.createElement)("span", null, row.topic),
+              (0, import_react59.createElement)("time", null, short ? caption("有效至 ", "Through ") + row.until : row.added),
+              (0, import_react59.createElement)(ChevronDownIcon)
+            ),
+            (0, import_react59.createElement)("span", { className: "bt-mem-text" }, row.text)
+          ),
+          (0, import_react59.createElement)(
+            "div",
+            { className: "bt-mem-detail" },
+            (0, import_react59.createElement)(
+              "div",
+              { className: "bt-mem-trace" },
+              ["auto", "tool", "chat"].includes(originOf(row.source)) && (0, import_react59.createElement)("small", null, row.source.replace(/^(auto|tool) /, "")),
+              (0, import_react59.createElement)(WriteHistory, { row, actions })
+            ),
+            /\.m(?:d|arkdown)\b/i.test(row.text) && (0, import_react59.createElement)("small", null, caption("文件引用只保存路径，未读取文件正文。", "File references do not include file contents.")),
+            !roster.readOnly && (0, import_react59.createElement)("footer", null, deleting === row.key ? [
+              button(caption("取消", "Cancel"), () => remove(null), { key: "no", disabled }),
+              button(caption("确认删除", "Confirm deletion"), () => change(() => actions.memoryForget(row.owner, row)), { key: "yes", disabled })
+            ] : [
+              button(caption("编辑", "Edit"), () => {
+                edit(row);
+                remove(null);
+                fail2("");
+              }, { key: "edit", disabled }, PencilIcon),
+              button(caption("删除", "Delete"), () => remove(row.key), { key: "del", disabled }),
+              button(
+                short ? caption("转为长期记忆", "Keep permanently") : caption("转为短期记忆 · 7 天", "Keep for 7 days"),
+                () => change(() => actions.memoryEdit(row.owner, row, row.text, short ? "long" : "short")),
+                { key: "move", disabled, className: short ? primary : "bt-board-btn" }
+              )
+            ])
+          )
+        )),
+        visible.length > limit && button(caption("显示更多", "Show more"), () => more((n) => n + 30))
+      )
+    )
   );
 }
 function Heart() {
@@ -77859,9 +78115,7 @@ function Weekly({ env, roster }) {
         const id2 = source.owner ?? owner(roster);
         if (!id2) throw new Error(caption("请等待 Bot 启动", "Wait for Bot startup"));
         const view = await env.actions.memoryView(id2);
-        if (!view.entries.some((row) => row.scope === source.scope && !row.expired && row.text === text)) {
-          await env.actions.memoryAdd(id2, source.scope, text);
-        }
+        await keepMemory(env.actions, { id: id2, scope: source.scope }, view.entries, text, "long", "weekly");
         count((n) => n + 1);
       }
       const seen = decisions();
@@ -77899,7 +78153,7 @@ function Weekly({ env, roster }) {
         } })
       )
     ),
-    (0, import_react59.createElement)("small", null, caption("按需在本机筛选你明确表达的偏好。普通会话的建议由全部 Bot 共享，Bot 和群聊的建议只保留在各自范围。", "Find explicit preferences locally in your own messages. Ordinary chats suggest shared memories. Bot and group suggestions stay separate.")),
+    (0, import_react59.createElement)("small", null, caption("从选中的会话筛选近 7 天的偏好，点「保留」或右滑才写入长期记忆。普通会话存入全体共享，Bot 和群聊各自保存。", "Review preferences from selected chats. Keep or swipe right to save permanently. Ordinary chats suggest shared memories. Bot and group suggestions stay separate.")),
     error && (0, import_react59.createElement)("div", { role: "alert" }, error),
     items === null ? (0, import_react59.createElement)(
       "section",
@@ -79520,8 +79774,7 @@ function Dashboard({ env }) {
   };
   const tabs = [
     ["overview", label("看板", "Overview")],
-    ["memory", label("长期记忆", "Long-term memory")],
-    ["review", label("每周回顾", "Weekly review")],
+    ["memory", label("记忆", "Memory")],
     ["schedule", t("Scheduled tasks")],
     ...dashboard?.extra ? [["extra", dashboard.label]] : [],
     ["settings", label("设置", "Settings")]
@@ -79538,13 +79791,12 @@ function Dashboard({ env }) {
       button2("bt-board-btn", refresh, label("刷新", "Refresh"), RefreshIcon, { disabled: busy }),
       button2("bt-board-btn", env.closeBoard, null, CloseIcon, { "aria-label": label("返回会话", "Back to chat") })
     ),
-    (0, import_react63.createElement)("nav", null, tabs.map(([key, text]) => button2("", () => go(key), text, null, { key, "data-tab": key, "aria-current": tab === key ? "page" : void 0 }))),
+    (0, import_react63.createElement)("nav", null, tabs.map(([key, text]) => button2("", () => go(key), text, null, { key, "data-tab": key, "aria-current": (tab === "review" ? "memory" : tab) === key ? "page" : void 0 }))),
     (0, import_react63.createElement)(
       "div",
       { className: "bt-board-body", key: tab },
       tab === "overview" && (0, import_react63.createElement)(Overview, { env, roster, schedule, go }),
-      tab === "memory" && (0, import_react63.createElement)(Memories, { roster, actions, revision }),
-      tab === "review" && (roster.ready ? (0, import_react63.createElement)(Weekly, { env, roster }) : "…"),
+      (tab === "memory" || tab === "review") && (0, import_react63.createElement)(MemoryHub, { env, roster, revision, initial: tab === "review" ? "review" : "long" }),
       tab === "schedule" && (0, import_react63.createElement)(Agenda, { schedule, roster, actions, full: true }),
       tab === "extra" && (0, import_react63.createElement)(dashboard.extra),
       tab === "settings" && (0, import_react63.createElement)(
@@ -79650,6 +79902,56 @@ var BOARD_CSS = `
 }
 `;
 var MEMORY_CSS = `
+.bt-mem-hub{max-width:1120px;margin:0 auto;--mem-tint:color-mix(in srgb,var(--bt-accent) 14%,transparent)}
+.bt-mem-bar,.bt-mem-heading,.bt-mem-tabs,.bt-mem-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bt-mem-bar{justify-content:space-between;gap:14px;margin:0 auto 22px;max-width:1080px}
+.bt-mem-bar .bt-mem-mode{font-size:12px;color:var(--bb-muted)}
+.bt-mem-tabs{gap:4px;padding:4px;background:var(--bb-fill);border-radius:12px}
+.bt-board .bt-mem-tabs button{padding:7px 12px;color:var(--bb-muted);border-radius:8px}
+.bt-board .bt-mem-tabs button[aria-pressed=true]{color:var(--bb-ink);background:var(--mem-tint);font-weight:600}
+.bt-mem-tabs [aria-pressed=true] svg{color:var(--bb-blue)}
+.bt-mem-heading strong{font-size:19px}
+.bt-mem-heading span{font-weight:600;color:var(--bb-blue);background:var(--mem-tint);border-radius:6px;padding:1px 7px}
+.bt-mem-caption{margin-top:-12px}
+.bt-mem-layout{display:grid;grid-template-columns:minmax(180px,22%) minmax(0,1fr);gap:26px;align-items:start;margin-top:8px}
+.bt-mem-index{position:sticky;top:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.bt-mem-search{position:relative;display:flex;align-items:center}
+.bt-mem-search svg{position:absolute;left:11px;width:15px;height:15px;color:var(--bb-muted)}
+.bt-mem-page .bt-mem-search input[type=search]{padding-inline-start:34px}
+.bt-mem-owners{max-height:56vh;overflow:auto;scrollbar-width:thin}
+.bt-board .bt-mem-owners button{justify-content:space-between;width:100%;padding:9px 12px;border-radius:8px;color:var(--bb-muted);margin-bottom:2px}
+.bt-mem-owners button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bt-mem-owners button:hover,.bt-mem-note:hover{background:var(--bb-fill)}
+.bt-board .bt-mem-owners button[aria-pressed=true]{background:var(--mem-tint);color:var(--bb-blue);font-weight:600}
+.bt-mem-narrow{display:none}
+.bt-mem-notes{border:1px solid var(--bb-rule);border-radius:12px;background:color-mix(in srgb,var(--bb-ink) 2%,transparent);overflow:hidden}
+.bt-mem-empty,.bt-mem-notes>small{padding:54px 18px;text-align:center;color:var(--bb-muted)}
+.bt-mem-empty svg{width:32px;height:32px;display:block;margin:0 auto 12px;color:var(--bb-blue)}
+.bt-mem-note+.bt-mem-note{border-top:1px solid var(--bb-rule)}
+.bt-mem-notes .bt-mem-note summary{list-style:none;padding:17px 21px;display:grid;gap:8px}
+.bt-mem-meta{font-size:12px;color:var(--bb-muted);gap:6px 12px;overflow-wrap:anywhere}
+.bt-mem-meta b{font-size:13px;color:var(--bb-blue)}
+.bt-mem-meta time{margin-inline-start:auto}
+.bt-mem-meta svg{width:14px;height:14px}
+.bt-mem-note[open] .bt-mem-meta svg{transform:rotate(180deg)}
+.bt-mem-text{font-size:15px;line-height:1.75;overflow-wrap:anywhere;user-select:text}
+.bt-mem-note:not([open]) .bt-mem-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bt-mem-note[open]{background:var(--bb-fill);box-shadow:inset 3px 0 var(--bb-blue)}
+.bt-mem-detail{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 21px 14px;overflow-wrap:anywhere}
+.bt-mem-detail footer{margin:0 0 0 auto}
+.bt-mem-trace{display:grid;justify-items:start;gap:4px}
+.bt-mem-trace .bt-board-btn{color:var(--bb-blue);font-size:12px;background:none;border:0;padding:0;min-height:24px}
+.bt-mem-profile label{display:grid;gap:8px;color:var(--bb-blue)}
+.bt-mem-profile label textarea{color:var(--bb-ink)}
+@container (max-width:760px){
+.bt-mem-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+.bt-mem-index{grid-template-columns:1fr minmax(105px,36%);gap:8px;position:static}
+.bt-mem-owners{display:none}
+.bt-mem-narrow{display:grid;min-width:0}
+.bt-mem-notes .bt-mem-note summary{padding:13px 14px}
+.bt-mem-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}
+.bt-mem-tabs button{justify-content:center}
+}
 .bt-mem-page{display:grid;gap:12px;max-width:1080px;margin-inline:auto;grid-template-columns:minmax(0,1fr)}
 .bt-mem-page>small{line-height:1.7}
 .bt-mem-page .bt-board-btn[aria-pressed=true],.bt-mem-page .bt-mem-primary{background:var(--bt-accent);color:var(--bt-accent-ink)}
@@ -79661,7 +79963,6 @@ var MEMORY_CSS = `
 .bt-mem-page footer{justify-content:flex-end}
 .bt-mem-page fieldset{border:none;margin:0;padding:0;min-width:0}
 .bt-mem-page .bt-sel{justify-content:space-between;background:var(--bt-card);color:var(--bb-ink);font:inherit;min-width:0;max-width:100%;padding:8px 12px;border:1px solid var(--bb-rule);border-radius:8px}
-.bt-mem-filters{display:grid;gap:12px;grid-template-columns:1fr minmax(140px,30%);margin-bottom:6px}
 .bt-library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:14px}
 .bt-library-row{background:var(--bb-fill);border:1px solid var(--bb-rule);padding:18px 20px;border-radius:12px;min-width:0;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
 .bt-library-row>.bt-board-line small:first-child{color:var(--bb-blue);font-weight:600;font-size:13px}
@@ -79702,7 +80003,7 @@ var MEMORY_CSS = `
 .bt-board .bt-deck-actions button:hover{background:color-mix(in srgb,var(--choice) 16%,transparent)}
 @container (max-width:440px){.bt-board .bt-deck-actions button{padding:9px}.bt-deck-stack article{padding:16px}}
 .bt-mem-page .bt-mem-primary:hover{color:var(--bt-accent-ink);filter:brightness(1.1)}
-@container (max-width:520px){.bt-mem-filters{grid-template-columns:1fr}.bt-library-row{padding:12px}}
+@container (max-width:520px){.bt-library-row{padding:12px}}
 .bt-mem-page summary{cursor:pointer;padding-block:14px}
 .bt-mem-pick{max-height:44vh;overflow:auto}
 .bt-mem-pick label{display:flex;gap:10px;align-items:center;border-top:1px solid var(--bb-rule);padding:10px 4px;cursor:pointer}
@@ -80163,6 +80464,45 @@ function FontSize({ prefs, size }) {
     )
   );
 }
+function BubbleColors({ env, colors }) {
+  const roster = useSource2(env.roster);
+  const change = (key, color) => env.prefs.change("bubbleColors", { ...colors, [key]: color });
+  const row = (key, name2, auto) => {
+    const value = colors[key];
+    return (0, import_react64.createElement)(
+      "div",
+      { className: "bt-set-row bt-tint-row", key },
+      (0, import_react64.createElement)(
+        "label",
+        { className: "bt-tint-label" },
+        (0, import_react64.createElement)(
+          "span",
+          { className: "bt-tint-chip", style: { backgroundColor: value || auto } },
+          (0, import_react64.createElement)("input", {
+            type: "color",
+            "aria-label": name2 + " · 气泡颜色",
+            value: value || INKS.deepseek[0],
+            onChange: (event) => change(key, event.target.value)
+          })
+        ),
+        (0, import_react64.createElement)("span", { className: "bt-tint-sample", style: { "--bt-preview": value || auto } }, name2)
+      ),
+      (0, import_react64.createElement)("button", {
+        type: "button",
+        className: "bt-soft bt-soft-sm",
+        disabled: !value,
+        onClick: () => change(key, null)
+      }, value ? "恢复自动" : "自动")
+    );
+  };
+  return (0, import_react64.createElement)(
+    "details",
+    { className: "bt-tint-settings" },
+    (0, import_react64.createElement)("summary", null, "气泡颜色"),
+    row("self", "我", "var(--bt-accent)"),
+    roster.bots.map((bot) => row("bot:" + bot.id, bot.name, senderTint(roster, bot.id)))
+  );
+}
 function Preferences({ env }) {
   const { prefs } = env;
   const options2 = useSource2(prefs);
@@ -80197,7 +80537,8 @@ function Preferences({ env }) {
         })
       ),
       (0, import_react64.createElement)(FontSize, { prefs, size: options2.fontSize }),
-      setting("bubbles", t("Show Bot replies in bubbles"))
+      setting("bubbles", t("Show Bot replies in bubbles")),
+      (0, import_react64.createElement)(BubbleColors, { env, colors: options2.bubbleColors })
     ),
     (0, import_react64.createElement)("h3", null, t("Performance")),
     (0, import_react64.createElement)("div", { className: "bt-native-prefs" }, setting("lowPower", t("Reduce animations and blur on this device")))
@@ -80342,6 +80683,14 @@ ${sidebarOrderCss}
 .bt-native-prefs>*+*{border-top:1px solid var(--dsw-alias-border-l3)}
 .bt-native-prefs .bt-set-row{gap:8px;flex-wrap:wrap}
 .bt-native-prefs .bt-native-width button{padding-inline:9px}
+.bt-tint-settings summary{cursor:pointer;padding:12px 16px}
+.bt-tint-settings .bt-tint-row{padding-block:6px;flex-wrap:nowrap}
+.bt-tint-label{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
+.bt-tint-chip{width:24px;height:24px;border-radius:50%;flex:none;border:1px solid var(--bt-line)}
+.bt-tint-chip:focus-within{outline:2px solid var(--bt-accent);outline-offset:2px}
+.bt-tint-chip input{width:100%;height:100%;opacity:0;cursor:pointer}
+.bt-tint-sample{background:color-mix(in srgb,var(--bt-preview) 23%,var(--bt-main));border-inline-start:3px solid var(--bt-preview);border-radius:6px;padding:5px 10px;overflow-wrap:anywhere}
+.bt-tint-row button{white-space:nowrap}
 .bt-native-size{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .bt-native-size button{color:inherit;background:var(--bt-hover);font:inherit;border:0;padding:4px 8px;border-radius:6px;cursor:pointer}
 .bt-native-size button[aria-pressed=true]{color:var(--bt-accent)}
@@ -114303,7 +114652,7 @@ function TeamSummary({ team: team2 }) {
     ) : null
   );
 }
-function MemberRow({ member, flow, room: room2, roster, actions, delegation, inspect }) {
+function MemberRow({ member, flow, room: room2, roster, actions, delegation }) {
   const { entry, state, waitingFor } = flow;
   const waiting = [...waitingFor].map((id2) => roster.byId[id2]?.name).filter(Boolean);
   const tasks = memberTasks(room2, member.id);
@@ -114340,22 +114689,17 @@ function MemberRow({ member, flow, room: room2, roster, actions, delegation, ins
           task?.progress ? (0, import_react130.createElement)("span", { className: "bt-team-update" }, "进展 · " + task.progress) : null
         )
       ),
-      inspect && room2.memberSessions?.[member.id] ? (0, import_react130.createElement)("button", {
-        type: "button",
-        className: "bt-soft bt-soft-sm",
-        onClick: () => inspect(member.id)
-      }, "上下文") : null,
       (0, import_react130.createElement)(StopMemberWork, { entry, bot: member, room: room2, actions })
     ),
     (0, import_react130.createElement)(MemberApprovals, { entry, bot: member, actions, readOnly: Boolean(roster?.readOnly) })
   );
 }
-function GroupOverview({ room: room2, roster, actions, usage, useWork, useComputer, openSettings, inspect }) {
+function GroupOverview({ room: room2, roster, actions, usage, useWork, useComputer, openSettings, tasksOnly }) {
   const members = room2.members.map((id2) => roster.byId[id2]).filter(Boolean);
   const { entries: entries3 } = useMemberWork(room2, useWork, useComputer);
   const jobs2 = useWork?.((value) => value.delegations?.[room2.id]);
   const team2 = teamSnapshot(room2, entries3.filter((entry) => roster.byId[entry.id]), jobs2);
-  return [
+  const activity = [
     (0, import_react130.createElement)(
       "div",
       { key: "members" },
@@ -114369,7 +114713,6 @@ function GroupOverview({ room: room2, roster, actions, usage, useWork, useComput
       (0, import_react130.createElement)("div", { className: "bt-members", role: "list" }, members.map((member) => (0, import_react130.createElement)(MemberRow, {
         key: member.id,
         member,
-        inspect,
         delegation: memberDelegation(jobs2, member.id),
         flow: team2.members.get(member.id),
         room: room2,
@@ -114378,7 +114721,11 @@ function GroupOverview({ room: room2, roster, actions, usage, useWork, useComput
       })))
     ),
     (0, import_react130.createElement)(GroupDelegations, { key: "delegations", room: room2, roster, actions, useWork }),
-    (0, import_react130.createElement)("div", { key: "tasks" }, (0, import_react130.createElement)(TaskBoard, { room: room2, roster, actions })),
+    (0, import_react130.createElement)("div", { key: "tasks" }, (0, import_react130.createElement)(TaskBoard, { room: room2, roster, actions }))
+  ];
+  if (tasksOnly) return activity;
+  return [
+    ...activity,
     room2.notice ? (0, import_react130.createElement)(About, { key: "notice", title: "Notice", text: room2.notice }) : (0, import_react130.createElement)("button", { key: "notice", type: "button", className: "bt-more", onClick: openSettings }, t("Add a notice in group settings")),
     (0, import_react130.createElement)(GroupTodos, { key: "todos", room: room2, actions }),
     (0, import_react130.createElement)(
@@ -119653,7 +120000,7 @@ function createSwitchWindow(settle) {
 
 // src/client/native-group.js
 var import_react140 = require("react");
-init_text();
+init_native_usage();
 var id = "ds-bot-group";
 var title = "群动态";
 var useSource3 = (source) => (0, import_react140.useSyncExternalStore)(source.subscribe, source.getSnapshot);
@@ -119675,80 +120022,157 @@ function choice(key, name2, current2, choose) {
     onClick: () => choose(key)
   }, name2);
 }
-function MemberView({ env, sid, plugin }) {
+function GroupContext({ env, room: room2, roster, plugin, viewProps }) {
+  const [selected, select] = (0, import_react140.useState)(null);
   const sessions2 = env.sessions;
-  const values = (0, import_react140.useSyncExternalStore)(
-    sessions2.subscribe,
-    () => sessions2.getSnapshot().projectionsBySession?.[sid]?.values
-  );
+  const ids = roomUsageIds(room2);
+  const signature = JSON.stringify(ids);
+  const list = useSource3(sessions2);
+  const members = room2.members.filter((key) => room2.memberSessions?.[key] && roster.byId[key]);
+  const total = usageTotals(list, ids);
+  const sid = members.includes(selected) ? room2.memberSessions[selected] : null;
+  const values = list.projectionsBySession?.[sid]?.values;
   (0, import_react140.useEffect)(() => {
-    void env.refresh(sid).catch((error) => env.actions.reportError(error, "group projections"));
-  }, [env, sid]);
-  const usage = usageOf(sessions2.getSnapshot(), [sid]);
+    let stopped = false;
+    const pending = JSON.parse(signature);
+    const worker = async () => {
+      while (!stopped && pending.length) {
+        const id2 = pending.shift();
+        try {
+          await env.refresh(id2);
+        } catch {
+        }
+      }
+    };
+    void Promise.all([worker(), worker(), worker()]);
+    return () => {
+      stopped = true;
+    };
+  }, [env, signature]);
+  const number = (n) => n.toLocaleString();
   return (0, import_react140.createElement)(
     "div",
-    { className: "bt-room-plugin" },
-    (0, import_react140.createElement)("div", { className: "bt-note" }, usage || "暂无用量记录"),
-    (0, import_react140.createElement)(plugin.component, {
+    { className: "bt-room-inspect" },
+    (0, import_react140.createElement)(
+      "div",
+      { className: "bt-room-totals" },
+      (0, import_react140.createElement)("strong", null, "全群用量 ", total.missing === ids.length ? "暂无记录" : number(total.total) + " tokens"),
+      (0, import_react140.createElement)("span", null, "输入 " + number(total.input)),
+      (0, import_react140.createElement)("span", null, "输出 " + number(total.output)),
+      (0, import_react140.createElement)("span", null, "缓存命中 " + (total.input ? (total.cached * 100 / total.input).toFixed(1) + "%" : "—")),
+      total.missing > 0 && (0, import_react140.createElement)("small", null, total.missing + " 个会话分段暂无用量记录")
+    ),
+    (0, import_react140.createElement)(
+      "div",
+      { className: "bt-role-options" },
+      choice("all", "全群", sid ? selected : "all", () => select(null)),
+      members.map((key) => choice(key, roster.byId[key].name, selected, select))
+    ),
+    sid ? (0, import_react140.createElement)(ViewBoundary, { key: sid }, (0, import_react140.createElement)(plugin.component, {
+      ...viewProps,
       sessionId: sid,
-      host: "sidebar",
-      useProjection: (key, select) => select ? select(values?.[key]) : values?.[key]
-    })
+      useProjection: (key, pick2) => pick2 ? pick2(values?.[key]) : values?.[key]
+    })) : (0, import_react140.createElement)(
+      "div",
+      { className: "bt-room-usage" },
+      (0, import_react140.createElement)("h3", null, "成员用量"),
+      room2.members.map((key) => {
+        const member = roster.byId[key];
+        if (!member) return null;
+        const id2 = room2.memberSessions?.[key];
+        const usage = id2 && usageTotals(list, [id2]);
+        return (0, import_react140.createElement)(
+          "button",
+          { type: "button", key, className: "bt-room-detail", disabled: !id2, onClick: () => select(key) },
+          (0, import_react140.createElement)("span", null, member.name),
+          (0, import_react140.createElement)("span", null, !id2 ? "尚未执行" : usage.missing ? "暂无用量记录" : number(usage.total) + " tokens  ›")
+        );
+      }),
+      (0, import_react140.createElement)("p", null, "全群包含群会话和历史分段。选择成员查看其当前群内会话的上下文明细。")
+    )
   );
+}
+function installContext(slots, env) {
+  const slot = "conversation.view";
+  return slots.inject(slot, () => {
+    let current2, dispose;
+    const sync2 = () => {
+      const plugin = slots.entries(slot).find((e) => e.options.id === "context" && e.component !== Context);
+      if (plugin === current2) return;
+      current2 = plugin;
+      dispose?.();
+      dispose = plugin && slots.register({
+        name: slot,
+        id: "context",
+        label: plugin.options.label,
+        order: plugin.options.order,
+        priority: (plugin.options.priority ?? 0) - 1,
+        locale: plugin.locale
+      }, Context);
+    };
+    function Context(props) {
+      const roster = useSource3(env.roster);
+      const room2 = roster.roomsById[props.sessionId];
+      if (!current2) return null;
+      return room2 ? (0, import_react140.createElement)(GroupContext, { key: room2.id, env, roster, room: room2, plugin: current2, viewProps: props }) : (0, import_react140.createElement)(current2.component, props);
+    }
+    sync2();
+    const unsubscribe = slots.subscribe(slot, sync2);
+    return () => {
+      unsubscribe();
+      dispose?.();
+    };
+  });
 }
 function GroupPanel({ env, sessionId }) {
   const roster = useSource3(env.roster);
   const room2 = roster.roomsById[sessionId];
-  const [view, setView] = (0, import_react140.useState)("status");
-  const [selected, select] = (0, import_react140.useState)(null);
-  const slots = env.slots;
-  (0, import_react140.useSyncExternalStore)((fn2) => slots.subscribe("conversation.view", fn2), () => slots.entries("conversation.view"));
   if (!room2) return null;
-  const tabs = (slots.entriesOfSlot?.("conversation.view") ?? slots.entries("conversation.view")).filter((entry) => ["context", "fleet"].includes(entry.options.id));
-  const plugin = tabs.find((entry) => entry.options.id === view);
-  const members = room2.members.filter((key) => room2.memberSessions?.[key] && roster.byId[key]);
-  const member = members.includes(selected) ? selected : members[0];
-  const sid = room2.memberSessions?.[member];
   return (0, import_react140.createElement)(
     "div",
     { className: "bt-room-panel" },
     (0, import_react140.createElement)(
-      "div",
-      { className: "bt-role-options" },
-      choice("status", "成员与任务", plugin ? view : "status", setView),
-      tabs.map(({ options: options2 }) => choice(options2.id, options2.id === "fleet" ? "编队" : "上下文", view, setView))
-    ),
-    plugin ? (0, import_react140.createElement)(
-      "div",
-      { className: "bt-room-inspect" },
-      (0, import_react140.createElement)("div", { className: "bt-role-options" }, members.map((key) => choice(key, roster.byId[key].name, member, select))),
-      sid ? (0, import_react140.createElement)(
-        ViewBoundary,
-        { key: view + sid },
-        (0, import_react140.createElement)(MemberView, { env, sid, plugin })
-      ) : (0, import_react140.createElement)("p", null, "还没有成员执行过任务。")
-    ) : (0, import_react140.createElement)(
       "div",
       { className: "bt-drawer-body" },
       (0, import_react140.createElement)(GroupOverview, {
         room: room2,
         roster,
         actions: env.actions,
-        inspect: tabs.some((entry) => entry.options.id === "context") ? (key) => {
-          select(key);
-          setView("context");
-        } : void 0,
+        tasksOnly: true,
         useWork: env.useWork,
-        useComputer: env.useComputer,
-        openSettings: () => env.actions.openSettings("groups", room2.id)
+        useComputer: env.useComputer
       })
     )
   );
 }
+function useContextTabs(env, anchor) {
+  const [hideAt, setHideAt] = (0, import_react140.useState)(0);
+  (0, import_react140.useLayoutEffect)(() => {
+    let parent = anchor.current;
+    while (parent && !parent.querySelector("[data-conversation-tabs]")) parent = parent.parentElement;
+    const tabs = parent?.querySelector("[data-conversation-tabs]");
+    if (!tabs) return;
+    const sync2 = () => {
+      const labels2 = [...tabs.children].map((node) => node.textContent?.trim());
+      const context = env.slots.entries("conversation.view").find((entry) => entry.options.id === "context");
+      const label2 = context?.options.label;
+      const text = typeof label2 === "function" ? label2() : label2;
+      const first = text ? labels2.indexOf(text) : -1;
+      setHideAt(first >= 0 && first !== labels2.lastIndexOf(text) ? first + 1 : 0);
+    };
+    const observer2 = new MutationObserver(sync2);
+    observer2.observe(tabs, { childList: true, subtree: true, characterData: true });
+    sync2();
+    return () => observer2.disconnect();
+  }, [env, anchor]);
+  return (0, import_react140.createElement)("style", { ref: anchor }, hideAt ? "[data-conversation-tabs]>[role=tab]:nth-child(" + hideAt + "){display:none}" : "");
+}
 function GroupButton({ env, sessionId }) {
   const room2 = (0, import_react140.useSyncExternalStore)(env.roster.subscribe, () => env.roster.getSnapshot().roomsById[sessionId]);
   const [open, setOpen] = (0, import_react140.useState)(false);
-  if (!room2) return null;
+  const anchor = (0, import_react140.useRef)(null);
+  const style = useContextTabs(env, anchor);
+  if (!room2) return style;
   const show2 = () => {
     try {
       if (env.open?.(sessionId)) return;
@@ -119760,6 +120184,7 @@ function GroupButton({ env, sessionId }) {
   return (0, import_react140.createElement)(
     "div",
     null,
+    style,
     (0, import_react140.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm bt-group-action", title: "查看群成员状态与任务", onClick: show2 }, title),
     open ? (0, import_react140.createElement)(
       Dialog,
@@ -119777,6 +120202,7 @@ function installGroupPanel(ctx, sources) {
     useWork: (pick2) => pick2(useSource3(sources.work)),
     useComputer: (pick2) => pick2(useSource3(sources.computer))
   };
+  const offContext = installContext(ctx.slots, env);
   const slot = "conversation.session.header.utilities";
   const remove = ctx.slots.inject(slot, () => ctx.slots.register(
     { name: slot, id, order: -10 },
@@ -119805,6 +120231,7 @@ function installGroupPanel(ctx, sources) {
     }, "ds-bot: Better Sidebar group tab");
   });
   return () => {
+    offContext?.();
     remove?.();
     fiber?.dispose?.();
   };
@@ -119816,7 +120243,6 @@ var GROUP_PANEL_CSS = `
 .bt-role-options{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px 0}
 .bt-role-options button[aria-pressed=true]{color:var(--bt-accent-ink);background:var(--bt-accent)}
 .bt-room-panel{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;overflow:auto;color:var(--bt-ink)}
-.bt-room-panel>.bt-role-options,.bt-room-inspect>.bt-role-options{padding:10px 12px;border-bottom:1px solid var(--bt-line)}
 .bt-room-panel>.bt-drawer-body>*{flex-shrink:0}
 .bt-room-panel .bt-member-state:not(.bt-mw-ask){color:var(--bt-ink-2)}
 .bt-room-panel .bt-member-what{white-space:normal;overflow-wrap:anywhere}
@@ -119841,8 +120267,15 @@ var GROUP_PANEL_CSS = `
 .bt-room-panel .bt-member-line{flex-wrap:wrap}
 .bt-room-panel .bt-member-name{max-width:100%}
 .bt-room-panel .bt-member+.bt-member{border-radius:0;border-top:1px solid var(--bt-line);padding-top:4px;margin-top:4px}
-.bt-room-plugin>.bt-note{padding:10px 12px}
-.bt-room-inspect{min-width:0;overflow:auto}
+.bt-room-inspect{min-width:0;min-height:0;display:flex;flex-direction:column;height:100%;flex:1;overflow:auto;color:var(--bt-ink)}
+.bt-room-totals,.bt-room-inspect>.bt-role-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--bt-line);font-size:13px;color:var(--bt-ink-2)}
+.bt-room-totals strong{font-size:16px;color:var(--bt-ink);margin-right:auto}
+.bt-room-inspect>.bt-role-options{gap:6px}
+.bt-room-usage{padding:4px 18px;font-size:14px}
+.bt-room-usage p{font-size:12px;color:var(--bt-ink-2)}
+.bt-room-detail{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:14px 8px;border:none;border-bottom:1px solid var(--bt-line);background:none;color:inherit;font:inherit;cursor:pointer}
+.bt-room-detail:disabled{cursor:default;color:var(--bt-ink-2)}
+.bt-room-detail:not(:disabled):hover{background:var(--bt-hover)}
 `;
 
 // src/client/goal.js
@@ -121760,12 +122193,12 @@ ${rules.join("\n")}` : rules.join("\n");
       const id2 = themes[prefs.theme] ? prefs.theme : "deepseek";
       const accent = isHex(prefs.accent) ? prefs.accent : void 0;
       const motion = lowPower() ? "quiet" : prefs.motion === "quiet" || prefs.motion === "lively" ? prefs.motion : "normal";
-      const { bubbles, fontSize, chatWidth } = nativePrefs.getSnapshot();
+      const { bubbles, fontSize, chatWidth, bubbleColors } = nativePrefs.getSnapshot();
       const layout = bubbles ? "bubble" : "flat";
       const effects = lowPower() ? "off" : effectsOf(prefs);
       const width = widthOf(prefs);
       const flatWidth = flatWidthOf(prefs);
-      const next = `${id2}|${JSON.stringify(themes[id2])}|${accent ?? ""}|${motion}|${layout}|${fontSize}|${chatWidth}|${effects}|${width}|${flatWidth}|${registry2.getSnapshot()}`;
+      const next = `${id2}|${JSON.stringify(themes[id2])}|${accent ?? ""}|${motion}|${layout}|${fontSize}|${chatWidth}|${JSON.stringify(bubbleColors)}|${effects}|${width}|${flatWidth}|${registry2.getSnapshot()}`;
       if (next === key) return;
       key = next;
       setStaticMarks(lowPower());
@@ -121777,7 +122210,7 @@ ${rules.join("\n")}` : rules.join("\n");
       if (document.body.style.getPropertyValue("--bt-msg-w") !== msgW) document.body.style.setProperty("--bt-msg-w", msgW);
       const flatW = String(flatWidth / 100);
       if (document.body.style.getPropertyValue("--bt-flat-w") !== flatW) document.body.style.setProperty("--bt-flat-w", flatW);
-      style.textContent = botOwnCss(themeCss({ ...themes[id2], css: "" }, accent)) + "html body{--bt-reading-width:" + chatWidths[chatWidth] + ";" + (fontSize ? "--bt-content-fs:" + fontSize + "px" : "") + "}";
+      style.textContent = botOwnCss(themeCss({ ...themes[id2], css: "" }, accent)) + tintSheet(bubbleColors) + "html body{--bt-reading-width:" + chatWidths[chatWidth] + ";" + (fontSize ? "--bt-content-fs:" + fontSize + "px" : "") + "}";
     };
     render();
     const offRoster = roster.subscribe(render);

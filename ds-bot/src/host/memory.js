@@ -25,6 +25,7 @@
 // provider's prefix cache holds; a fresh part, or a checkpoint (which breaks the cache
 // anyway), freezes it anew.
 import { createHash, randomUUID } from 'node:crypto'
+import { panelMeta, shortUntil } from './native-memory.js'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { appendFile, mkdir, open as openFile, readdir, readFile, rename, stat, truncate, unlink } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
@@ -1607,6 +1608,10 @@ export function install(rt) {
       await checkGroupMemoryWrite(scope, [text])
       const files = await loadScopeAsync(scope)
       const old = select === undefined ? findOne(files, topic, match, label) : await select(files)
+      if (config.nativeMemory && actor?.auto && !old.meta.until) throw refused('Automatic review cannot edit long-term memory.')
+      if (config.nativeMemory && actor?.id !== 'user' && old.meta.until) {
+        meta.until = shortUntil(today(), meta.until || old.meta.until)
+      }
       if (topicOnly && old.file.topic === undefined) throw Object.assign(new Error('Changing a team entry that every conversation reads requires always: true.'), { code: DENIED })
       const duplicate = allEntries(files).find(entry => squash(entry.text) === squash(text) && !(entry.file === old.file && entry.line === old.line))
       if (duplicate !== undefined) {
@@ -1659,6 +1664,7 @@ export function install(rt) {
       writable(scope, actor)
       const files = await loadScopeAsync(scope)
       const old = select === undefined ? findOne(files, topic, match, label) : await select(files)
+      if (config.nativeMemory && actor?.auto && !old.meta.until) throw refused('Automatic review cannot remove long-term memory.')
       if (topicOnly && old.file.topic === undefined) {
         throw Object.assign(new Error('Removing a team entry that every conversation reads requires always: true. Pass always: true only if you intend to delete an always-loaded entry from team MEMORY.md.'), { code: DENIED })
       }
@@ -2974,11 +2980,16 @@ export function install(rt) {
         const until = cleanDay(args.until)
         const meta = { ...await metaFor(context.caller, context.scope), ...(clearUntil ? { until: undefined } : until === undefined ? {} : { until }), ...(args.pin === true ? { pinned: 'user' } : {}) }
         const shared = context.scope.kind === 'team' && args.always !== true && topic === undefined ? TEAM_SHARED : args.always === true && context.scope.kind === 'team' ? undefined : topic
+        if (config.nativeMemory && replace === '') {
+          meta.source = 'tool ' + meta.source
+          meta.until = shortUntil(meta.added, until)
+        }
         const result = replace === ''
           ? await addEntry({ ...context, topic: shared, text, meta })
           : await replaceEntry({ ...context, topic, match: replace, text, meta, topicOnly: context.scope.kind === 'team' && args.always !== true })
         const shows = context.scope.kind === 'group' ? 'The other members see it at their next step in this group' : 'Your other conversations see it at their next step'
-        return result.changed ? `${result.message} ${shows}; bot_recall finds it now.` : result.message
+        const duration = config.nativeMemory && replace === '' ? ` Short-term through ${meta.until}. The user can keep it permanently in Memory.` : ''
+        return result.changed ? `${result.message} ${shows}; bot_recall finds it now.${duration}` : result.message
       } catch (failure) {
         throw writeFailure(failure)
       }
@@ -3512,10 +3523,15 @@ export function install(rt) {
   }
   const userTopic = raw => (raw === null || raw === undefined || raw === '' ? undefined : cleanTopic(raw))
   async function memoryEdit(body) {
+    // A duration-only change must never write the panel's redacted group text
+    // back over the stored line, or fuzzy-match a different entry after a refresh.
+    if (config.nativeMemory && body.next === body.text && ['short', 'long'].includes(body.duration)) {
+      return changeEntryMeta(body, true)
+    }
     const panel = panelOf(body)
     const scope = panel.scopes[body.scope] ?? panel.scopes[panel.group ? 'group' : 'own']
     const text = userEntry(body.next)
-    const meta = { source: 'memory panel', by: 'user', added: today() }
+    const meta = panelMeta(body, today())
     await replaceEntry({ scope, topic: userTopic(body.topic), match: String(body.text ?? ''), text, meta, actor: USER, label: panelLabel(panel, scope), select: selectPanelEntry(scope, body) })
     return memoryView(panelBody(panel))
   }
@@ -3523,7 +3539,7 @@ export function install(rt) {
     const panel = panelOf(body)
     const scope = panel.scopes[body.scope] ?? panel.scopes[panel.group ? 'group' : 'own']
     const text = userEntry(body.text)
-    const meta = { source: 'memory panel', by: 'user', added: today() }
+    const meta = panelMeta(body, today())
     await addEntry({ scope, topic: userTopic(body.topic), text, meta, actor: USER, label: panelLabel(panel, scope) })
     return memoryView(panelBody(panel))
   }
@@ -3596,6 +3612,10 @@ export function install(rt) {
 
   // One entry the user pins, or lets go of. Its text and the rest stay as they are.
   async function memoryPin(body) {
+    return changeEntryMeta(body, false)
+  }
+
+  async function changeEntryMeta(body, durationOnly) {
     const panel = panelOf(body)
     const scope = panel.scopes[body.scope] ?? panel.scopes[panel.group ? 'group' : 'own']
     const topic = body.topic === null || body.topic === undefined ? undefined : cleanTopic(body.topic)
@@ -3606,12 +3626,22 @@ export function install(rt) {
       const files = await loadScopeAsync(scope)
       const select = selectPanelEntry(scope, body)
       const old = select === undefined ? findOne(files, topic, String(body.text ?? ''), label) : await select(files)
-      const { pinned: _pinned, ...meta } = old.meta
-      const line = formatEntry(old.text, { ...meta, id: entryId(old), ...(body.pin === true ? { pinned: 'user' } : {}) })
+      const meta = { ...old.meta, id: entryId(old) }
+      if (durationOnly) {
+        if (!select && (old.text !== body.text || (old.file.topic ?? null) !== (topic ?? null))) throw noMatch('Memory changed. Refresh and try again.')
+        if (body.duration === 'short') meta.until = shortUntil(today())
+        else delete meta.until
+        if (body.origin) {
+          meta.source = panelMeta(body, today()).source
+          meta.by = 'user'
+        }
+      } else if (body.pin === true) meta.pinned = 'user'
+      else delete meta.pinned
+      const line = formatEntry(old.text, meta)
       const lines = [...old.file.lines]
       const before = lines[old.line]
       lines[old.line] = line
-      await publish({ op: 'replace', scope: scopeKey(scope), steps: [writeStep(old.file.path, joinLines(lines))], row: { op: 'replace', scope: scopeKey(scope), file: old.file.file, ...actorOf(USER), before, after: line }, pin: body.pin === true })
+      await publish({ op: 'replace', scope: scopeKey(scope), steps: [writeStep(old.file.path, joinLines(lines))], row: { op: 'replace', scope: scopeKey(scope), file: old.file.file, ...actorOf(USER), before, after: line }, ...(durationOnly ? {} : { pin: body.pin === true }) })
     })
     return await memoryView(panelBody(panel))
   }
@@ -3802,6 +3832,10 @@ export function install(rt) {
         scope: row.scope === 'team' ? 'team' : typeof row.scope === 'string' && row.scope.startsWith('group:') ? 'group' : 'own',
         text: project(splitMeta(String((row.op === 'remove' ? row.before : row.after) ?? '').replace(/^\s*[-*]\s+/, '')).text),
         by: row.actor === 'user' ? 'user' : project(String(row.actorName ?? row.actor ?? '')),
+        ...(config.nativeMemory ? {
+          entryId: entryId(splitMeta(String((row.op === 'remove' ? row.before : row.after) ?? '').replace(/^\s*[-*]\s+/, ''))),
+          auto: row.auto === true, userWrite: row.actor === 'user',
+        } : {}),
         restored: undone.has(row.id),
       })),
       more: hasMore ? page.at(-1).id : null,

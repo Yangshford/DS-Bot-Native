@@ -170,7 +170,7 @@ body[data-bt-goal="2"] [class*="_scroll"]:has(> [class*="_column"]){padding-top:
 body[data-bt-room] [data-composer-card]:has(button[class*="_primary"]:disabled) .bt-mic:not([aria-pressed=true]){background:var(--bt-accent);color:var(--bt-accent-ink)}
 
 body[data-ds-dark-theme] :is([data-chat-flow],[data-bt-flow],.bt-urow,.bt-uhost){
-  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-accent));--bt-user-ink:var(--bt-ink)
+  --bt-user:color-mix(in srgb,var(--bt-main) 78%,var(--bt-self-tint,var(--bt-accent)));--bt-user-ink:var(--bt-ink)
 }
 body[data-bt-layout] .bt-group-name:has(>.bt-lead){
   display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;margin:0 0 6px;line-height:24px;
