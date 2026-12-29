@@ -1606,6 +1606,24 @@ test('isGitignored and workspace-search match git check-ignore across negated di
   }
 })
 
+test('quick workspace pages filter before paging and reject roots outside the chat', async t => {
+  const base = mkdtempSync(join(tmpdir(), 'dsb-picker-'))
+  const dir = join(base, 'team')
+  const outside = join(base, 'outside')
+  for (const path of [dir, outside]) mkdirSync(path)
+  const { rt } = createRuntime(dir, { dshHome: join(base, 'data') })
+  t.after(() => { rt.terminalDispose(); rmSync(base, { recursive: true, force: true }) })
+  for (const name of ['one.csv', 'two.csv', 'notes.md', '.hidden.csv']) writeFileSync(join(dir, name), 'x')
+  const list = opts => rt.workspaceEndpoint('list', { sessionId: 'b1', quick: true, limit: 1, filter: 'CSV', ...opts })
+  const first = await list({})
+  const last = await list({ offset: 1 })
+  assert.equal(first.truncated, true)
+  assert.equal(last.truncated, false)
+  assert.deepEqual([...first.entries, ...last.entries].map(row => row.name).sort(), ['one.csv', 'two.csv'])
+  await assert.rejects(list({ root: outside }))
+  await assert.rejects(list({ path: '../outside' }))
+})
+
 test('workspace-search time-slices inside a single wide directory without skipping or duplicating entries', async (t) => {
   const workDir = mkdtempSync(join(tmpdir(), 'dsb-wp-wide-'))
   const dshHome = mkdtempSync(join(tmpdir(), 'dsb-wp-wide-dsh-'))

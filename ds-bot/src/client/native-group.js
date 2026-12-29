@@ -1,4 +1,7 @@
 import { Component, createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { FolderPanel, fileTab, fileTitle } from './native-folder-panel.js'
+import { BotMark } from './mark.js'
+import { bubbleTint } from './native-display.js'
 import { GroupOverview } from './details-drawer.js'
 import { Dialog } from './ui/dialog.js'
 import { roomUsageIds, usageTotals } from './native-usage.js'
@@ -32,7 +35,8 @@ function GroupContext({ env, room, roster, plugin, viewProps }) {
   const values = list.projectionsBySession?.[sid]?.values
   useEffect(() => {
     let stopped = false
-    const pending = JSON.parse(signature)
+    const current = new Set([room.sessionId ?? room.id, ...Object.values(room.memberSessions ?? {})])
+    const pending = JSON.parse(signature).filter(key => current.has(key) || !sessions.getSnapshot().projectionsBySession?.[key]?.values?.tokenUsage)
     // Refresh only the lightweight usage projections, never the chat history.
     const worker = async () => {
       while (!stopped && pending.length) {
@@ -44,7 +48,14 @@ function GroupContext({ env, room, roster, plugin, viewProps }) {
     return () => { stopped = true }
   }, [env, signature])
   const number = n => n.toLocaleString()
-  return h('div', { className: 'bt-room-inspect' },
+  const rows = room.members.filter(key => roster.byId[key]).map(key => {
+    const id = room.memberSessions?.[key]
+    const usage = usageTotals(list, id ? [id] : [])
+    return { key, id, usage, tint: bubbleTint(roster, key), member: roster.byId[key] }
+  }).sort((a, b) => b.usage.total - a.usage.total)
+  const rest = total.total - rows.reduce((n, r) => n + r.usage.total, 0)
+  const percent = n => total.total ? (100 * n / total.total).toFixed(1) + '%' : '—'
+  return h('div', { className: 'bt-room-inspect', 'data-summary': !sid || undefined },
     h('div', { className: 'bt-room-totals' },
       h('strong', null, '全群用量 ', total.missing === ids.length ? '暂无记录' : number(total.total) + ' tokens'),
       h('span', null, '输入 ' + number(total.input)),
@@ -57,17 +68,23 @@ function GroupContext({ env, room, roster, plugin, viewProps }) {
     sid ? h(ViewBoundary, { key: sid }, h(plugin.component, { ...viewProps, sessionId: sid,
       useProjection: (key, pick) => pick ? pick(values?.[key]) : values?.[key] }))
       : h('div', { className: 'bt-room-usage' },
+        h('div', { className: 'bt-share' },
+          rows.map(({ key, member, usage, tint }) => usage.total > 0 && h('span', { key, title: member.name + ' · ' + percent(usage.total),
+            style: { flex: usage.total, background: tint } })),
+          rest > 0 && h('span', { title: '群会话及历史分段', style: { flex: rest, background: 'var(--bt-ink-2)' } })),
         h('h3', null, '成员用量'),
-        room.members.map(key => {
-          const member = roster.byId[key]
-          if (!member) return null
-          const id = room.memberSessions?.[key]
-          const usage = id && usageTotals(list, [id])
-          return h('button', { type: 'button', key, className: 'bt-room-detail', disabled: !id, onClick: () => select(key) },
-            h('span', null, member.name),
-            h('span', null, !id ? '尚未执行' : usage.missing ? '暂无用量记录' : number(usage.total) + ' tokens  ›'))
-        }),
-        h('p', null, '全群包含群会话和历史分段。选择成员查看其当前群内会话的上下文明细。')))
+        rows.map(({ key, member, id, usage, tint }) =>
+          h('button', { type: 'button', key, className: 'bt-room-detail', disabled: !id, onClick: () => select(key) },
+            h(BotMark, { bot: member, size: 28 }),
+            h('span', { className: 'bt-share-who' }, h('b', null, member.name),
+              id && !usage.missing && h('small', null, '输入 ' + number(usage.input) + '　输出 ' + number(usage.output)
+                + (usage.input ? '　缓存命中 ' + (100 * usage.cached / usage.input).toFixed(1) + '%' : ''))),
+            h('span', { className: 'bt-share-value' }, !id ? '尚未执行' : usage.missing ? '暂无记录' : number(usage.total) + ' tokens',
+              id && !usage.missing && h('small', null, percent(usage.total))),
+            h('span', null, id ? '›' : ''),
+            h('span', { className: 'bt-share-meter' }, h('span', { style: { width: total.total ? percent(usage.total) : 0, background: tint } })))),
+        rest > 0 && h('p', null, '群会话及历史分段 · ' + number(rest) + ' tokens · ' + percent(rest)),
+        h('p', null, '点击成员查看当前群内会话的上下文明细。全群用量包含历史分段。')))
 }
 
 function installContext(slots, env) {
@@ -108,8 +125,8 @@ function GroupPanel({ env, sessionId }) {
 // The session header in DSH 0.4 lists all registrations, while the view
 // renderer elects one per ID. Preserve the original position on wide screens
 // and keep the sole visible entry on narrow screens. No session DOM is edited.
-function useContextTabs(env, anchor) {
-  const [hideAt, setHideAt] = useState(0)
+function useContextTabs(env, anchor, group) {
+  const [hidden, setHidden] = useState('')
   useLayoutEffect(() => {
     let parent = anchor.current
     while (parent && !parent.querySelector('[data-conversation-tabs]')) parent = parent.parentElement
@@ -121,22 +138,32 @@ function useContextTabs(env, anchor) {
       const label = context?.options.label
       const text = typeof label === 'function' ? label() : label
       const first = text ? labels.indexOf(text) : -1
-      setHideAt(first >= 0 && first !== labels.lastIndexOf(text) ? first + 1 : 0)
+      const hide = []
+      if (first >= 0 && first !== labels.lastIndexOf(text)) hide.push(first)
+      if (group) {
+        const fleet = env.slots.entries('conversation.view').find(entry => entry.options.id === 'fleet')
+        const tab = fleet?.options.label
+        const at = labels.indexOf(typeof tab === 'function' ? tab() : tab)
+        if (at >= 0) hide.push(at)
+      }
+      setHidden(hide.map(i => '[data-conversation-tabs]>[role=tab]:nth-child(' + (i + 1) + '){display:none}').join(''))
     }
     const observer = new MutationObserver(sync)
     observer.observe(tabs, { childList: true, subtree: true, characterData: true })
     sync()
     return () => observer.disconnect()
-  }, [env, anchor])
-  return h('style', { ref: anchor }, hideAt ? '[data-conversation-tabs]>[role=tab]:nth-child(' + hideAt + '){display:none}' : '')
+  }, [env, anchor, group])
+  return h('style', { ref: anchor }, hidden)
 }
 
 function GroupButton({ env, sessionId }) {
   const room = useSyncExternalStore(env.roster.subscribe, () => env.roster.getSnapshot().roomsById[sessionId])
   const [open, setOpen] = useState(false)
   const anchor = useRef(null)
-  const style = useContextTabs(env, anchor)
-  if (!room) return style
+  const style = useContextTabs(env, anchor, !!room)
+  const bot = useSyncExternalStore(env.roster.subscribe, () => env.roster.getSnapshot().byId[sessionId])
+  const [files, setFiles] = useState(false)
+  if (!room && !bot) return style
   const show = () => {
     try {
       if (env.open?.(sessionId)) return
@@ -145,8 +172,13 @@ function GroupButton({ env, sessionId }) {
     }
     setOpen(true)
   }
-  return h('div', null, style,
-    h('button', { type: 'button', className: 'bt-soft bt-soft-sm bt-group-action', title: '查看群成员状态与任务', onClick: show }, title),
+  return h('div', { style: { display: 'flex', gap: 6 } }, style,
+    h('button', { type: 'button', className: 'bt-soft bt-soft-sm bt-directory-action', onClick: () => {
+      if (!env.open?.(sessionId, fileTab, fileTitle)) setFiles(true)
+    } }, fileTitle),
+    files && h(Dialog, { title: fileTitle, label: fileTitle, size: 'lg', onClose: () => setFiles(false) },
+      h(FolderPanel, { key: sessionId, env, sessionId })),
+    room && h('button', { type: 'button', className: 'bt-soft bt-soft-sm bt-group-action', title: '查看群成员状态与任务', onClick: show }, title),
     open ? h(Dialog, { title, label: title, size: 'lg', onClose: () => setOpen(false) },
       h(GroupPanel, { env, sessionId, key: sessionId })) : null)
 }
@@ -170,19 +202,35 @@ export function installGroupPanel(ctx, sources) {
         component: ({ scope: target, visible }) => visible === false ? null
           : h(GroupPanel, { key: target.sessionId, env, sessionId: target.sessionId }),
       })
-      env.open = sessionId => {
-        if (sidebar.isTabEnabled?.(id) === false) return false
-        sidebar.openTab({ type: id, title }, { sessionId })
+      const offFiles = sidebar.registerTab({
+        id: fileTab, title: fileTitle, single: true,
+        available: (_, target) => {
+          const state = env.roster.getSnapshot()
+          return !!(state.roomsById[target?.sessionId] || state.byId[target?.sessionId])
+        },
+        component: ({ scope: target, visible }) => visible === false ? null
+          : h(FolderPanel, { key: target.sessionId, env, sessionId: target.sessionId }),
+      })
+      env.open = (sessionId, type = id, label = title) => {
+        if (sidebar.isTabEnabled?.(type) === false) return false
+        sidebar.openTab({ type, title: label }, { sessionId })
         return true
       }
-      return () => { env.open = undefined; dispose?.() }
+      return () => { env.open = undefined; offFiles?.(); dispose?.() }
     }, 'ds-bot: Better Sidebar group tab')
   })
   return () => { offContext?.(); remove?.(); fiber?.dispose?.() }
 }
 
 export const GROUP_PANEL_CSS = `
-.bt-group-action{white-space:nowrap;-webkit-app-region:no-drag}
+.bt-directories{height:100%;box-sizing:border-box;padding:12px;overflow:auto;font-size:13px;color:var(--bt-ink);overflow-wrap:anywhere}
+.bt-directories input{box-sizing:border-box;width:100%;margin:12px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--bt-line);background:var(--bt-card);color:inherit}
+.bt-dir-row{display:flex;align-items:center;gap:8px;width:100%;border:none;background:none;padding:9px 6px;text-align:left;color:inherit;box-sizing:border-box;font:inherit;border-radius:8px}
+button.bt-dir-row{cursor:pointer}
+.bt-dir-row:hover{background:var(--bt-hover)}
+.bt-dir-row>span{flex:1;min-width:0}
+.bt-dir-row small,.bt-directories p{display:block;color:var(--bt-ink-2);margin-top:4px}
+.bt-group-action,.bt-directory-action{white-space:nowrap;-webkit-app-region:no-drag}
 .bt-role-templates{padding:12px 16px;font-size:13px;line-height:1.65}
 .bt-role-templates>summary{cursor:pointer;color:var(--bt-accent)}
 .bt-role-options{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px 0}
@@ -216,9 +264,20 @@ export const GROUP_PANEL_CSS = `
 .bt-room-totals,.bt-room-inspect>.bt-role-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--bt-line);font-size:13px;color:var(--bt-ink-2)}
 .bt-room-totals strong{font-size:16px;color:var(--bt-ink);margin-right:auto}
 .bt-room-inspect>.bt-role-options{gap:6px}
-.bt-room-usage{padding:4px 18px;font-size:14px}
+.bt-room-inspect[data-summary]{box-sizing:border-box;width:100%;max-width:900px;margin:0 auto;padding:clamp(8px,3vw,40px) 12px;font-variant-numeric:tabular-nums}
+.bt-room-inspect[data-summary] .bt-room-totals{background:var(--bt-card);border-radius:16px 16px 0 0;border:1px solid var(--bt-line);padding:22px 20px}
+.bt-room-inspect[data-summary] .bt-room-totals strong{font-size:21px;width:100%}
+.bt-room-inspect[data-summary]>.bt-role-options{border:1px solid var(--bt-line);border-top:none;border-radius:0 0 16px 16px;background:var(--bt-card)}
+.bt-room-usage{padding:0 4px;font-size:14px}
+.bt-room-usage h3{font-size:14px;margin:24px 8px 10px}
+.bt-share{height:9px;display:flex;gap:2px;border-radius:6px;overflow:hidden;margin:18px 0;background:var(--bt-line)}
+.bt-share-who{display:grid;min-width:0;text-align:left;gap:5px;overflow-wrap:anywhere}
+.bt-room-detail small{font-size:12px;color:var(--bt-ink-2)}
+.bt-share-value{display:grid;gap:5px;text-align:right;white-space:nowrap;margin-left:auto}
+.bt-share-meter{position:absolute;bottom:7px;left:52px;right:32px;overflow:hidden;background:var(--bt-line);height:3px;border-radius:4px}
+.bt-share-meter>span{display:block;height:100%}
 .bt-room-usage p{font-size:12px;color:var(--bt-ink-2)}
-.bt-room-detail{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:14px 8px;border:none;border-bottom:1px solid var(--bt-line);background:none;color:inherit;font:inherit;cursor:pointer}
+.bt-room-detail{position:relative;display:flex;box-sizing:border-box;width:100%;align-items:center;gap:12px;padding:14px 12px 19px;margin-bottom:8px;border-radius:10px;border:1px solid var(--bt-line);background:var(--bt-card);color:inherit;font:inherit;cursor:pointer}
 .bt-room-detail:disabled{cursor:default;color:var(--bt-ink-2)}
 .bt-room-detail:not(:disabled):hover{background:var(--bt-hover)}
 `

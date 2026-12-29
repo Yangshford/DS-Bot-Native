@@ -282,7 +282,7 @@ const Bubble = memo(function Bubble({ text, index, first = true, last = true, ro
         control ? h('div', { className: 'bt-fold-body' }, area) : area,
         control),
       h(ReplyGuide, { box: bubble, active: !live && !folded }),
-      live ? null : h(MessageTools, { text: folded ? text : shown, name: roster.byId[selfId]?.name ?? t('Bot'), sessionId, react: key ? emoji => actions.toggleReaction(msgKey, index, emoji, legacyMsgKeys) : undefined, actions, open: toolsOpen })),
+      live ? null : h(MessageTools, { bubble, text: folded ? text : shown, name: roster.byId[selfId]?.name ?? t('Bot'), sessionId, react: key ? emoji => actions.toggleReaction(msgKey, index, emoji, legacyMsgKeys) : undefined, actions, open: toolsOpen })),
     picked.length ? h('div', { className: 'bt-reacts' }, picked.map(emoji => h('button', {
       key: emoji, type: 'button', className: 'bt-react', 'aria-label': t('Remove reaction {emoji}', { emoji }), onClick: () => actions.toggleReaction(msgKey, index, emoji, legacyMsgKeys),
     }, emoji))) : null)
@@ -313,7 +313,7 @@ function useDismiss(open, close, refs) {
 
 // The hover toolbar beside a reply bubble: Add reaction, Reply, More. `open` is
 // the touch fallback: a tap on the bubble toggles it (see Bubble).
-function MessageTools({ text, name, sessionId, react, actions, open: tapped }) {
+function MessageTools({ bubble, text, name, sessionId, react, actions, open: tapped }) {
   // The anchor element is kept, not its rect: the visible viewport can move
   // (on-screen keyboard) while the popover is open.
   const [panel, setPanel] = useState(null)
@@ -374,7 +374,16 @@ function MessageTools({ text, name, sessionId, react, actions, open: tapped }) {
     react ? h(HoverTip, { label: t('Add reaction'), group: MSG_TOOLS_HOVER_GROUP, disabled: panel !== null },
       h('button', { type: 'button', className: 'bt-tool', 'aria-label': t('Add reaction'), 'aria-expanded': panel?.kind === 'react', onClick: event => open('react', event) }, h(SmileIcon))) : null,
     sessionId ? h(HoverTip, { label: t('Reply'), group: MSG_TOOLS_HOVER_GROUP, disabled: panel !== null },
-      h('button', { type: 'button', className: 'bt-tool', 'aria-label': t('Reply'), onClick: () => actions.quote(sessionId, text) }, h(ReplyIcon))) : null,
+      h('button', { type: 'button', className: 'bt-tool', 'aria-label': t('Reply'), onMouseDown: event => event.preventDefault(),
+        onClick: () => {
+          const node = bubble?.current
+          const selection = node?.ownerDocument.getSelection?.()
+          const within = selection?.rangeCount && node.contains(selection.getRangeAt(0).commonAncestorContainer)
+          const excerpt = within && selection.toString().trim()
+          const group = node?.closest('.bt-group-msg')
+          actions.quote(sessionId, group ? name + '：' + (excerpt || text) : excerpt || text)
+          if (excerpt) selection.removeAllRanges()
+        } }, h(ReplyIcon))) : null,
     h(HoverTip, { label: copied ? t('Copied') : t('More'), group: MSG_TOOLS_HOVER_GROUP, disabled: panel !== null },
       h('button', { type: 'button', className: 'bt-tool', 'aria-label': t('More message actions'), 'aria-haspopup': 'menu', 'aria-expanded': panel?.kind === 'more', onClick: event => open('more', event) }, copied ? h(CheckIcon) : h(DotsIcon))),
     panel?.kind === 'react' ? createPortal(h('div', { ref: pop, className: 'bt-react-strip', role: 'menu', 'aria-label': t('Reactions'), style: place, onKeyDown: onMenuKeyDown },
@@ -734,16 +743,23 @@ export function GroupMessage({ bot, text, texts = [text], files = [], openFile, 
     scheduleGroupChains(flow)
     return () => scheduleGroupChains(flow)
   }, [safeBot.id])
+  const quoteSession = sessionId ?? room?.sessionId ?? room?.id
+  const canMention = !!quoteSession && room?.members?.includes(safeBot.id)
   const lead = useMemo(
-    () => h('button', { type: 'button', className: 'bt-lead', 'aria-label': t("Open {name}'s chat", { name: safeBot.name }), onClick: () => safeBot.id && actions.openSession(safeBot.id) },
+    () => h('button', { type: 'button', className: 'bt-lead',
+      title: canMention ? '右键 @' + safeBot.name : undefined,
+      onContextMenu: canMention ? event => {
+        event.preventDefault()
+        event.stopPropagation()
+        actions.draftInsert(quoteSession, '@' + safeBot.name + ' ', true)
+      } : undefined, 'aria-label': t("Open {name}'s chat", { name: safeBot.name }), onClick: () => safeBot.id && actions.openSession(safeBot.id) },
       h(BotMark, { bot: safeBot, size: 22 })),
-    [safeBot.id, safeBot.name, safeBot.color, safeBot.avatar?.shape, safeBot.avatar?.color, safeBot.avatar?.image, actions, locale],
+    [quoteSession, canMention, safeBot.id, safeBot.name, safeBot.color, safeBot.avatar?.shape, safeBot.avatar?.color, safeBot.avatar?.image, actions, locale],
   )
   // Keep the sender at the start of long messages in either layout.
   const took = Number.isFinite(duration) && duration >= 1000 ? elapsedLabel(duration) : undefined
   // The Reply tool quotes into the composer of the chat on screen: a group that has split
   // its public chat keeps going in a new Session, while its room id stays the same.
-  const quoteSession = sessionId ?? room?.sessionId ?? room?.id
   const visibleTexts = (Array.isArray(texts) ? texts : []).filter(entry => typeof entry === 'string' && entry !== '')
   const safeFiles = Array.isArray(files) ? files.filter(file => file !== null && typeof file === 'object') : []
   const fileList = presentedFiles(safeFiles).filter(file => file !== null && typeof file === 'object')

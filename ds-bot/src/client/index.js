@@ -34,7 +34,7 @@ import { frameLayout } from './frame-layout.js'
 import { installFrameWatch } from './frame-watch.js'
 import { watchAgentTerminals } from './agent-terminals.js'
 import { ComposerPlus, ComposerVoice, DraftKeeper, menuIcons } from './composer.js'
-import { CHATS_SOURCE, atSources } from './at-menu.js'
+import { BOTS_SOURCE, CHATS_SOURCE, atSources } from './at-menu.js'
 import { BtwTurnTail } from './btw.js'
 import { SIDE_CSS, sideSource } from './side-chat.js'
 import { SIDE_APP_CSS } from './side-app-styles.js'
@@ -94,6 +94,7 @@ import { MEMBER_CSS } from './member-status.js'
 import { APPROVAL_CARD_CSS } from './approval-card.js'
 import { TASK_CSS } from './task-board.js'
 import { DELEGATIONS_CSS } from './group-delegations.js'
+import { directorySource } from './native-directories.js'
 import { GROUP_PANEL_CSS, installGroupPanel } from './native-group.js'
 import { GROUP_ACTIVITY_CSS } from './group-activity.js'
 import { GOAL_CSS } from './goal.js'
@@ -724,10 +725,10 @@ export function apply(ctx, options) {
         }
       },
       canReferenceChat: () => atMenu !== null,
-      referenceChat: (sessionId, span) => {
+      referenceChat: (sessionId, span, membersOnly) => {
         const controller = atMenu?.controllerOf(sessionId)
         if (controller === undefined || span === undefined) return
-        controller.toggleSource(CHATS_SOURCE, { trigger: '@', query: '', quoted: false, position: 'inline', span })
+        controller.toggleSource(membersOnly ? BOTS_SOURCE : CHATS_SOURCE, { trigger: '@', query: '', quoted: false, position: 'inline', span })
       },
       speech: () => ctx.get('remote.speech') ?? undefined,
       voiceSetup: (providerId) => {
@@ -997,6 +998,7 @@ export function apply(ctx, options) {
         const launched = sessionId => controllerOf(sessionId)?.launcher.getSnapshot() === CHATS_SOURCE
         const offs = [
           ...atSources({ roster, sessions: ctx.sessions, launched, iconFor: menuIcons(roster) }).map(source => triggers.registerSource(source)),
+          triggers.registerSource(directorySource(roster, call)),
           triggers.registerSource(sideSource({ roster, actions })),
           triggers.registerSource(newPartSource({ roster, actions })),
         ]

@@ -347,6 +347,7 @@ export function ComposerVoice({ sessionId, inputActions, actions, useUi, useRost
   }
   const insertIntoComposer = (text) => {
     inputActions.insertText(text, inputActions.captureInsertion())
+    inputActions.focus?.()
     syncHostAncestors(composerRoot.current)
     const box = composerRoot.current?.closest?.('[data-bt-composer]')?.querySelector?.('[data-bt-composer-input]')
       ?? document.querySelector('[data-bt-composer] [data-bt-composer-input]')
@@ -371,6 +372,7 @@ export function ComposerVoice({ sessionId, inputActions, actions, useUi, useRost
     if (typeof text !== 'string' || text.trim() === '') return
     if (typeof inputActions.insertQuote === 'function') {
       inputActions.insertQuote(text)
+      inputActions.focus?.()
       return
     }
     const excerpt = text.replace(/\s+/g, ' ').trim()
@@ -382,7 +384,7 @@ export function ComposerVoice({ sessionId, inputActions, actions, useUi, useRost
   useEffect(() => {
     if (!draft || !inputActions) return
     actions.clearDraftInsert(draft.token)
-    insertIntoComposer(`${draft.text}\n\n`)
+    insertIntoComposer(draft.inline ? draft.text : `${draft.text}\n\n`)
   }, [draft?.token])
   if (sessionId === undefined) return null
   // With DSH Web's Voice Input UI plugin on, its own microphone sits in this composer.
@@ -565,6 +567,14 @@ export function ComposerPlus({ sessionId, inputActions, useInput, useSession, us
       ref: button, type: 'button', className: 'bt-plus', 'aria-label': t('Add'), title: t('Add'),
       'aria-haspopup': 'menu', 'aria-expanded': Boolean(open), onMouseDown: keepComposerFocus, onClick: toggle,
     }, h(PlusIcon)),
+    room && canReference && h('button', {
+      type: 'button', className: 'bt-plus bt-quick-mention', title: '只选择群成员', 'aria-label': '只选择群成员',
+      onMouseDown: keepComposerFocus, onClick: () => {
+        setOpen(null)
+        inputActions.focus?.()
+        actions.referenceChat(sessionId, inputActions.captureInsertion(), true)
+      },
+    }, '@'),
     shown ? createPortal(h('div', {
       ref: menu, className: 'bt-menu bt-menu-up bt-plus-menu', role: 'menu', 'aria-label': t('Add'),
       style: place ?? {}, 'data-leaving': leaving || undefined,

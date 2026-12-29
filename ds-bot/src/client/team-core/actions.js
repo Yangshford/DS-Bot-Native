@@ -251,7 +251,7 @@ export function teamActions({ call, after, partFor, roster, ui, live, cards, hel
     },
     // Text for a chat's composer: the Reader's "Add to chat". Like a quote, the composer
     // takes it once and clears it.
-    draftInsert: (sessionId, text) => ui.set(state => ({ ...state, draft: { sessionId: partFor(sessionId), text, token: Date.now() } })),
+    draftInsert: (sessionId, text, inline = false) => ui.set(state => ({ ...state, draft: { sessionId: partFor(sessionId), text, ...(inline ? { inline } : {}), token: Date.now() } })),
     clearDraftInsert: token => ui.set(state => (state.draft?.token === token ? { ...state, draft: null } : state)),
     openTaskDeck: (targetId, taskId = null) => {
       if (!targetId) return
@@ -1495,7 +1495,7 @@ export function assembleTeamActions({
     watchAgentTerminals: sessionId => host.watchAgentTerminals?.(sessionId, actions) ?? (() => {}),
 
     canReferenceChat: () => Boolean(host.canReferenceChat?.()),
-    referenceChat: (sessionId, arg) => host.referenceChat?.(sessionId, arg),
+    referenceChat: (sessionId, arg, membersOnly) => host.referenceChat?.(sessionId, arg, membersOnly),
 
     speech: () => host.speech?.(),
     voiceSetup: providerId => host.voiceSetup?.(providerId) ?? null,
