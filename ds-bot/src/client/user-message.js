@@ -309,6 +309,47 @@ async function savePresentedFile(target) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
+// Reuse the checked deliverable locator. Never fetch arbitrary paths from Markdown.
+function PresentedImage({ sessionId, seq, index, name }) {
+  const node = useRef(null)
+  const [src, setSrc] = useState('')
+  const [root, setRoot] = useState(null)
+  useEffect(() => {
+    const ctl = new AbortController()
+    let url
+    async function load() {
+      const chunks = []
+      let size = 0
+      for await (const part of fileChunks(call, { sessionId, seq, index }, { signal: ctl.signal })) {
+        size += part.data.length
+        if (ctl.signal.aborted || Math.max(size, part.size ?? 0) > 8 * 1024 * 1024) return
+        chunks.push(part.data)
+      }
+      if (ctl.signal.aborted) return
+      const type = /\.png$/i.test(name) ? 'png' : /\.webp$/i.test(name) ? 'webp' : 'jpeg'
+      url = URL.createObjectURL(new Blob(chunks, { type: 'image/' + type }))
+      setSrc(url)
+    }
+    if (typeof IntersectionObserver !== 'function' || !node.current) return
+    const watch = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        watch.disconnect()
+        void load().catch(() => {}) // Keep the ordinary file row on failure.
+      }
+    })
+    watch.observe(node.current)
+    return () => {
+      watch.disconnect()
+      ctl.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [sessionId, seq, index, name])
+  return h('div', { ref: node, style: { minHeight: 1 } },
+    src && h('button', { type: 'button', className: 'bt-image-open', onClick: e => setRoot(messagePopupRoot(e.currentTarget)) },
+      h('img', { src, alt: name, decoding: 'async', style: { maxWidth: '100%', maxHeight: 360 }, onError: () => setSrc('') })),
+    root && h(ImageLightbox, { popupRoot: root, src, alt: name, onClose: () => setRoot(null) }))
+}
+
 // The files a Bot presented in a group, rendered via the unified DeepViewFileRows
 // block so DM and group deliverables share layout, collapse, open, and save behavior (#975).
 export function PresentedFiles({ files, openFile, actions }) {
@@ -348,12 +389,15 @@ export function PresentedFiles({ files, openFile, actions }) {
       .catch(() => (canOpen && target !== null ? savePresentedFile(target) : Promise.reject(new Error())))
       .catch(() => { actions?.notice?.(t('Could not save this file')) })
   }
-  return h(DeepViewFileRows, {
+  const images = items.filter(item => item.target && /\.(png|jpe?g|webp)$/i.test(item.name))
+  const rows = h(DeepViewFileRows, {
     className: 'bt-pfiles',
     files: items,
     collapseAt: 0,
     onOpen: open,
   })
+  return images.length ? h(Fragment, null, images.map(({ target, name }) =>
+    h(PresentedImage, { ...target, key: JSON.stringify(target), name })), rows) : rows
 }
 
 function CopyButton({ text }) {

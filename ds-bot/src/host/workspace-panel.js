@@ -2914,14 +2914,24 @@ export function install(rt, hooks = {}) {
       if (!Number.isInteger(rawLimit) || rawLimit < 1) throw invalid('limit must be a positive integer')
       const pageLimit = Math.min(rawLimit, MAX_LIST_ENTRIES)
       const rawEntries = await readdir(dirPath, { withFileTypes: true })
-      const visible = includeHidden
+      let visible = includeHidden
         ? rawEntries
         : rawEntries.filter(entry => !entry.name.startsWith('.') && !DEFAULT_IGNORED_NAMES.has(entry.name))
+      // The picker only needs one page. Bound realpath/stat work before inspecting
+      // entries, and keep the original result contract for other workspace clients.
+      let more = false
+      if (body.quick === true) {
+        const filter = typeof body.filter === 'string' ? body.filter.toLowerCase() : ''
+        if (filter) visible = visible.filter(entry => entry.name.toLowerCase().includes(filter))
+        more = visible.length > rawOffset + pageLimit
+        visible = visible.slice(rawOffset, rawOffset + pageLimit)
+      }
       // Inspected in parallel but kept in readdir order, so the stable sort breaks name ties as before.
       const inspected = Array.from({ length: visible.length })
       let next = 0
       const inspector = async () => {
         while (next < visible.length) {
+          signal?.throwIfAborted?.()
           const at = next++
           inspected[at] = await listEntry(realRoot, dirPath, visible[at], allowedRoots)
         }
@@ -2933,8 +2943,8 @@ export function install(rt, hooks = {}) {
         return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
       })
       const total = items.length
-      const page = items.slice(rawOffset, rawOffset + pageLimit)
-      const truncated = rawOffset + page.length < total
+      const page = body.quick === true ? items : items.slice(rawOffset, rawOffset + pageLimit)
+      const truncated = body.quick === true ? more : rawOffset + page.length < total
       return {
         root: realRoot,
         rootName: basename(realRoot) || realRoot,
