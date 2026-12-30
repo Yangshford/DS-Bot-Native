@@ -1,3 +1,5 @@
+> [DS Bot Native 0.6.17 可选岗位预设与技能配置](README.md)
+
 > [DS Bot Native 0.6.16 本地 API 与 Bot 权限设置](README.md)
 
 > [DS Bot Native 0.6.15 群聊协作及多目录使用说明](README.md)

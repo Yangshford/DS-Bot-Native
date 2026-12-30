@@ -1,4 +1,30 @@
 export const BOARD_CSS = `
+.bt-jobs{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);gap:22px;max-width:1120px;margin:auto;align-items:start}
+.bt-jobs aside{display:grid;gap:4px;min-width:0}
+.bt-jobs aside .bt-board-line{margin-bottom:10px}
+.bt-jobs .bt-job-option{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;color:var(--bb-ink);overflow-wrap:anywhere;text-align:left}
+.bt-job-option[aria-pressed=true]{background:color-mix(in srgb,var(--bt-accent) 16%,transparent);color:var(--bb-blue)}
+.bt-jobs .bt-job-option:hover,.bt-job-users span{background:var(--bb-fill)}
+.bt-job-editor,.bt-job-field{display:flex;flex-direction:column;gap:14px}
+.bt-job-editor small,.bt-job-option small{color:var(--bb-muted);font-size:12px}
+.bt-job-field{gap:6px;min-width:0}
+.bt-job-field .bt-input{font:inherit;line-height:1.65;box-sizing:border-box;width:100%;color:var(--bb-ink);background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:8px;padding:8px 12px}
+.bt-job-field textarea.bt-input{resize:vertical;height:auto;min-height:68px}
+.bt-job-field .bt-input:focus{border-color:var(--bb-blue)}
+.bt-job-users,.bt-job-actions,.bt-job-apply{display:flex;align-items:center;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.bt-job-users span{padding:3px 8px;border-radius:6px}
+.bt-job-defaults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bt-job-actions{border-top:1px solid var(--bb-rule);padding-top:14px}
+.bt-job-actions span{margin-right:auto;color:var(--bb-blue)}
+.bt-board .bt-jobs .bt-job-primary{background:var(--bt-accent);color:var(--bt-accent-ink)}
+.bt-jobs button:disabled,.bt-job-apply button:disabled{opacity:.52;cursor:default}
+.bt-job-editor summary,.bt-job-preview summary{cursor:pointer;color:var(--bt-accent)}
+.bt-job-preview,.bt-job-apply{padding:10px 16px;font-size:13px}
+.bt-job-apply small{width:100%;color:var(--bt-ink-2)}
+.bt-board .bt-job-editor .bt-sel{min-width:0;max-width:100%;justify-content:space-between;padding:8px 12px;border:1px solid var(--bb-rule);border-radius:8px}
+.bt-job-apply .bt-board-btn{font:inherit;color:var(--bt-accent);background:none;cursor:pointer;border:1px solid var(--bt-line);border-radius:6px;padding:5px 8px}
+.bt-job-preview div,.bt-job-output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;max-height:280px;overflow:auto;margin-top:8px}
+@container(max-width:740px){.bt-jobs,.bt-job-defaults{grid-template-columns:minmax(0,1fr)}.bt-jobs aside{display:flex;flex-wrap:wrap}.bt-jobs aside .bt-board-line{width:100%}}
 .bt-native-team .bt-board-launch,.bt-native-settings .bt-board-launch{
   border:none;display:flex;align-items:center;gap:8px;padding:6px 5px;width:100%;background:none;
   color:inherit;border-radius:8px;font:inherit;font-weight:500;cursor:pointer

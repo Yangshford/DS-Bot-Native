@@ -373,6 +373,7 @@ export function teamActions({ call, after, partFor, roster, ui, live, cards, hel
         }
       })
     },
+    editJob: payload => after(call('role-preset', payload)),
     createBot: payload => after(call('create-bot', payload)),
     // The avatar library: photos the user imported once, kept by the host.
     avatarLibrary: (options = {}) => call('avatar-library', options),

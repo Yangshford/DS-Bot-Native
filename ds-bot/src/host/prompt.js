@@ -72,7 +72,7 @@ export function install(rt) {
     const self = rt.selfOf(id)
     const bot = rt.botOf(self)
     if (bot !== undefined) {
-      const instructions = instructionsOf(bot)
+      const instructions = instructionsOf(bot, rt.state?.jobPresets)
       const main = rt.isMainForTurn?.(id) ?? rt.isMain(self)
       return [
         '# Your identity',

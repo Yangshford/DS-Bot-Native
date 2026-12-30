@@ -1,5 +1,5 @@
 import { hasHistory, historyPage } from './native-history.js'
-import { roleOf, roles, instructionsOf } from '../shared/native-roles.js'
+import { delegatesWork } from '../shared/native-roles.js'
 // Group chats: the room ledger, members' group Sessions, 3-way message protocol
 // (`visible` / `invite` / `call`), SQLite-backed Bot-to-Bot delegations (`room_work`
 // + `calls` + `waits`), group report-back, and group tools (`group_relay`,
@@ -211,9 +211,9 @@ const slotLabel = (slot, self) => {
   return slot.name
 }
 
-const adminNote = (room, member) => [
+const adminNote = (room, member, jobs) => [
   'You are this group\'s admin.',
-  roleOf(member) === 'manager' && instructionsOf(member) === roles.manager[1]
+  delegatesWork(member, jobs)
     ? 'Delegate implementation and independent verification with delegate_work. Do not perform either yourself.'
     : room.mode === 'admin' ? 'Plain messages come to you first: answer them, or assign tasks to members with delegate_work.' : '',
   'When the user asks, change the group with update_group.',
@@ -6482,7 +6482,7 @@ export function install(rt) {
     const members = `${membersList} ${instructions}`
     const noticeText = room.notice ?? ''
     const notice = noticeText ? `Group notice (shared instructions for every member):\n${noticeText}` : ''
-    const adminText = leads ? adminNote(room, member) : ''
+    const adminText = leads ? adminNote(room, member, rt.state.jobPresets) : ''
     if (round.kickoff) return { text: [members, notice, adminText, roomKickoff(rt.uiLanguage?.())].filter(Boolean).join('\n\n'), images: [], files: [], meta: undefined }
 
     // Group rules, members list, notice, and admin role are delivered in full once

@@ -1,4 +1,5 @@
-import { instructionsOf } from '../shared/native-roles.js'
+import { JobSelect } from './job-presets.js'
+import { jobFor, jobPrompt } from '../shared/native-roles.js'
 import { createElement as h, useRef, useState } from 'react'
 import { BotMark } from './mark.js'
 import { CharacterGrid } from './bot-settings.js'
@@ -49,6 +50,7 @@ export function CreateBot({ roster, actions, start, brief = '', onBack, canGoBac
   const localAgents = useLocalAgents(mode === 'local')
   const [reading, readModels] = useAgentModels(actions)
   const [role, setRole] = useState('')
+  const [jobId, setJobId] = useState('')
   const [instructions, setInstructions] = useState('')
   const local = mode === 'local'
   const chosen = local ? agentModel : model
@@ -65,7 +67,7 @@ export function CreateBot({ roster, actions, start, brief = '', onBack, canGoBac
     setError('')
     setBusy(true)
     try {
-      const bot = await actions.createBot(createPayload({ name: finalName, look, image, model: chosen, effort: chosenEffort, brief, role: inline ? role : undefined, instructions: inline ? instructions : undefined, agentPreset: local ? undefined : pickedPreset, ownLook, sectionId: start?.sectionId }))
+      const bot = await actions.createBot(createPayload({ jobId, name: finalName, look, image, model: chosen, effort: chosenEffort, brief, role: inline ? role : undefined, instructions: inline ? instructions : undefined, agentPreset: local ? undefined : pickedPreset, ownLook, sectionId: start?.sectionId }))
       onCreated(bot)
     } catch (failure) {
       setError(failure?.message ?? String(failure))
@@ -128,13 +130,18 @@ export function CreateBot({ roster, actions, start, brief = '', onBack, canGoBac
       }),
       problem ? h('span', { className: 'bt-note bt-danger' }, hostText(problem))
         : clash ? h('span', { className: 'bt-note bt-danger' }, t('A Bot named {name} already exists', { name: finalName })) : null),
+    h('div', { className: 'bt-field' },
+      h('span', { className: 'bt-field-label' }, t('Role preset (optional)')),
+      h(JobSelect, { roster, value: jobId, onChange: setJobId, disabled: busy }),
+      jobId && h('details', { className: 'bt-job-preview' }, h('summary', null, t('Preview role prompt')),
+        h('div', null, jobPrompt(jobFor({ jobId }, roster.jobPresets))))),
     // Only the Settings entry asks what the Bot does; New chat keeps its short form.
     inline ? h('label', { className: 'bt-field' },
       h('span', { className: 'bt-field-label' }, t('Label')),
       h('input', { className: 'bt-input', value: role, placeholder: t('Research, admin…'), maxLength: 24, 'aria-label': t('Label'), onChange: event => setRole(event.target.value), onKeyDown: createOnEnter })) : null,
     inline ? h('label', { className: 'bt-field' },
       h('span', { className: 'bt-field-label' }, t('Instructions')),
-      h('textarea', { className: 'bt-input bt-input-area', value: instructions, placeholder: instructionsOf({ name: finalName, role }) || t('What this Bot is responsible for…'), 'aria-label': t('Instructions'), onChange: event => setInstructions(event.target.value) })) : null,
+      h('textarea', { className: 'bt-input bt-input-area', value: instructions, placeholder: jobId ? t('Personal notes') : t('What this Bot is responsible for…'), 'aria-label': t('Instructions'), onChange: event => setInstructions(event.target.value) })) : null,
     local ? h('div', { className: 'bt-field' },
       h('span', { className: 'bt-field-label' }, t('Local agent')),
       h(CliList, { ...localAgents, selected: routeOf(chosen), onPick: pickAgent, actions })) : null,

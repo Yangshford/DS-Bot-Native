@@ -1,4 +1,5 @@
 // Client channel: the team view the browser renders, and the POST /api/bot endpoints.
+import { editJob } from './job-presets.js'
 import { randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { PUBLISH_ISSUE } from './issue-report.js'
@@ -38,7 +39,7 @@ export const INLINE_CHANNEL_ROUTES = Object.freeze([
   'duplicate-bot', 'set-prefs', 'exchange', 'exchange-text', 'file-text', 'earlier',
   'session-trace', 'session-subagents', 'session-mentions',
   'chat', 'run-stats', 'usage', 'room-progress', 'group-search', 'changes-check', 'group-rows', 'group-relay-replies',
-  'create-bot', 'update-bot', 'abandon-work', 'resume-work', 'cancel-work', 'resume-room-pause',
+  'role-preset', 'create-bot', 'update-bot', 'abandon-work', 'resume-work', 'cancel-work', 'resume-room-pause',
   'resume', 'new-part', 'recover-session',
   'background-add', 'background-picture', 'set-chat-background',
   'avatar-library', 'avatar-import', 'avatar-delete',
@@ -1093,7 +1094,7 @@ export function install(rt) {
             return ok({ revision: state.revision, unchanged: true, liveKey: answer.key, ...liveValue })
           }
           // A phone asks for photos by reference and fetches each once (`avatar`).
-          const out = { ...view(), liveKey: answer.key, ...liveValue }
+          const out = { ...view(), liveKey: answer.key, ...liveValue, ...(!remote ? { jobPresets: state.jobPresets ?? [] } : {}) }
           return ok(body.avatars === 'ref' ? rt.slimAvatars(out) : out)
         }
         case 'models':
@@ -1267,12 +1268,17 @@ export function install(rt) {
         case 'group-relay-replies':
           await rt.load()
           return ok(rt.groupRelayReplies(body.sessionId, body.preview))
+        case 'role-preset':
+          if (remote) return fail('Local settings only', 'bot/refused')
+          await rt.load()
+          return ok(await editJob(rt, body))
         case 'create-bot': {
           await rt.bootstrap()
-          const bot = await rt.createBot({ name: body.name, role: body.role, color: body.color, instructions: body.instructions, brief: body.brief, avatar: body.avatar, model: body.model, effort: body.effort, workDir: body.workDir, agentPreset: body.agentPreset, section: body.section, sectionId: body.sectionId })
+          const bot = await rt.createBot({ name: body.name, role: body.role, jobId: remote ? '' : body.jobId, color: body.color, instructions: body.instructions, brief: body.brief, avatar: body.avatar, model: body.model, effort: body.effort, workDir: body.workDir, agentPreset: body.agentPreset, section: body.section, sectionId: body.sectionId })
           return ok(bot)
         }
         case 'update-bot':
+          if (remote && (body.jobId !== undefined || body.jobMode !== undefined)) return fail('Local settings only', 'bot/refused')
           await rt.load()
           return ok(await rt.updateBot(body.id, body))
         // Give up one wait for a hand-off that will not come back: only that sub-work

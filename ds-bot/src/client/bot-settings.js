@@ -1,5 +1,6 @@
 import { PermissionPicker } from './permission-picker.js'
-import { roles, roleOf, roleDefault, instructionsOf } from '../shared/native-roles.js'
+import { roleDefault } from '../shared/native-roles.js'
+import { JobBinding } from './job-presets.js'
 import { createElement as h, Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { paintCss } from './inks.js'
 import { CHARACTERS, PICKER_SHAPES, CHARACTER_COLORS, SHAPES, hasShape, shapeOf, bodyOf, maskBox, holes, nextMarkSerial } from './characters.js'
@@ -31,19 +32,6 @@ import { InlineText, SettingCard as Card, SettingRow, Switch, SwitchRow } from '
 export { Card, InlineText, Switch, SwitchRow }
 
 const capitalize = word => word[0].toUpperCase() + word.slice(1)
-
-function RoleTemplates({ bot, save }) {
-  const [choice, setChoice] = useState(roleOf(bot) ?? 'manager')
-  const text = roles[choice][1]
-  const applied = instructionsOf(bot).includes(text)
-  return h('details', { className: 'bt-role-templates' },
-    h('summary', null, '岗位提示词模板'),
-    h('div', { className: 'bt-role-options' }, Object.entries(roles).map(([key, [label]]) =>
-      h('button', { key, type: 'button', className: 'bt-soft bt-soft-sm', 'aria-pressed': choice === key, onClick: () => setChoice(key) }, label))),
-    h('p', null, text),
-    h('button', { type: 'button', className: 'bt-soft', disabled: applied,
-      onClick: () => save({ instructions: [bot.instructions, text].filter(Boolean).join('\n\n') }) }, applied ? '已生效' : '追加到说明'))
-}
 
 // One labelled card row with its control on the right, or below when `stack`.
 export function Row({ label, hint, stack = false, children }) {
@@ -246,10 +234,7 @@ export function BotSettingsForm({ bot, roster, actions, run, drawer = false }) {
   const inGroup = (roster.rooms ?? []).some(room => room.members?.includes(bot.id))
   const privateHint = t('Other Bots cannot read its folder, memory or chats, and you approve what it shares with them.')
   const privacyHint = bot.private === true ? privateHint : isMainBot ? t('A Main Bot cannot be private.') : inGroup ? t('Leave its group chats before making it private.') : !bot.workDir ? t('Choose a working folder of its own first.') : bot.extraDirs?.length ? t('Remove its extra folders first.') : privateHint
-  const defaultText = roleDefault(bot)
-  const roleHint = defaultText && (instructionsOf(bot) === defaultText
-    ? '使用' + roles[roleOf(bot)][0] + '默认提示词，直接编辑即可自定义。'
-    : '已使用自定义说明。清空后恢复' + roles[roleOf(bot)][0] + '默认提示词。')
+  const legacyText = bot.jobId === undefined ? roleDefault(bot) : ''
   const save = patch => (readOnly ? undefined : run(actions.updateBot(bot.id, patch)))
   // The Agent preset saves on its own, and the picker waits for it: two preset
   // saves in a row could land out of order.
@@ -334,9 +319,12 @@ export function BotSettingsForm({ bot, roster, actions, run, drawer = false }) {
         onChange: value => save({ private: value }),
       })),
     h(Card, { title: t('Instructions') },
-      h(Row, { label: t('What this Bot does'), stack: true, hint: roleHint || undefined },
-        h(InlineText, { label: t('Instructions'), value: instructionsOf(bot), multiline: true, disabled: readOnly, placeholder: t('What this Bot is responsible for…'), onSave: instructions => save({ instructions: instructions === defaultText ? '' : instructions }) })),
-      readOnly ? null : h(RoleTemplates, { key: bot.id + ':' + roleOf(bot), bot, save })),
+      h(JobBinding, { key: bot.jobId, bot, roster, save, actions, run, disabled: readOnly, Row }),
+      bot.jobId && bot.jobMode === 'inherit' ? null : h(Row, {
+        label: bot.jobId && bot.jobMode !== 'custom' ? t('Personal notes') : t('What this Bot does'), stack: true,
+        hint: legacyText ? t('Legacy role: blank instructions use the original default.') : undefined,
+      }, h(InlineText, { label: t('Instructions'), value: bot.instructions || legacyText, multiline: true, disabled: readOnly,
+        placeholder: t('What this Bot is responsible for…'), onSave: instructions => save({ instructions: instructions === legacyText ? '' : instructions }) }))),
     h(BotCapabilitiesCard, { bot, roster, actions, run, Card, disabled: readOnly }),
     h(BotComputerCard, { bot, roster, actions, run, Card, Row, disabled: readOnly }),
     roster.memory === false ? null : h(MemoryCard, { bot, actions }),

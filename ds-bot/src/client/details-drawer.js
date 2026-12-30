@@ -404,8 +404,8 @@ export function DetailsDrawer({ sessionId, startRenaming, startTab, hasStrip, ex
             disabled: roster.readOnly === true,
             onChange: patch => run(actions.updateBot(bot.id, patch)),
           })),
-        roster.readOnly
-          ? (instructionsOf(bot) ? h(About, { key: `about:${bot.id}`, text: instructionsOf(bot) }) : null)
+        roster.readOnly || bot.jobId
+          ? (instructionsOf(bot, roster.jobPresets) ? h(About, { key: `about:${bot.id}`, text: instructionsOf(bot, roster.jobPresets) }) : null)
           : h(About, {
               key: `about:${bot.id}`, text: instructionsOf(bot), label: t('Instructions'), placeholder: t('What this Bot is responsible for…'),
               onSave: instructions => run(actions.updateBot(bot.id, { instructions })),

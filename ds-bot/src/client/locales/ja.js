@@ -1,6 +1,10 @@
 // Japanese (ja) localization for DS Bot client and DSH settings namespaces.
 
 export const JA = {
+  'Role preset (optional)': '役割プリセット（任意）',
+  'Preview role prompt': '役割の指示をプレビュー',
+  'Personal notes': '個別の補足',
+  'Legacy role: blank instructions use the original default.': '従来の役割では、指示が空欄の場合は元の既定値を使用します。',
   'Hide duplicate Bot and group chats in workspaces': 'ワークスペースで重複する Bot とグループのチャットを隠す',
   'Bot conversations': 'Bot との会話',
   'Show Bot replies in bubbles': 'Bot の返信を吹き出しで表示',

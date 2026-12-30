@@ -1,3 +1,4 @@
+import { jobAssignment } from './job-presets.js'
 import { instructionsOf } from '../shared/native-roles.js'
 // Roster: creating, changing, and deleting Bots and group chats, the Main Bot role, and
 // the first Main Bot of a new team.
@@ -633,7 +634,7 @@ export function install(rt) {
     return holdName('bot', cleanName, () => buildBot(cleanName, options))
   }
 
-  async function buildBot(cleanName, { role = '', instructions = '', color, brief = '', createdBy, main = false, avatar, model, effort, workDir, agentPreset, extraDirs, copyOf, pickModel = false, section, sectionId, fallbackModels }) {
+  async function buildBot(cleanName, { jobId = '', jobMode, role = '', instructions = '', color, brief = '', createdBy, main = false, avatar, model, effort, workDir, agentPreset, extraDirs, copyOf, pickModel = false, section, sectionId, fallbackModels }) {
     // A chosen preset is checked before the Session is made, so an unknown or broken
     // one leaves no half-made Bot behind. A create that names none (not even the
     // default, null) takes the user's preset for new Bots.
@@ -698,6 +699,7 @@ export function install(rt) {
         ...(dir ? { workDir: dir } : {}),
         ...(extras.length > 0 ? { extraDirs: extras } : {}),
         ...(resolvedSecId ? { sectionId: resolvedSecId } : {}),
+        ...jobAssignment(state, { jobId, jobMode }),
         instructions: String(instructions).trim(),
         createdAt: Date.now(),
         createdBy: createdBy ?? null,
@@ -872,6 +874,7 @@ export function install(rt) {
     return createBot({
       name: freshName(`${bot.name} copy`),
       role: bot.role,
+      jobId: bot.jobId, jobMode: bot.jobMode,
       instructions: bot.instructions,
       color: bot.color,
       avatar,
@@ -897,6 +900,9 @@ export function install(rt) {
       if (actorId === API_ACTOR) assertApiAccess()
       else rt.checkBotSettingsAccess?.(bot, actorId)
     }
+    const changeJob = patch.jobId !== undefined || patch.jobMode !== undefined
+    if (changeJob && actorId !== undefined) throw Error('Only the user can change role presets')
+    let assignment
     if (patch.permission !== undefined && actorId !== undefined) throw new Error('Only the user can change approval and sandbox settings')
     if (patch.autoApprove !== undefined) throw new Error('Choose the review permission mode instead of autoApprove')
     if (patch.browserGrants !== undefined && actorId !== undefined) {
@@ -1014,6 +1020,7 @@ export function install(rt) {
         if ((patch.section !== undefined || patch.sectionId !== undefined) && id !== state.mainBotIds[0]) {
           resolveSectionInput({ section: patch.section, sectionId: patch.sectionId }, { allowCreate: false })
         }
+        if (changeJob) assignment = jobAssignment(state, patch, bot)
         verifyPrivacy?.()
         permissionRestarts = permission?.apply()
       } while (permission !== undefined && permissionRestarts === undefined)
@@ -1029,7 +1036,8 @@ export function install(rt) {
     } finally {
       permission?.dispose()
     }
-    const instructionsBefore = instructionsOf(bot)
+    const instructionsBefore = instructionsOf(bot, state.jobPresets)
+    if (assignment) Object.assign(bot, assignment)
     if (nextName !== undefined) {
       if (nextName !== bot.name) bot.mentionNames = [...(bot.mentionNames ?? []), { name: bot.name, until: Date.now() }]
       bot.name = nextName
@@ -1111,7 +1119,7 @@ export function install(rt) {
     // lands; notify the Bot's chat so the next turn honors the new profile.
     const notes = []
     if (bot.role !== roleBefore) notes.push(`Your role is now "${bot.role || '(none)'}"`)
-    if (instructionsOf(bot) !== instructionsBefore) notes.push(`Your instructions now read:\n${instructionsOf(bot) || '(none)'}`)
+    if (instructionsOf(bot, state.jobPresets) !== instructionsBefore) notes.push(`Your instructions now read:\n${instructionsOf(bot, state.jobPresets) || '(none)'}`)
     // A held greeting already reads the new profile when the model is picked.
     // A Bot editing itself in its own chat sees the change in the tool result.
     // An edit from a group Session still leaves a note in the own chat.
@@ -2273,7 +2281,7 @@ export function install(rt) {
     }
     // Only the team's first Main Bot is stored as the DeepSeek whale; other Bots get a
     // look from their id, and a Bot made Main Bot later keeps its own.
-    bootstrapping ??= createBot({ name: defaults.mainName, role: defaults.mainRole, main: true, color: 'deepseek', avatar: { shape: 'whale' }, pickModel: true })
+    bootstrapping ??= createBot({ name: defaults.mainName, role: defaults.mainRole, jobId: 'chief', main: true, color: 'deepseek', avatar: { shape: 'whale' }, pickModel: true })
       .finally(() => { bootstrapping = null })
     await bootstrapping
   }
