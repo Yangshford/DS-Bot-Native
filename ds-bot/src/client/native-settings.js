@@ -6,6 +6,7 @@ export const nativePages = new Map([
   ['bots', 'Bots'], ['groups', 'Group chats'],
   ['general', 'Bot defaults and memory'], ['bot-models', 'Bot model assignments'],
   ['schedules', 'Bot schedules'],
+  ['api', 'Bot API'],
   ['secrets', 'Bot secrets'],
   ['local-agents', 'Local agents'],
 ])

@@ -45,6 +45,7 @@ import {
   LocalAgentsPage,
   NewGroupForm,
   OverviewPage,
+  ApiPage,
   PhonePage,
   PluginsPage,
   PrivacyPage,
@@ -87,7 +88,7 @@ const NAV_GROUPS = [
     id: 'connect',
     label: 'Connect',
     icon: 'connectors',
-    pages: [['phone', 'Phone']],
+    pages: [['phone', 'Phone'], ['api', 'API']],
     section: 'main',
   },
   {
@@ -1308,6 +1309,7 @@ export function SettingsDialog({ page, id, roster, actions: hostActions, useUpda
       case 'bots': return h(BotsPage, { roster, actions, run })
       case 'groups': return h(GroupsPage, { roster, actions, run })
       case 'schedules': return h(SchedulesPage, { key: request('schedules')?.key ?? 'schedules', roster, actions, start: request('schedules')?.id })
+      case 'api': return h(ApiPage, { roster, actions, Section: SetSection, Row: SetRow })
       case 'phone': return h(PhonePage, { roster, actions, Section: SetSection, Row: SetRow })
       case 'computer': return h(ComputerPage, { roster, actions, run, Section: SetSection, Row: SetRow, Switch })
       case 'browser': return h(BrowserPage, { roster, actions, run, Section: SetSection, Row: SetRow })

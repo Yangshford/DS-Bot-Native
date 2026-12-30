@@ -82,6 +82,10 @@ const SECTION_TOURS = {
       },
     },
   ],
+  api: [
+    { target: 'api-switch', title: 'Enable local API server', cue: 'Turn on this switch so other local agents can reach your Bots.' },
+    { target: 'api-add', title: 'Access tokens', cue: 'Click "New token", then choose the allowed targets and scopes before creating it.' },
+  ],
   phone: [
     { target: 'phone-pair', title: 'Pair a phone', cue: 'Click "Turn on & pair" to show a one-time QR code, then scan it on your phone.' },
     { target: 'phone-server', title: 'Connection mode', cue: 'Choose official relay, a custom relay server, Tailscale mesh, or an SSH tunnel.' },

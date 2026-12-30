@@ -336,7 +336,7 @@ test('PREFIX_CHANNEL_ROUTES and live runtime route enumeration match every prefi
     assert.deepEqual(actual, declared, `PREFIX_CHANNEL_ROUTES drifted for domain "${domain}"`)
   }
 
-  // Every connector endpoint in connectors/index.js must be reachable in the live route inventory.
+  // Native exposes the Bot API but does not register connectors or IM.
   const home = mkdtempSync(join(tmpdir(), 'dsb-registry-ast-'))
   const { ctx, rt } = openRuntime(home)
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
@@ -346,8 +346,16 @@ test('PREFIX_CHANNEL_ROUTES and live runtime route enumeration match every prefi
   assert.equal(liveNames.length, new Set(liveNames).size, 'Live channelRoutes() must never contain duplicate endpoints')
 
   const liveSet = new Set(liveNames)
+  assert.equal(liveNames.some(name => name.startsWith('im-')), false)
+  const apiNames = switchStringCases(findFunctionBody(parseFile('src/host/api/index.js'), 'apiEndpoint'), 'endpoint')
+  assert.deepEqual(liveNames.filter(name => name.startsWith('api-')).sort(), apiNames.sort())
+  assert.equal(rt.apiView().enabled, false)
+  for (const endpoint of apiNames) {
+    const response = await rt.channelCall(endpoint, {}, undefined, { remote: true })
+    assert.equal(response.error?.code, 'bot/refused', endpoint)
+  }
   for (const connectorRoute of connectorObjectEndpoints(parseFile('src/host/connectors/index.js'))) {
-    assert.equal(liveSet.has(connectorRoute), true, `Connector endpoint "${connectorRoute}" missing from live channelRoutes()`)
+    assert.equal(liveSet.has(connectorRoute), false, `Unexpected connector endpoint "${connectorRoute}"`)
   }
 })
 
