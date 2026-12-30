@@ -1,3 +1,5 @@
+> [DS Bot Native 0.6.16 本地 API 与 Bot 权限设置](README.md)
+
 > [DS Bot Native 0.6.15 群聊协作及多目录使用说明](README.md)
 
 > [DS Bot Native 0.6.8 使用与构建说明](README.md) · 会话置顶、最近活动排序、状态提示、文件夹和记忆工作台。下文为旧版与上游说明。

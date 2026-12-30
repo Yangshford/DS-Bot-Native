@@ -7,6 +7,8 @@ import { request } from 'node:http'
 import { createRuntime } from '../index.js'
 import { isLoopbackHost } from '../src/host/api/auth.js'
 import { homeLock } from '../src/host/home-lock.js'
+// Native does not register IM. Only the two interoperability fixtures install it.
+import { install as installIm } from '../src/host/im/index.js'
 import { adapters } from '../src/host/im/platforms/index.js'
 import { fakeContext } from './fake-ctx.js'
 
@@ -425,6 +427,7 @@ test('API turns do not leak to IM outbound and tag apiVia instead of imVia', asy
     revision: 1,
   })
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
+  installIm(rt)
   await rt.load()
   const view = await rt.apiEndpoint('api-set', { enabled: true, port: 0 })
   const { token } = await rt.apiEndpoint('api-token-create', {
@@ -463,6 +466,7 @@ test('API group runs queue behind existing IM work without clearing its origin',
   })
   ctx.sessionTitle = { rename: async () => {} }
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
+  installIm(rt)
   await rt.load()
   const bridge = await rt.imEndpoint('im-add', { platform: 'telegram', botId: 'b1', fields: { token: 'fixture' } })
   const conn = rt.state.im.connections[bridge.id]

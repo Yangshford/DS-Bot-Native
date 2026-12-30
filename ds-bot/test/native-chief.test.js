@@ -32,7 +32,7 @@ test('two identical avatars keep distinct colors through sorting', () => {
   assert.equal(a, senderTint({ bots: bots.slice().reverse() }, 'a'))
 })
 
-test('Native offers local agent and secret controls without outbound integration pages', () => {
-  for (const id of ['connectors', 'api', 'im']) assert.equal(nativePages.has(id), false)
-  for (const id of ['local-agents', 'secrets']) assert.equal(nativePages.has(id), true)
+test('Native offers local agents, Bot API and secrets without connectors or messaging', () => {
+  for (const id of ['connectors', 'im']) assert.equal(nativePages.has(id), false)
+  for (const id of ['local-agents', 'api', 'secrets']) assert.equal(nativePages.has(id), true)
 })

@@ -11,7 +11,7 @@ import { nativePages } from './native-settings.js'
 import { nextText, useSchedulesState } from './schedules.js'
 import { OWNER, RANGES, summarize } from './usage-data.js'
 import { OverviewIcon, GearIcon, RefreshIcon, ArrowUpRightIcon, CalendarIcon, SearchIcon,
-  PlusIcon, CloseIcon, MemoryIcon, SlidersIcon, LockIcon, TerminalIcon, ChevronRightIcon } from './icons.js'
+  PlusIcon, CloseIcon, MemoryIcon, SlidersIcon, ApiIcon, LockIcon, TerminalIcon, ChevronRightIcon } from './icons.js'
 
 const useSource = source => useSyncExternalStore(source.subscribe, source.getSnapshot)
 const label = (zh, en) => language().startsWith('zh') ? zh : en
@@ -28,7 +28,7 @@ export function teamWeek(view) {
 
 const links = [
   ['general', MemoryIcon], ['bot-models', SlidersIcon], ['schedules', CalendarIcon],
-  ['local-agents', TerminalIcon], ['secrets', LockIcon],
+  ['local-agents', TerminalIcon], ['api', ApiIcon], ['secrets', LockIcon],
 ]
 
 function Tools({ actions, full }) {

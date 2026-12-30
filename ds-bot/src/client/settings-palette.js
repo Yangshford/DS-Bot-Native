@@ -98,6 +98,11 @@ export const SEARCH_ENTRIES = [
   { id: 'schedules', label: 'Scheduled tasks', group: 'Team', page: 'schedules', icon: 'schedules', isPage: true, keywords: 'cron timer automation schedule task 定时任务 计划任务 周期 自动执行' },
 
   // Connect
+  { id: 'api', label: 'API', group: 'Connect', page: 'api', icon: 'api', isPage: true, keywords: 'token port client external agent mcp api local server 端口 令牌 本地接口' },
+  { id: 'api-enable', label: 'Enable local API server', group: 'Connect', section: 'API', page: 'api', icon: 'api', settingId: 'api-enable', keywords: 'local api server port bind host http enable 启用本地 API 服务 端口 本地服务' },
+  { id: 'api-openai-compat', label: 'OpenAI compatibility', group: 'Connect', section: 'API', page: 'api', icon: 'api', settingId: 'api-openai-compat', keywords: 'openai compat v1 chat completions endpoint OpenAI 兼容 兼容接口' },
+  { id: 'api-tokens', label: 'Access tokens', group: 'Connect', section: 'API', page: 'api', icon: 'api', settingId: 'api-tokens', keywords: 'access tokens bearer api key create revoke 访问令牌 令牌 Token' },
+  { id: 'api-audit', label: 'Recent API activity', group: 'Connect', section: 'API', page: 'api', icon: 'api', settingId: 'api-audit', keywords: 'audit log api requests activity API 活动 审计日志 请求记录' },
   { id: 'phone', label: 'Phone', group: 'Connect', page: 'phone', icon: 'phone', isPage: true, keywords: 'mobile app qr relay tailscale ssh android ios remote 手机 二维码 远控 配对 移动端' },
   { id: 'phone-access', label: 'Phone access', group: 'Connect', section: 'Phone', page: 'phone', icon: 'phone', settingId: 'phone-access', keywords: 'phone access remote enable mobile 手机访问 开启手机远控 远程访问' },
   { id: 'phone-mode', label: 'Connection mode', group: 'Connect', section: 'Phone', page: 'phone', icon: 'phone', settingId: 'phone-mode', keywords: 'connection mode relay tailscale ssh reverse tunnel custom server 连接方式 中继 服务器 反向隧道 内网穿透' },
