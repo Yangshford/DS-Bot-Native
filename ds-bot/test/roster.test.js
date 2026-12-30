@@ -158,6 +158,34 @@ const until = async (check, { turns = 500, stepMs = 20 } = {}) => {
   throw new Error(`until: the condition did not hold within ${turns} event-loop turns (${(turns * stepMs / 1000).toFixed(0)} s at full speed; ${wall} s wall elapsed)`)
 }
 
+test('optional role presets persist through restart, preserve notes, and never convey Main rights', async t => {
+  const first = start(undefined, { keepHome: true, models: ['deepseek-v4-flash'] })
+  t.after(() => rmSync(first.home, { recursive: true, force: true, maxRetries: 5 }))
+  let id
+  try {
+    const saved = await first.call('role-preset', { action: 'save', id: 'tester',
+      draft: { name: 'QA', text: 'Test independently', skills: ['qa-kit'], permission: 'danger-full-access' } })
+    assert.equal(saved.ok, true)
+    const worker = (await first.call('create-bot', { name: '业务 · 测试', role: 'QA', instructions: 'Keep this' })).value
+    assert.equal(worker.jobId, '')
+    id = worker.id
+    const assigned = (await first.call('update-bot', { id, jobId: 'tester' })).value
+    assert.equal(assigned.jobMode, 'supplement')
+    assert.equal(assigned.instructions, 'Keep this')
+    assert.equal(assigned.permission, worker.permission)
+    await assert.rejects(first.rt.updateBot(id, { jobId: 'chief' }, id), /Only the user/)
+  } finally { await first.stop() }
+  const second = start(undefined, { home: first.home, keepHome: true, models: ['deepseek-v4-flash'] })
+  t.after(second.stop)
+  const roster = (await second.call('state', {})).value
+  assert.equal(roster.bots.find(bot => bot.id === id).jobId, 'tester')
+  assert.deepEqual(roster.jobPresets.find(job => job.id === 'tester').skills, ['qa-kit'])
+  await second.rt.updateBot(id, { jobId: 'chief' })
+  assert.equal(second.rt.isMain(id), false)
+  await second.rt.updateBot(id, { jobId: '' })
+  assert.equal(second.rt.botOf(id).instructions, 'Keep this')
+})
+
 test('API-created Bots retain a non-user creator across persistence and receive no Main rights', async t => {
   const { stop, home, sent } = start(undefined, { models: ['deepseek-v4-flash'] })
   t.after(stop)

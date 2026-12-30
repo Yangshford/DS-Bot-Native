@@ -1,6 +1,10 @@
 // Korean (ko) localization for DS Bot client and DSH settings namespaces.
 
 export const KO = {
+  'Role preset (optional)': '역할 프리셋(선택 사항)',
+  'Preview role prompt': '역할 지침 미리보기',
+  'Personal notes': '개인 메모',
+  'Legacy role: blank instructions use the original default.': '이전 역할에서는 지침을 비워 두면 원래 기본값을 사용합니다.',
   'Hide duplicate Bot and group chats in workspaces': '작업 공간에서 중복된 Bot 및 그룹 대화 숨기기',
   'Bot conversations': 'Bot 대화',
   'Show Bot replies in bubbles': 'Bot 답변을 말풍선으로 표시',

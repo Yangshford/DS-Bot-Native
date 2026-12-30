@@ -1,5 +1,7 @@
 import { createElement as h, useMemo, useState, useSyncExternalStore } from 'react'
 import { WorkDesk } from './native-work.js'
+import { jobFor } from '../shared/native-roles.js'
+import { Jobs } from './job-presets.js'
 import { ChiefPanel, useChiefId } from './native-chief.js'
 import { MemoryHub, SwipeCard } from './native-memory.js'
 import { language, t } from './i18n.js'
@@ -63,7 +65,7 @@ function Member({ entry, env, roster, schedule }) {
     h('div', { className: 'bt-board-line' },
       group ? h(RoomAvatar, { room: item, roster, size: 36 })
         : h(BotAvatar, { bot: item, main: isMainOf(roster, item.id), live: false, size: 36 }),
-      h('span', { className: 'bt-board-identity' }, h('strong', null, item.name), h('small', null, group ? t('Group chat') : item.role || 'Bot')),
+      h('span', { className: 'bt-board-identity' }, h('strong', null, item.name), h('small', null, group ? t('Group chat') : jobFor(item, roster.jobPresets)?.name || item.role || 'Bot')),
       h('span', { className: 'bt-board-tag', 'data-tone': state.tone }, state.text)),
     h('button', {
       className: 'bt-board-member-info', type: 'button', title: label('打开详情与配置', 'Open details'),
@@ -153,7 +155,7 @@ export function Dashboard({ env }) {
     catch (error) { actions.reportError(error, 'dashboard') }
     finally { setBusy(false) }
   }
-  const tabs = [['overview', label('看板', 'Overview')], ['chief', label('我的数字分身', 'My Chief')], ['work', label('任务台', 'Work desk')], ['memory', label('记忆', 'Memory')],
+  const tabs = [['overview', label('看板', 'Overview')], ['chief', label('我的数字分身', 'My Chief')], ['work', label('任务台', 'Work desk')], ['jobs', label('岗位管理', 'Roles')], ['memory', label('记忆', 'Memory')],
     ['knowledge', label('知识库', 'Knowledge')], ['schedule', t('Scheduled tasks')],
     ...(dashboard?.extra ? [['extra', dashboard.label]] : []), ['settings', label('设置', 'Settings')]]
   return h('div', { className: 'bt-board' },
@@ -167,6 +169,7 @@ export function Dashboard({ env }) {
       tab === 'work' && h(WorkDesk, { env, roster, go, key: revision }),
       tab === 'knowledge' && h(ChiefPanel, { env, roster, library: true, key: revision }),
       tab === 'chief' && h(ChiefPanel, { env, roster, SwipeCard, key: revision }),
+      tab === 'jobs' && h(Jobs, { roster, actions }),
       tab === 'overview' && h(Overview, { env, roster, schedule, go }),
       (tab === 'memory' || tab === 'review') && h(MemoryHub, { env, roster, revision, initial: tab === 'review' ? 'review' : 'long' }),
       tab === 'schedule' && h(Agenda, { schedule, roster, actions, full: true }),

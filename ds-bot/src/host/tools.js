@@ -1,3 +1,4 @@
+import { jobFor } from '../shared/native-roles.js'
 // Team tools: the roster, bot-to-bot delegations & notes, group chat settings and posts,
 // and question/view cards. Backed by `rt.coordDb` + `rt.kickScheduler()` + D1/D4 adapter.
 import { randomUUID } from 'node:crypto'
@@ -298,8 +299,8 @@ export function install(rt) {
     const model = bot.appliedModel ?? bot.model
     const section = sectionNameOf(bot.sectionId)
     const skills = self && rt.chiefFor?.(session) === self ? [...(bot.capabilities ?? []), ...(bot.packs ?? [])].slice(0, 12) : []
-    const tags = [bot.role, skills.length ? 'skills: ' + skills.join(', ') : '', section ? `section "${section}"` : '', model ? `model ${model}` : '', bot.workDir ? `works in ${bot.workDir}` : '', bot.extraDirs?.length ? `also works in ${bot.extraDirs.join(', ')}` : '', rt.isMain(bot.id) ? 'Main Bot' : '', bot.private === true ? 'private' : '', bot.id === self ? 'you' : ''].filter(Boolean).join(', ')
-    const job = bot.instructions ? ` — ${bot.instructions.split('\n')[0].slice(0, 120)}` : ''
+    const tags = [bot.role, jobFor(bot, rt.state.jobPresets)?.name, skills.length ? 'skills: ' + skills.join(', ') : '', section ? `section "${section}"` : '', model ? `model ${model}` : '', bot.workDir ? `works in ${bot.workDir}` : '', bot.extraDirs?.length ? `also works in ${bot.extraDirs.join(', ')}` : '', rt.isMain(bot.id) ? 'Main Bot' : '', bot.private === true ? 'private' : '', bot.id === self ? 'you' : ''].filter(Boolean).join(', ')
+    const job = bot.jobMode !== 'inherit' && bot.instructions ? ` — ${bot.instructions.split('\n')[0].slice(0, 120)}` : ''
     const now = bot.id === self ? '' : `\n  now: ${rt.statusOf(bot.id)}`
     return `- ${bot.name}${tags ? ` (${tags})` : ''}${job}${now}`
   }

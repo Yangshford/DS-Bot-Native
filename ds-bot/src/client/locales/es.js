@@ -1,6 +1,10 @@
 // Spanish (es) localization for DS Bot client and DSH settings namespaces.
 
 export const ES = {
+  'Role preset (optional)': 'Rol predefinido (opcional)',
+  'Preview role prompt': 'Vista previa de las instrucciones del rol',
+  'Personal notes': 'Notas personales',
+  'Legacy role: blank instructions use the original default.': 'Rol anterior: si dejas las instrucciones en blanco, se usará el valor original.',
   'Hide duplicate Bot and group chats in workspaces': 'Ocultar chats duplicados de Bots y grupos en los espacios de trabajo',
   'Bot conversations': 'Chats con Bots',
   'Show Bot replies in bubbles': 'Mostrar las respuestas de Bots en burbujas',

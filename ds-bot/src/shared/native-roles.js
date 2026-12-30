@@ -19,12 +19,41 @@ export function roleOf(bot) {
   }
 }
 
-// Resolve at read time. Empty instructions follow the current job, while a
-// custom description replaces the whole template, including its routing rules.
+// An absent jobId belongs to a pre-preset Bot. An explicit empty id means no job,
+// even when a name or a label happens to end in "PM" or "测试".
+export const builtins = Object.entries(roles).map(([id, [name, text]]) => ({
+  id, name, text, skills: [], model: '', permission: '', delegate: id === 'manager',
+}))
+
+export function jobList(saved = []) {
+  return [...builtins.map(job => saved.find(row => row.id === job.id) ?? job),
+    ...saved.filter(row => !Object.hasOwn(roles, row.id))]
+}
+
+export const jobFor = (bot, saved) => bot?.jobId
+  ? saved?.find(row => row.id === bot.jobId) ?? builtins.find(row => row.id === bot.jobId)
+  : undefined
+
 export function roleDefault(bot) {
   return roles[roleOf(bot)]?.[1] ?? ''
 }
 
-export function instructionsOf(bot) {
-  return bot.instructions?.trim() ? bot.instructions : roleDefault(bot)
+export function jobPrompt(job) {
+  if (!job) return ''
+  return [job.text, job.skills?.length && '执行岗位任务时须使用以下技能或能力：' + job.skills.join('、') +
+    '。若缺少所需技能或无法调用，先说明阻塞，不能声称已执行。'].filter(Boolean).join('\n\n')
+}
+
+export function instructionsOf(bot, saved) {
+  const personal = bot.instructions?.trim() ? bot.instructions : ''
+  if (bot.jobId === undefined) return personal || roleDefault(bot)
+  const job = jobFor(bot, saved)
+  if (!job || bot.jobMode === 'custom') return personal
+  const extra = bot.jobMode === 'inherit' || personal.trim() === job.text ? '' : personal
+  return [jobPrompt(job), extra].filter(Boolean).join('\n\n')
+}
+
+export function delegatesWork(bot, saved) {
+  if (bot.jobId === undefined) return roleOf(bot) === 'manager' && instructionsOf(bot) === roles.manager[1]
+  return bot.jobMode !== 'custom' && jobFor(bot, saved)?.delegate === true
 }

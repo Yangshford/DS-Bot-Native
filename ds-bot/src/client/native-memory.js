@@ -152,6 +152,7 @@ function InstructionForm({ env, bot, locked }) {
     } catch (e) { fail(e.message) } finally { wait(false) }
   }
   return h('section', { className: 'bt-board-box bt-mem-editor bt-mem-profile' },
+    bot.jobId && h('small', null, bot.jobMode === 'inherit' ? l('仅继承岗位，下面的个人说明暂不生效。', 'Role only. Personal notes are inactive.') : l('在编辑 Bot 中查看生效的岗位与个人说明。', 'See effective instructions in Edit Bot.')),
     h('small', null, l('两部分共同构成此 Bot 的说明。旧说明原样显示在角色栏，保存不会修改工作区文件。', 'Both sections form the Bot instructions. Existing text starts in Role. No workspace files are changed.')),
     h('label', null, l('角色与风格', 'Role and voice') + '  ·  SOUL.md',
       h('textarea', { value: role, disabled: locked || busy, rows: 7, onChange: e => setRole(e.target.value), placeholder: l('你是谁，负责什么，怎么和我沟通？', 'Purpose, responsibilities and tone') })),

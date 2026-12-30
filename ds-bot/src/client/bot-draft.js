@@ -19,10 +19,11 @@ export function startModel(roster) {
 
 // A chosen model is always sent: the host fixes it on the Bot at creation.
 // An omitted Agent preset inherits the team default; null opts out of inheritance.
-export function createPayload({ name, look, image, model, effort, brief, role, instructions, agentPreset, ownLook = false, sectionId }) {
+export function createPayload({ jobId, name, look, image, model, effort, brief, role, instructions, agentPreset, ownLook = false, sectionId }) {
   // An abot with no character of its own starts with its engine's badge.
   const badge = !image && !ownLook && isLocalRoute(model) ? agentAvatar(String(model).split('/')[0]) : undefined
   const payload = { name, color: look.color, avatar: image ? { shape: look.shape, image } : badge !== undefined ? { shape: look.shape, image: badge.image } : { shape: look.shape } }
+  if (jobId !== undefined) payload.jobId = jobId
   if (model) payload.model = model
   if (effort !== undefined) payload.effort = effort
   if (brief) payload.brief = brief

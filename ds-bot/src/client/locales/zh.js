@@ -1,6 +1,10 @@
 // Simplified Chinese (zh) localization for DS Bot client and host messages.
 
 export const ZH = {
+  'Role preset (optional)': '岗位预设（可选）',
+  'Preview role prompt': '预览岗位提示词',
+  'Personal notes': '个人补充',
+  'Legacy role: blank instructions use the original default.': '沿用旧版规则，说明留空时使用原默认提示词。',
   'Image file missing on the DSH host': 'DSH 所在电脑找不到图片',
   'Image access denied': '没有权限读取图片',
   'Image could not be decoded or displayed': '图片解码失败或被客户端拦截',

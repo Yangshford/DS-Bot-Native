@@ -127,7 +127,7 @@ async function projectTeam(rt, job, owner, allowCreate, guard) {
   for (const [role, [label]] of Object.entries(roles)) {
     if (members[role]) continue
     guard()
-    const created = await rt.createBot({ name: title + ' · ' + label, role: label, createdBy: owner,
+    const created = await rt.createBot({ name: title + ' · ' + label, role: label, jobId: role, createdBy: owner,
       main: false, fallbackModels: [rt.state.prefs.defaultBotModel, rt.botOf(owner).model] })
     members[role] = created.id
   }
