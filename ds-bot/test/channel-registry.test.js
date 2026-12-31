@@ -350,6 +350,7 @@ test('PREFIX_CHANNEL_ROUTES and live runtime route enumeration match every prefi
   const apiNames = switchStringCases(findFunctionBody(parseFile('src/host/api/index.js'), 'apiEndpoint'), 'endpoint')
   assert.deepEqual(liveNames.filter(name => name.startsWith('api-')).sort(), apiNames.sort())
   assert.equal(rt.apiView().enabled, false)
+  assert.equal((await rt.channelCall('role-skills', {}, undefined, { remote: true })).error?.code, 'bot/refused')
   assert.equal((await rt.channelCall('role-preset', {}, undefined, { remote: true })).error?.code, 'bot/refused')
   for (const endpoint of apiNames) {
     const response = await rt.channelCall(endpoint, {}, undefined, { remote: true })

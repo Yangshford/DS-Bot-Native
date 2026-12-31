@@ -1,4 +1,5 @@
 // Client channel: the team view the browser renders, and the POST /api/bot endpoints.
+import { roleSkills } from './role-skills.js'
 import { editJob } from './job-presets.js'
 import { randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -583,11 +584,13 @@ export function install(rt) {
     rooms: Object.values(state.rooms).map(({ log, seen, paused, sessions, segments, parts: ownParts, ...room }) => {
       const archived = [...Object.values(segments ?? {}).flat(), ...(ownParts ?? [])]
       const parts = [...Object.values(sessions ?? {}), ...archived.map(segment => segment.sessionId)]
+      const memberParts = Object.fromEntries(room.members.filter(id => segments?.[id]?.length)
+        .map(id => [id, segments[id].map(part => part.sessionId)]))
       const memberSessions = Object.fromEntries(room.members.filter(id => typeof sessions?.[id] === 'string').map(id => [id, sessions[id]]))
       const raw = (log ?? []).filter(line => line.kind === undefined).at(-1)
       const last = raw === undefined ? undefined : rt.projectRoomLine(room, raw)
       const lastBody = last ? (last.text || (Array.isArray(last.presented) ? last.presented.map(file => presentedFileName(file.path)).join(', ') : '')) : ''
-      return { ...room, sessionId: rt.sessionOfRoom(room), ownParts: (ownParts ?? []).map(segment => segment.sessionId), parts, memberSessions, ...cleanPartsView(archived), ...(last ? { lastAt: last.time, preview: last.who === 'User' ? lastBody : `${last.who}：${lastBody}` } : {}) }
+      return { ...room, sessionId: rt.sessionOfRoom(room), ownParts: (ownParts ?? []).map(segment => segment.sessionId), parts, memberSessions, memberParts, ...cleanPartsView(archived), ...(last ? { lastAt: last.time, preview: last.who === 'User' ? lastBody : `${last.who}：${lastBody}` } : {}) }
     }),
     // Deleted private Bots whose folder, memory and chats stay closed to the others.
     privateArchives: rt.archivesView(),
@@ -776,6 +779,12 @@ export function install(rt) {
   }
   registerChannelRoutes('diagnostics', diagnosticsRoutes(rt))
   registerChannelRoutes('telemetry', telemetryRoutes(rt))
+  registerChannelRoutes('role-skills', {
+    'role-skills': { readOnly: true, handler: ({ body, signal, remote }) => {
+      if (remote) throw Object.assign(Error('Local dashboard only.'), { code: 'bot/refused' })
+      return roleSkills(rt, body, signal)
+    } },
+  })
   registerChannelRoutes('sidebar', {
     'pin-order': {
       handler: async ({ body }) => {

@@ -184,7 +184,7 @@ export function installTidy(rt, memory) {
     return [...bots, ...rooms, ...(main === undefined ? [] : [{ scope: TEAM, keeper: main, who: 'the notes a team of Bots shares' }])]
   }
   const scopeEntries = (job, files) => allEntries(job.scope.kind === 'team' ? files.slice(1) : files)
-  const offeredOf = (job, files) => scopeEntries(job, files).filter(entry => !isPinned(entry))
+  const offeredOf = (job, files) => scopeEntries(job, files).filter(entry => !isPinned(entry) && (!config.nativeMemory || entry.meta.until))
   const pinnedOf = (job, files, day) => scopeEntries(job, files).filter(entry => isPinned(entry) && !isExpired(entry, day))
   const tidyBudget = (keeper) => {
     const usable = windowUsable?.(keeper)

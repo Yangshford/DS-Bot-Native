@@ -1,3 +1,5 @@
+> [DS Bot Native 0.6.18 稳定版 · 群用量、记忆与本地技能扫描](README.md)
+
 > [DS Bot Native 0.6.17 可选岗位预设与技能配置](README.md)
 
 > [DS Bot Native 0.6.16 本地 API 与 Bot 权限设置](README.md)

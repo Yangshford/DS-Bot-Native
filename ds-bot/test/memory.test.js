@@ -1500,6 +1500,30 @@ for (const [label, message, saved, expectedCalls] of [
   })
 }
 
+test('Native group review and Bot tools cannot promote or overwrite permanent memories', async t => {
+  const replies = [JSON.stringify({ changes: [{ op: 'add', text: 'Use concise examples' }] })]
+  const { ctx, call, tool, stop } = start({ replies, config: { memoryReviewDelayMs: 0, nativeMemory: true } })
+  t.after(() => stop())
+  const target = { roomId: 'r1', scope: 'group' }
+  await call('state', {})
+  rt.state.rooms.r1.segments = { b3: [{ sessionId: 'past-part' }] }
+  const group = (await call('state', {})).value.rooms.find(r => r.id === 'r1')
+  assert.deepEqual(group.memberParts, { b3: ['past-part'] })
+  assert.equal(group.memberSessions.b3, 'g3')
+  ctx.emit('agent/status', { agent: { id: 'g3' }, status: 'idle' })
+  await reviewed(call)
+  await tool('bot_remember', { text: 'Temporary note', pin: true }, 'g3')
+  const entries = (await call('memory-view', target)).value.entries
+  assert.equal(entries.length, 2)
+  assert.ok(entries.every(row => row.until && row.scope === 'group'))
+  assert.ok(entries.some(row => row.source.startsWith('auto group')))
+  const text = 'Temporary note'
+  const saved = await call('memory-edit', { ...target, text, next: text, duration: 'long', origin: 'confirm' })
+  assert.equal(saved.value.entries.find(e => e.text === text).source, 'user confirmed')
+  await assert.rejects(tool('bot_remember', { replace: text, text: 'Overwrite' }, 'g3'), /long-term/)
+  await assert.rejects(tool('bot_forget', { entry: text }, 'g3'), /long-term/)
+})
+
 test('Native duration changes preserve projected group content and refuse stale substrings', async t => {
   const { call, home, read, stop } = start({ config: { nativeMemory: true } })
   t.after(() => stop())

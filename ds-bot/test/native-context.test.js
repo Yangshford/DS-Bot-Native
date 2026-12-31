@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { roomUsageIds, usageTotals } from '../src/client/native-usage.js'
+import { roomUsageIds, memberUsageIds, usageTotals } from '../src/client/native-usage.js'
 import { bubbleTint, displayOptions, tintSheet } from '../src/client/native-display.js'
 
 test('group totals count each current and archived part once and never include direct sessions', () => {
@@ -14,6 +14,13 @@ test('group totals count each current and archived part once and never include d
   assert.equal(usageTotals(list, ['missing', 'qa', 'qa']).total, 10)
   assert.equal(usageTotals(list, ['missing', 'qa']).missing, 1)
   assert.deepEqual(roomUsageIds({ id: 'new' }), ['new'])
+  room.members = ['qa', 'dev', 'former']
+  room.memberParts = { dev: ['dev1', 'dev2', 'dev1', 'old', 'shared'], qa: ['shared'], former: ['archive'] }
+  const byMember = memberUsageIds(room)
+  assert.equal(usageTotals(list, byMember.get('dev')).total, 13)
+  assert.deepEqual(byMember.get('qa'), ['qa'])
+  assert.deepEqual(byMember.get('former'), ['archive'])
+  assert.equal(usageTotals(list, roomUsageIds(room)).total, 25)
 })
 
 test('tints resolve the stable bot ID, survive preference edits and reset individually', () => {

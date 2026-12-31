@@ -4,7 +4,7 @@ import { BotMark } from './mark.js'
 import { bubbleTint } from './native-display.js'
 import { GroupOverview } from './details-drawer.js'
 import { Dialog } from './ui/dialog.js'
-import { roomUsageIds, usageTotals } from './native-usage.js'
+import { roomUsageIds, memberUsageIds, usageTotals } from './native-usage.js'
 
 const id = 'ds-bot-group'
 const title = '群动态'
@@ -48,9 +48,11 @@ function GroupContext({ env, room, roster, plugin, viewProps }) {
     return () => { stopped = true }
   }, [env, signature])
   const number = n => n.toLocaleString()
+  const byMember = memberUsageIds(room)
   const rows = room.members.filter(key => roster.byId[key]).map(key => {
     const id = room.memberSessions?.[key]
-    const usage = usageTotals(list, id ? [id] : [])
+    const parts = byMember.get(key)
+    const usage = { ...usageTotals(list, parts), count: parts.length }
     return { key, id, usage, tint: bubbleTint(roster, key), member: roster.byId[key] }
   }).sort((a, b) => b.usage.total - a.usage.total)
   const rest = total.total - rows.reduce((n, r) => n + r.usage.total, 0)
@@ -71,20 +73,20 @@ function GroupContext({ env, room, roster, plugin, viewProps }) {
         h('div', { className: 'bt-share' },
           rows.map(({ key, member, usage, tint }) => usage.total > 0 && h('span', { key, title: member.name + ' · ' + percent(usage.total),
             style: { flex: usage.total, background: tint } })),
-          rest > 0 && h('span', { title: '群会话及历史分段', style: { flex: rest, background: 'var(--bt-ink-2)' } })),
+          rest > 0 && h('span', { title: '群中转及未归属分段', style: { flex: rest, background: 'var(--bt-ink-2)' } })),
         h('h3', null, '成员用量'),
         rows.map(({ key, member, id, usage, tint }) =>
           h('button', { type: 'button', key, className: 'bt-room-detail', disabled: !id, onClick: () => select(key) },
             h(BotMark, { bot: member, size: 28 }),
             h('span', { className: 'bt-share-who' }, h('b', null, member.name),
-              id && !usage.missing && h('small', null, '输入 ' + number(usage.input) + '　输出 ' + number(usage.output)
+              usage.count > usage.missing && h('small', null, usage.count + ' 段 · 输入 ' + number(usage.input) + '　输出 ' + number(usage.output)
                 + (usage.input ? '　缓存命中 ' + (100 * usage.cached / usage.input).toFixed(1) + '%' : ''))),
-            h('span', { className: 'bt-share-value' }, !id ? '尚未执行' : usage.missing ? '暂无记录' : number(usage.total) + ' tokens',
-              id && !usage.missing && h('small', null, percent(usage.total))),
+            h('span', { className: 'bt-share-value' }, !usage.count ? '尚未执行' : usage.count === usage.missing ? '暂无记录' : number(usage.total) + ' tokens',
+              usage.count > 0 && h('small', null, usage.missing ? usage.missing + ' 段缺数据' : percent(usage.total))),
             h('span', null, id ? '›' : ''),
             h('span', { className: 'bt-share-meter' }, h('span', { style: { width: total.total ? percent(usage.total) : 0, background: tint } })))),
-        rest > 0 && h('p', null, '群会话及历史分段 · ' + number(rest) + ' tokens · ' + percent(rest)),
-        h('p', null, '点击成员查看当前群内会话的上下文明细。全群用量包含历史分段。')))
+        rest > 0 && h('p', null, '群中转及未归属分段 · ' + number(rest) + ' tokens · ' + percent(rest)),
+        h('p', null, '成员用量含群内历史分段，点击查看当前分段。缺失记录未计入。')))
 }
 
 function installContext(slots, env) {
