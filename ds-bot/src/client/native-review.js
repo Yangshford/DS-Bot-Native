@@ -2,12 +2,16 @@
 // persist conversation text or send review material to a model.
 export function reviewSources(list, roster) {
   const ids = new Set([...list.ids, ...Object.keys(roster.byId), ...Object.keys(roster.roomsById)])
+  // Private member work must never be scanned as an ordinary shared chat.
+  const hidden = new Set((roster.rooms ?? []).flatMap(room => [
+    ...(room.parts ?? []), ...Object.values(room.memberSessions ?? {}), ...Object.values(room.memberParts ?? {}).flat(),
+  ]))
   const sources = []
   for (const id of ids) {
     const session = list.byId[id]
     const bot = roster.byId[id]
     const room = roster.roomsById[id]
-    if (!id || id === 'undefined' || id === 'null' || session?.blank || session?.parentSession || session?.origin === 'subagent') continue
+    if ((!room && hidden.has(id)) || !id || id === 'undefined' || id === 'null' || session?.blank || session?.parentSession || session?.origin === 'subagent') continue
     const owner = room || bot
     if (!owner && !session) continue
     const title = session?.title || session?.name || session?.header?.title

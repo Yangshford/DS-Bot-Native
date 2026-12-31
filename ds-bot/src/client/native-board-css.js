@@ -7,6 +7,8 @@ export const BOARD_CSS = `
 .bt-jobs .bt-job-option:hover,.bt-job-users span{background:var(--bb-fill)}
 .bt-job-editor,.bt-job-field{display:flex;flex-direction:column;gap:14px}
 .bt-job-editor small,.bt-job-option small{color:var(--bb-muted);font-size:12px}
+.bt-skill-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr));gap:6px;max-height:220px;overflow:auto}
+.bt-skill-results .bt-board-btn{display:grid;text-align:left;justify-content:start;gap:2px;white-space:normal;overflow-wrap:anywhere;min-width:0}
 .bt-job-field{gap:6px;min-width:0}
 .bt-job-field .bt-input{font:inherit;line-height:1.65;box-sizing:border-box;width:100%;color:var(--bb-ink);background:var(--bb-fill);border:1px solid var(--bb-rule);border-radius:8px;padding:8px 12px}
 .bt-job-field textarea.bt-input{resize:vertical;height:auto;min-height:68px}
@@ -161,6 +163,7 @@ export const MEMORY_CSS = `
 @container (max-width:760px){
 .bt-mem-layout{grid-template-columns:minmax(0,1fr);gap:12px}
 .bt-mem-index{grid-template-columns:1fr minmax(105px,36%);gap:8px;position:static}
+.bt-mem-index .bt-mem-search{grid-column:1/-1}
 .bt-mem-owners{display:none}
 .bt-mem-narrow{display:grid;min-width:0}
 .bt-mem-notes .bt-mem-note summary{padding:13px 14px}

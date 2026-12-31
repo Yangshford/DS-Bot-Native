@@ -1537,6 +1537,7 @@ export function install(rt) {
     const files = await loadScopeAsync(scope)
     const entries = allEntries(files)
     const same = entries.find(entry => squash(entry.text) === squash(text))
+    if (config.nativeMemory && actor?.id !== 'user') meta.until = shortUntil(today(), meta.until)
     const rawLine = formatEntry(text, { id: meta.id ?? newEntryId(entries), ...meta })
     if (same !== undefined) {
       // An exact copy lets a move finish after its destination was saved before a restart.
@@ -1608,7 +1609,7 @@ export function install(rt) {
       await checkGroupMemoryWrite(scope, [text])
       const files = await loadScopeAsync(scope)
       const old = select === undefined ? findOne(files, topic, match, label) : await select(files)
-      if (config.nativeMemory && actor?.auto && !old.meta.until) throw refused('Automatic review cannot edit long-term memory.')
+      if (config.nativeMemory && actor?.id !== 'user' && !old.meta.until) throw refused('Only the user can edit long-term memory in the Memory panel.')
       if (config.nativeMemory && actor?.id !== 'user' && old.meta.until) {
         meta.until = shortUntil(today(), meta.until || old.meta.until)
       }
@@ -1664,7 +1665,7 @@ export function install(rt) {
       writable(scope, actor)
       const files = await loadScopeAsync(scope)
       const old = select === undefined ? findOne(files, topic, match, label) : await select(files)
-      if (config.nativeMemory && actor?.auto && !old.meta.until) throw refused('Automatic review cannot remove long-term memory.')
+      if (config.nativeMemory && actor?.id !== 'user' && !old.meta.until) throw refused('Only the user can remove long-term memory in the Memory panel.')
       if (topicOnly && old.file.topic === undefined) {
         throw Object.assign(new Error('Removing a team entry that every conversation reads requires always: true. Pass always: true only if you intend to delete an always-loaded entry from team MEMORY.md.'), { code: DENIED })
       }

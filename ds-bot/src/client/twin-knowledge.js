@@ -16,7 +16,7 @@ export function Knowledge({ data, run, busy }) {
   return h('div', { className: 'bt-mem-page bt-twin-inner' },
     line(h('strong', null, l('知识库','Knowledge') + ' · ' + data.knowledge.length),
       btn(l('新增知识','Add knowledge'), () => edit({ text: '', audience: [] }), busy || !!editing)),
-    h('small', null, l('Chief 为采纳的团队知识选择使用者。Bot 授权仅用于私聊，群聊授权仅在该群有效。撤销不会删除历史消息。','Chief selects readers on acceptance. Direct and group permissions are separate. Revoking access does not erase past messages.')),
+    h('small', null, l('跨项目复用一份规则，例如让两个测试 Bot 共用验收标准。手动指定读者，或采纳 Chief 的授权建议。Bot 授权仅用于私聊，群聊授权仅在该群有效。撤销不会删除历史消息。','Reuse one standard across projects. Choose readers or accept Chief’s suggestions. Direct and group permissions are separate. Revoking access does not erase past messages.')),
     editing ? box(h('textarea', { rows: 5, value: editing.text, maxLength: 1200, onChange: e => edit({ ...editing, text: e.target.value }) }),
       line(h('strong', null, l('允许读取','Readers')), btn(l('全部撤销','Clear all'), () => edit({ ...editing, audience: [] }))),
       h('div', { className: 'bt-twin-grid' }, ...data.targets.map(t =>

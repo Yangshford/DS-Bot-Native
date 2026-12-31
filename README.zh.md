@@ -1,3 +1,5 @@
+> [DS Bot Native 1.0.0-rc.10 预览版 · 群用量、记忆与本地技能扫描](README.md)
+
 > [DS Bot Native 1.0.0-rc.9 可选岗位预设与技能配置](README.md)
 
 > [DS Bot Native 1.0.0-rc.8 本地 API 与 Bot 权限设置](README.md)

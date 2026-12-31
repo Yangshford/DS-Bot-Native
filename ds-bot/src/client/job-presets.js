@@ -66,6 +66,42 @@ export function JobBinding({ bot, roster, save, actions, run, disabled, Row }) {
       })) : null)
 }
 
+function SkillPicker({ roster, actions, selected, add, disabled }) {
+  const [result, set] = useState(null)
+  const [bot, choose] = useState('')
+  const [busy, wait] = useState(false)
+  const [query, search] = useState('')
+  const [limit, more] = useState(24)
+  const [error, fail] = useState('')
+  const scan = async id => {
+    wait(true); choose(id); fail(''); more(24); set(null)
+    try { set(await actions.roleSkills(id)) } catch (e) { fail(e.message) }
+    finally { wait(false) }
+  }
+  const sources = new Map((result?.skills ?? []).map(item => [item.name, [...item.sources]]))
+  for (const item of roster.capabilities ?? []) {
+    if (!sources.has(item.name)) sources.set(item.name, [])
+    sources.get(item.name).push(l('能力清单', 'Capabilities'))
+  }
+  const label = key => key === 'session' ? l('会话可用', 'Session') : key === 'manual' ? l('仅手动', 'Manual only') : key
+  const items = [...sources.keys()].filter(name => !selected.includes(name) && name.toLowerCase().includes(query.trim().toLowerCase())).sort()
+  return h('div', { className: 'bt-job-field' },
+    h('div', { className: 'bt-job-users' },
+      button(busy ? l('扫描中…', 'Scanning…') : l('扫描本地技能', 'Scan local skills'), () => scan(bot), busy || disabled),
+      h(SelectMenu, { label: l('查询技能范围', 'Scan scope'), disabled: busy || disabled, value: bot, onChange: scan,
+        options: [option('', l('本机目录', 'Local folders')), ...roster.bots.map(b => option(b.id, l('本机 + ', 'Local + ') + b.name))] })),
+    error && h('small', { role: 'alert' }, error),
+    result?.partial && h('small', null, l('部分目录或会话未能完整读取。', 'Some sources could not be read in full.')),
+    (result || sources.size > 0) && h('input', { type: 'search', className: 'bt-input', value: query, disabled,
+      placeholder: l('搜索技能，点击下方名称添加', 'Search and click a skill to add it'), onChange: e => { search(e.target.value); more(24) } }),
+    h('div', { className: 'bt-skill-results' },
+      items.slice(0, limit).map(name => h('button', { key: name, type: 'button', className: 'bt-board-btn', disabled: disabled || selected.length >= 64,
+        onClick: () => add(name) }, h('span', null, '+ ', name), h('small', null, sources.get(name).map(label).join(' · ')))),
+      items.length > limit && button(l('显示更多', 'Show more'), () => more(limit + 24), disabled)),
+    result && !items.length && h('small', null, l('没有匹配的未选技能', 'No more matching skills')),
+    result && h('small', null, l('目录名仅供参考。选择 Bot 可查会话技能，外部技能需先在 DSH 启用。', 'Folder names are suggestions. Choose a Bot to check its catalog. Enable external skills in DSH first.')))
+}
+
 export function Jobs({ roster, actions }) {
   const jobs = jobList(roster.jobPresets)
   const [base, setBase] = useState(() => asForm(jobs[0]))
@@ -85,7 +121,6 @@ export function Jobs({ roster, actions }) {
   const change = patch => { setForm({ ...form, ...patch }); setMessage(''); setPending(null) }
   const navigate = to => dirty ? setPending({ to }) : select(to)
   const draft = parse(form)
-  const available = (roster.capabilities ?? []).filter(item => !draft.skills.includes(item.name))
   const submit = async action => {
     setBusy(true); setMessage(''); setPending(null)
     try {
@@ -120,11 +155,8 @@ export function Jobs({ roster, actions }) {
       field('name', l('岗位名称', 'Role name'), l('例如，自动化测试', 'Automation QA'), undefined, 40),
       field('text', l('岗位提示词', 'Role prompt'), l('职责、执行步骤、验收标准和例外情况', 'Responsibilities, workflow and acceptance criteria'), 8, 12000),
       field('skills', l('必用技能 · 每行一个名称', 'Required skills · one name per line'), l('可填公司技能名称。需提前在 DSH 中安装。', 'Enter skill names already installed in DSH.'), 2),
-      available.length > 0 && h(SelectMenu, {
-        label: l('添加已知能力', 'Add known capability'), disabled, value: '',
-        options: [option('', l('从能力清单添加…', 'Add from capabilities…')), ...available.map(item => option(item.name, item.name))],
-        onChange: name => { if (name) change({ skills: [...draft.skills, name].join('\n') }) },
-      }),
+      h(SkillPicker, { roster, actions, disabled, selected: draft.skills,
+        add: name => change({ skills: [...draft.skills, name].join('\n') }) }),
       h('small', null, l('技能要求会随提示词下发。模型、权限、能力清单由你在「编辑 Bot」中逐项应用。', 'Skills are requested in the prompt. Apply models, permissions and capabilities separately in Edit Bot.')),
       h('div', { className: 'bt-job-defaults' },
         defaults('model', l('建议模型', 'Suggested model'), modelsFor(roster.models).filter(m => !m.needsKey).map(m => option(m.ref, m.name || m.ref))),

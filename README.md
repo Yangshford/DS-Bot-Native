@@ -1,11 +1,20 @@
-# DS Bot 原生侧栏版
+# DS Bot 原生侧栏版 · 预览版
+
+**[稳定版 main](https://github.com/Yangshford/DS-Bot-Native/tree/main)** 适合日常使用，版本号为 `0.6.x`。**[预览版 preview](https://github.com/Yangshford/DS-Bot-Native/tree/preview)** 提前体验数字分身、任务台和授权知识库，版本号为 `1.0.0-rc.x`。两版使用相同插件名，选择其一安装。切换前请备份本机 Bot 数据。
+
+## 1.0.0-rc.10 · 预览版
+
+- **群用量**按成员合并群内当前和历史分段，每个会话只计一次。群中转及无法归属的分段单列。点击成员打开当前分段。
+- **记忆**可按来源和归属筛选。旧记录继续保留，展开可查写入记录。自动整理与 Bot 记忆工具只可维护短期条目。详见[记忆指南](ds-bot/docs/native-memory.md)。
+- **岗位管理**点击「扫描本地技能」，搜索并点选名称。默认检查 DSH 和用户目录下 `.agents`、`.codex`、`.claude`、`.cursor`、`.gemini` 的 `skills/<名称>/SKILL.md`，每个根目录最多看 1000 项，跳过链接。可选择一个 Bot 追加其 DSH 会话目录。外部目录名仅供提示，选中不会安装技能或授予权限。
+- **每周回顾**在绑定 Chief 后也能手动筛选近七天会话。分身建议与「我的数字分身 → 待确认」使用同一份队列。知识库移至「记忆 → 团队知识库」。
 
 ## 1.0.0-rc.9 · 可选岗位预设
 
 「DS Bot → 岗位管理」集中维护项目经理、开发、测试、Chief、领域专家，也可以新建或复制岗位。选择一个岗位后，可以查看哪些成员跟随更新。保存后，成员下次构建对话提示词时读取最新内容。修改岗位不会重写聊天记录。
 
 1. 在「测试」的岗位提示词里写清验收标准。例如「复核原始需求，调用指定测试技能，记录输入、预期、实测和证据。缺环境或技能时报告阻塞」。
-2. 在「必用技能」中每行填写一个公司技能名，也可以从能力清单添加。技能要求会进入提示词。实际调用取决于模型、已安装的技能和工具授权。建议模型、权限和能力清单需要在「编辑 Bot」中逐个应用。
+2. 在「必用技能」中扫描并选择技能，或每行填写一个名称。技能要求会进入提示词。实际调用取决于模型、已安装的技能和工具授权。建议模型、权限和能力清单需要在「编辑 Bot」中逐个应用。
 3. 手动新建 Bot 默认「无岗位」，名字与标签不触发绑定。已有 Bot 保留旧版行为。要统一维护，请在「看板 → 编辑 Bot → 说明」选择岗位。选择「无岗位」即可解除，个人说明会保留。选择 Chief 岗位不会获得主 Bot 权限。
 
 | 模式 | 下次对话使用的说明 |
@@ -64,7 +73,7 @@ Chief 可以自审、咨询一位专家，或由项目经理组织开发和独�
 
 ## 0.6.9
 
-- **记忆**　长期记忆、短期记忆、每周回顾和 Bot 档案共用一个入口。自动整理和 Bot 工具新增的记忆最多保留 7 个自然日，可手动转为长期。升级不改旧记录，展开条目可查询写入记录。详见[使用说明](ds-bot/docs/native-memory.md)。
+- **记忆**　长期记忆、短期记忆和每周回顾共用一个入口。自动整理和 Bot 工具新增的记忆最多保留 7 个自然日，可手动转为长期。升级不改旧记录，展开条目可查询写入记录。详见[使用说明](ds-bot/docs/native-memory.md)。
 - **Bot 档案**　角色与工作规则分别编辑，统一写入现有 Bot 说明。不会覆盖工作区文件。
 
 ## 0.6.8
@@ -107,7 +116,7 @@ Chief 可以自审、咨询一位专家，或由项目经理组织开发和独�
     cd ..
     node scripts/pack-dsh-offline.mjs dist
 
-在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-1.0.0-rc.9.tgz。避免同时启用包含同一套 Bot 的其他插件。
+在 DSH 中安装生成的本地文件 dist/yangyuchen-ds-bot-native-1.0.0-rc.10.tgz。避免同时启用包含同一套 Bot 的其他插件。
 
 ## 已发布的稳定版
 
@@ -144,15 +153,15 @@ Chief 可以自审、咨询一位专家，或由项目经理组织开发和独�
 首次安装时，在终端执行以下命令。
 
 ```sh
-git clone https://github.com/Yangshford/DS-Bot-Native.git
+git clone --branch preview https://github.com/Yangshford/DS-Bot-Native.git
 cd DS-Bot-Native
 npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 ```
 
-已克隆本仓库的用户可在仓库的 `main` 分支执行以下命令。若该目录正由 DSH 加载，请先完成下方第 1、2 步。
+已克隆本仓库的用户可在仓库的 `preview` 分支执行以下命令。若该目录正由 DSH 加载，请先完成下方第 1、2 步。
 
 ```sh
-git pull --ff-only origin main
+git pull --ff-only origin preview
 npm ci --prefix ds-bot --omit=dev --ignore-scripts --no-audit --no-fund
 ```
 

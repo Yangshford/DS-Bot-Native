@@ -2,6 +2,7 @@
 export const entryLimit = 300
 
 export function originOf(source) {
+  if (source === 'user confirmed') return 'confirmed'
   if (source === 'weekly review') return 'weekly'
   if (source === 'markdown import') return 'import'
   if (source === 'manual entry') return 'manual'

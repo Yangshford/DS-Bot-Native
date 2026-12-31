@@ -67,6 +67,13 @@ test('review ignores non-user messages, credentials, synthetic prompts and dates
   }
 })
 
+test('weekly review excludes hidden group work without skipping public group history', () => {
+  const room = { id: 'r', name: 'Room', memberSessions: { qa: 'hidden' }, parts: ['old', 'history'] }
+  const sources = reviewSources({ ids: ['hidden', 'old', 'history'], byId: { hidden: {}, old: {}, history: {} } },
+    { byId: {}, rooms: [room], roomsById: { r: room, history: room } })
+  assert.deepEqual(sources.map(s => [s.id, s.scope]), [['history', 'group'], ['r', 'group']])
+})
+
 test('one queue, separate scopes, selected chats only, backwards paging and error accounting', async () => {
   const sources = reviewSources({ ids: ['personal', 'bad', 'sub'], byId: { personal: {}, bad: {}, sub: { parentSession: 'personal' } } }, roster)
   assert.deepEqual(sources.map(s => s.id), ['personal', 'bad', 'b', 'r'])

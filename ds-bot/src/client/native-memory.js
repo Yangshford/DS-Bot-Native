@@ -1,7 +1,7 @@
 import { createElement as h, useEffect, useMemo, useRef, useState } from 'react'
 import { caption as l } from './native-folders.js'
 import { reviewSources, scanWeek, decisionKey, swipeChoice } from './native-review.js'
-import { entryLimit, loadLibrary, oneLine, splitProfile, originOf, keepMemory, splitInstructions, instructionsOf, historyMatch } from './native-library.js'
+import { entryLimit, loadLibrary, oneLine, splitProfile, originOf, keepMemory, historyMatch } from './native-library.js'
 import { ChiefPanel, useChiefId } from './native-chief.js'
 import { Switch, SelectMenu } from './ui/controls.js'
 import { RefreshIcon, PlusIcon, MemoryIcon, CloseIcon, PencilIcon, ClockIcon, CalendarIcon, FileIcon, ChevronDownIcon, SearchIcon } from './icons.js'
@@ -102,7 +102,7 @@ function ImportProfile({ target, picker, close, actions, refresh, locked, durati
 const originLabel = source => ({
   auto: l('自动整理', 'Auto review'), tool: l('Bot 写入', 'Bot tool'), weekly: l('每周回顾', 'Weekly review'),
   manual: l('手动新增', 'Manual'), import: l('Markdown 导入', 'Markdown import'),
-  chat: l('会话记录', 'Conversation'), panel: l('记忆面板', 'Memory panel'), unknown: l('来源未记录', 'Unknown source'),
+  confirmed: l('手动确认', 'Confirmed'), chat: l('历史会话 · 确认状态未知', 'Conversation · confirmation unknown'), panel: l('记忆面板', 'Memory panel'), unknown: l('来源未记录', 'Unknown source'),
 })[originOf(source)]
 
 function WriteHistory({ row, actions }) {
@@ -125,44 +125,6 @@ function WriteHistory({ row, actions }) {
   return button(state.error ? l('重试查询', 'Retry') : state.before ? l('查更早的记录', 'Check older logs') : l('查写入记录', 'Check write log'), lookup, { disabled: state.busy })
 }
 
-function Instructions({ env, roster }) {
-  const [id, select] = useState(owner(roster))
-  const bot = roster.bots.find(item => item.id === id)
-  return h('div', { className: 'bt-mem-page' },
-    h('div', { className: 'bt-board-line bt-mem-tools' }, h('strong', null, l('Bot 档案', 'Bot profile')),
-      h(SelectMenu, { value: id, label: l('选择 Bot', 'Choose Bot'), onChange: select, options: roster.bots.map(b => ({ value: b.id, label: b.name })) })),
-    bot ? h(InstructionForm, { key: id, env, bot, locked: roster.readOnly }) : l('请选择 Bot', 'Select a Bot'))
-}
-
-function InstructionForm({ env, bot, locked }) {
-  const [base, reset] = useState(bot.instructions ?? '')
-  const [role, setRole] = useState(() => splitInstructions(base)[0])
-  const [rules, setRules] = useState(() => splitInstructions(base)[1])
-  const [busy, wait] = useState(false)
-  const [error, fail] = useState('')
-  const next = instructionsOf(role, rules)
-  const save = async () => {
-    const snapshot = env.roster.getSnapshot()
-    const current = snapshot.bots.find(item => item.id === bot.id)
-    if (snapshot.readOnly || !current || (current.instructions ?? '') !== base) return fail(l('说明已在别处修改或当前只读，请重新打开档案。', 'Read-only or instructions changed. Reopen the profile.'))
-    wait(true); fail('')
-    try {
-      await env.actions.updateBot(bot.id, { instructions: next })
-      reset(next)
-    } catch (e) { fail(e.message) } finally { wait(false) }
-  }
-  return h('section', { className: 'bt-board-box bt-mem-editor bt-mem-profile' },
-    bot.jobId && h('small', null, bot.jobMode === 'inherit' ? l('仅继承岗位，下面的个人说明暂不生效。', 'Role only. Personal notes are inactive.') : l('在编辑 Bot 中查看生效的岗位与个人说明。', 'See effective instructions in Edit Bot.')),
-    h('small', null, l('两部分共同构成此 Bot 的说明。旧说明原样显示在角色栏，保存不会修改工作区文件。', 'Both sections form the Bot instructions. Existing text starts in Role. No workspace files are changed.')),
-    h('label', null, l('角色与风格', 'Role and voice') + '  ·  SOUL.md',
-      h('textarea', { value: role, disabled: locked || busy, rows: 7, onChange: e => setRole(e.target.value), placeholder: l('你是谁，负责什么，怎么和我沟通？', 'Purpose, responsibilities and tone') })),
-    h('label', null, l('工作规则', 'Work rules') + '  ·  AGENTS.md',
-      h('textarea', { value: rules, disabled: locked || busy, rows: 7, onChange: e => setRules(e.target.value), placeholder: l('执行步骤、权限边界和需要我确认的操作', 'Workflow, boundaries and approvals') })),
-    error && h('div', { role: 'alert' }, error),
-    h('footer', null, h('small', null, next === base ? l('已同步', 'Saved') : l('尚未保存', 'Unsaved')),
-      button(l('保存档案', 'Save profile'), save, { disabled: locked || busy || next === base, className: primary })))
-}
-
 export function MemoryHub({ env, roster, revision, initial }) {
   const [page, go] = useState(initial)
   const chiefId = useChiefId(env, roster)
@@ -174,22 +136,25 @@ export function MemoryHub({ env, roster, revision, initial }) {
     catch (e) { fail(e.message) } finally { wait(false) }
   }
   const tabs = [['long', MemoryIcon, l('长期记忆', 'Long-term')], ['short', ClockIcon, l('短期记忆', 'Short-term')],
-    ['review', CalendarIcon, l('每周回顾', 'Weekly review')], ['profile', FileIcon, l('Bot 档案', 'Bot profiles')]]
+    ['review', CalendarIcon, l('每周回顾', 'Weekly review')], ['knowledge', FileIcon, l('团队知识库', 'Team knowledge')]]
   return h('div', { className: 'bt-mem-hub' },
     h('div', { className: 'bt-mem-bar' },
       h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, Icon, text]) =>
         h('button', { type: 'button', key, 'data-tab': key, 'aria-pressed': page === key, onClick: () => go(key) }, h(Icon), text))),
-      !chiefId && roster.memoryReviewAvailable && h('div', { className: 'bt-mem-mode', title: l('对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。', 'After-turn review is separate from Bot memory tools.') },
+      chiefId ? h('small', null, l('自动整理已暂停。学习设置见「我的数字分身 → 持续学习」。', 'Auto review paused. See My Chief → Learning.'))
+        : roster.memoryReviewAvailable && h('div', { className: 'bt-mem-mode', title: l('对话结束后自动提取短期记忆。关闭后 Bot 仍可调用记忆工具。', 'After-turn review is separate from Bot memory tools.') },
         l('对话后自动整理', 'Auto review'), h(Switch, { label: l('对话后自动整理', 'Auto review'), on: roster.memoryReview === true, disabled: busy || roster.readOnly, onChange: toggle }))),
     error && h('div', { role: 'alert' }, error),
-    !roster.ready ? '…' : page === 'profile' ? h(Instructions, { env, roster })
-      : page === 'review' ? (chiefId ? h(ChiefPanel, { env, roster, weekly: true, SwipeCard, key: revision }) : h(Weekly, { env, roster }))
+    !roster.ready ? '…'
+      : page === 'knowledge' ? h(ChiefPanel, { env, roster, library: true, key: revision })
+      : page === 'review' ? h(Weekly, { env, roster, chiefId, revision })
         : h(Memories, { key: page, roster, actions: env.actions, revision, duration: page }))
 }
 
 function Memories({ roster, actions, revision, duration }) {
   const short = duration === 'short'
   const [filter, select] = useState('all')
+  const [origin, setOrigin] = useState('all')
   const [destination, setDestination] = useState('')
   const [library, show] = useState(null)
   const [error, fail] = useState('')
@@ -200,7 +165,7 @@ function Memories({ roster, actions, revision, duration }) {
   const [version, retry] = useState(0)
   const [limit, more] = useState(30)
   const refresh = () => retry(v => v + 1)
-  const targets = [...roster.bots.map(({ id, name, instructions }) => ({ id, name, instructions, scope: 'own' })),
+  const targets = [...roster.bots.map(({ id, name }) => ({ id, name, scope: 'own' })),
     ...roster.rooms.map(({ id, name }) => ({ id, name, scope: 'group' }))]
   const scopes = owner(roster) ? [{ id: owner(roster), name: team(), scope: 'team' }, ...targets] : targets
   const target = scopes.find(s => scopeKey(s) === destination)
@@ -209,10 +174,13 @@ function Memories({ roster, actions, revision, duration }) {
     if (!roster.ready) return
     const controller = new AbortController()
     loadLibrary(JSON.parse(key), actions.memoryView, controller.signal).then(result => {
-      if (!controller.signal.aborted) show(result)
+      if (!controller.signal.aborted) {
+        show(result)
+        setOrigin(prev => result.rows.some(row => !!row.until === short && originOf(row.source) === prev) ? prev : 'all')
+      }
     })
     return () => controller.abort()
-  }, [key, actions, roster.ready, revision, version])
+  }, [key, actions, roster.ready, revision, version, short])
   const start = mode => {
     setDestination(filter === 'all' ? scopeKey(targets.find(s => s.id === owner(roster)) ?? targets[0]) : filter)
     remove(null); edit(mode); fail('')
@@ -226,13 +194,14 @@ function Memories({ roster, actions, revision, duration }) {
     const counts = new Map()
     const q = query.trim().toLowerCase()
     const visible = (library?.rows ?? []).filter(row => {
+      if (origin !== 'all' && originOf(row.source) !== origin) return false
       if (!!row.until !== short || ![row.text, row.topic, row.source, originLabel(row.source), scopeLabel(row)].join(' ').toLowerCase().includes(q)) return false
       const id = scopeKey(row)
       for (const k of ['all', id]) counts.set(k, (counts.get(k) ?? 0) + 1)
       return filter === 'all' || id === filter
     })
     return { visible, counts }
-  }, [library, short, query, filter])
+  }, [library, short, query, filter, origin])
   const disabled = roster.readOnly || busy
   const picker = h('label', { className: 'bt-mem-destination', key: 'scope' }, l('保存到', 'Save to'),
     h(SelectMenu, { label: l('保存到', 'Save to'), value: destination, disabled, onChange: setDestination, options: options(scopes) }))
@@ -247,7 +216,7 @@ function Memories({ roster, actions, revision, duration }) {
         button(l('新增记忆', 'Add memory'), () => start('new'), { disabled: disabled || !targets.length, className: primary }, PlusIcon))),
     h('small', { className: 'bt-mem-caption' }, short
       ? l('自动整理和 Bot 工具新增的记忆最多保留 7 天。期间可供对话使用，到期后不再自动引用。', 'Automatic and Bot tool additions are available for up to 7 days. Keep an entry to make it permanent.')
-      : l('长期记忆没有到期日。这里保留了升级前的记录，旧记录可能来自自动整理或 Bot 工具。', 'No expiry. Earlier records can include automatic reviews and Bot tool writes.')),
+      : l('长期记忆持续生效。群聊记忆仅在对应群使用。旧会话可能由自动整理或 Bot 写入，展开后可查记录、确认或转为短期。', 'Group records apply only in that group. Inspect older entries to check their history, confirm or set an expiry.')),
     library?.failed.length > 0 && h('div', { role: 'alert' }, l('未能读取部分记忆 · ', 'Could not load · ') + library.failed.join('、'), button(l('重试', 'Retry'), refresh)),
     error && h('div', { role: 'alert' }, error),
     editing && !target && typeof editing === 'string' && button(l('目标已变更，返回', 'Target changed, back'), () => edit(null)),
@@ -262,6 +231,10 @@ function Memories({ roster, actions, revision, duration }) {
     !editing && h('div', { className: 'bt-mem-layout' },
       h('div', { className: 'bt-mem-index' },
         h('div', { className: 'bt-mem-search' }, h(SearchIcon), h('input', { type: 'search', placeholder: l('搜索记忆或来源', 'Find memory or origin'), value: query, onChange: e => { search(e.target.value); more(30) } })),
+        h(SelectMenu, { label: l('写入来源', 'Source'), value: origin, onChange: id => { setOrigin(id); choose('all') },
+          options: [{ value: 'all', label: l('全部来源', 'All sources') }, ...Array.from(new Map((library?.rows ?? [])
+            .filter(row => !!row.until === short).map(row => [originOf(row.source), originLabel(row.source)])),
+          ([value, label]) => ({ value, label }))] }),
         h('div', { className: 'bt-mem-narrow' }, h(SelectMenu, { value: filter, label: l('记忆范围', 'Scope'), onChange: choose, options: sources })),
         h('div', { className: 'bt-mem-owners' }, sources.map(({ value, label }) =>
           h('button', { type: 'button', key: value, title: label, 'aria-pressed': value === filter, onClick: () => choose(value) },
@@ -285,8 +258,10 @@ function Memories({ roster, actions, revision, duration }) {
                 button(l('确认删除', 'Confirm deletion'), () => change(() => actions.memoryForget(row.owner, row)), { key: 'yes', disabled })]
               : [button(l('编辑', 'Edit'), () => { edit(row); remove(null); fail('') }, { key: 'edit', disabled }, PencilIcon),
                 button(l('删除', 'Delete'), () => remove(row.key), { key: 'del', disabled }),
+                !short && ['chat', 'unknown', 'tool', 'auto'].includes(originOf(row.source)) &&
+                  button(l('确认保留', 'Confirm'), () => change(() => actions.memoryEdit(row.owner, row, row.text, 'long', 'confirm')), { key: 'confirm', disabled }),
                 button(short ? l('转为长期记忆', 'Keep permanently') : l('转为短期记忆 · 7 天', 'Keep for 7 days'),
-                  () => change(() => actions.memoryEdit(row.owner, row, row.text, short ? 'long' : 'short')), { key: 'move', disabled, className: short ? primary : 'bt-board-btn' })])))),
+                  () => change(() => actions.memoryEdit(row.owner, row, row.text, short ? 'long' : 'short', short ? 'confirm' : undefined)), { key: 'move', disabled, className: short ? primary : 'bt-board-btn' })])))),
         visible.length > limit && button(l('显示更多', 'Show more'), () => more(n => n + 30)))))
 }
 
@@ -372,7 +347,7 @@ function decisions() {
   try { return new Set(JSON.parse(localStorage.getItem(storageKey)) || []) } catch { return new Set() }
 }
 
-export function Weekly({ env, roster }) {
+export function Weekly({ env, roster, chiefId, revision }) {
   const [swipe, toggle] = useState(() => {
     try { return localStorage.getItem('ds-bot.review.swipe') === 'true' } catch { return false }
   })
@@ -419,8 +394,8 @@ export function Weekly({ env, roster }) {
         const id = source.owner ?? owner(roster)
         if (!id) throw new Error(l('请等待 Bot 启动', 'Wait for Bot startup'))
         const view = await env.actions.memoryView(id)
-        await keepMemory(env.actions, { id, scope: source.scope }, view.entries, text, 'long', 'weekly')
-        count(n => n + 1)
+        const kept = await keepMemory(env.actions, { id, scope: source.scope }, view.entries, text, 'long', 'weekly')
+        if (kept) count(n => n + 1)
       }
       const seen = decisions()
       seen.add(hash)
@@ -466,5 +441,6 @@ export function Weekly({ env, roster }) {
         h('div', { className: swipe ? 'bt-review-deck' : 'bt-library-grid' },
           (swipe ? items.slice(0, 1) : items).map(item => h(ReviewCard, {
             key: item.hash, item, swipe, remaining: items.length, editing, edit, busy, readOnly: roster.readOnly, decide,
-          })))))
+          })))),
+    chiefId && h(ChiefPanel, { env, roster, weekly: true, weeklySwipe: swipe, SwipeCard, key: revision }))
 }

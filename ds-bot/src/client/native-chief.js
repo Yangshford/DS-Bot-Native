@@ -40,13 +40,14 @@ function Profile({ data, run, busy }) {
         line(btn(l('取消','Cancel'), () => edit(null)), btn(l('保存档案','Save profile'), async () => {
           if (await run({ op: 'profile', kind, text: draft })) edit(null)
         }, busy, true)),
-      h('small', null, l('仅供分身私聊使用。不会覆盖项目文件或改变工具权限。','Private to Chief chats. Does not change project files or permissions.'))))
+      h('small', null, l('仅供分身私聊使用。Bot 说明在「看板 → 编辑 Bot」中维护，不会自动复制到分身档案。','Private to Chief chats. Instructions in Overview → Edit Bot are separate from this profile.'))))
 }
 
-function CandidateList({ data, busy, run, SwipeCard }) {
-  const [swipe, toggle] = useState(() => {
+function CandidateList({ data, busy, run, SwipeCard, weeklySwipe }) {
+  const [localSwipe, toggle] = useState(() => {
     try { return localStorage.getItem('ds-bot.review.swipe') === 'true' } catch { return false }
   })
+  const swipe = weeklySwipe ?? localSwipe
   const [editing, edit] = useState(null)
   const [draft, type] = useState('')
   const [limit, more] = useState(16)
@@ -59,9 +60,9 @@ function CandidateList({ data, busy, run, SwipeCard }) {
   const previous = row => row.conflict && h('small', null, l('现有规则 · ','Previous · ') + row.conflict)
   const audience = row => row.kind === 'KNOWLEDGE' && h('small', null, l('授权建议 · ','Suggested readers · ') + (targets(row) || l('暂不授权','None')))
   return h('div', { className: 'bt-mem-page bt-twin-inner' },
-    line(h('strong', null, l('每周回顾','Weekly review') + ' · ' + data.queue.length),
+    line(h('strong', null, l('分身学习建议','Chief suggestions') + ' · ' + data.queue.length),
       h('small', null, l('未处理的建议将保留到下次回顾。','Suggestions stay pending until reviewed.')),
-      h('div', { className: 'bt-mem-mode' }, swipe ? l('滑卡模式','Cards') : l('轻量列表','List'),
+      weeklySwipe === undefined && h('div', { className: 'bt-mem-mode' }, swipe ? l('滑卡模式','Cards') : l('轻量列表','List'),
         h(Switch, { label: l('滑卡模式','Cards'), on: swipe, disabled: busy || !!editing, onChange: on => {
           toggle(on)
           try { localStorage.setItem('ds-bot.review.swipe', String(on)) } catch { /* per tab */ }
@@ -82,7 +83,7 @@ function CandidateList({ data, busy, run, SwipeCard }) {
     !editing && !swipe && data.queue.length > limit && btn(l('加载更多','More'), () => more(limit + 16)))
 }
 
-export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
+export function ChiefPanel({ env, roster, weekly, weeklySwipe, library, SwipeCard }) {
   const [data, set] = useState(null)
   const [rows, list] = useState([])
   const [page, go] = useState(library ? 'knowledge' : weekly ? 'queue' : 'profile')
@@ -116,7 +117,7 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
     finally { controller.current = null; wait(false) }
   }
   const bot = roster.byId[data?.active]
-  const props = { data, rows, busy, run, fail, env, SwipeCard }
+  const props = { data, rows, busy, run, fail, env, SwipeCard, weeklySwipe }
   const tabs = [['profile', l('分身档案','Profile')], ['setup',l('初始化与学习','Set up')], ['queue',l('待确认','Review') + ' · ' + (data?.queue.length ?? 0)], ['learning', l('持续学习','Learning')], ['history', l('变更记录','History')]]
   return h('div', { className: 'bt-mem-page bt-twin' },
     error && line(h('span', { role: 'alert' }, error), btn(l('重新加载','Reload'), () => run({ op: 'info' }))),
@@ -128,7 +129,7 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
           btn(l('设为数字分身','Set as Chief'), () => run({ op: 'bind', id: b.id }, 'setup'), busy, true)))) :
       h('div', { className: 'bt-mem-page bt-twin-inner' },
         line(h(BotAvatar, { bot, main: true, size: 36 }), h('strong', null, bot.name),
-          h('small', null, l('我的数字分身','My Chief')), busy && btn(l('取消操作','Cancel operation'), () => controller.current?.abort())),
+          weekly && h('small', null, l('与分身待确认共用队列','Shared with Chief review')), busy && btn(l('取消操作','Cancel operation'), () => controller.current?.abort())),
         !weekly && !library && h('div', { className: 'bt-mem-tabs' }, tabs.map(([key, title]) => h('button', { type: 'button', key, 'data-chief': key, disabled: busy,
           'aria-pressed': page === key, onClick: () => go(key) }, title))),
         page === 'knowledge' && h(Knowledge, props),
@@ -136,7 +137,7 @@ export function ChiefPanel({ env, roster, weekly, library, SwipeCard }) {
         page === 'learning' && h(Learning, props),
         page === 'profile' && h(Profile, props),
         page === 'queue' && !weekly && data.question && h(Interview, { ...props, key: data.question }),
-        page === 'queue' && (data.queue.length ? h(CandidateList, props) : box(l('没有待确认内容','No pending suggestions'))),
+        page === 'queue' && (data.queue.length ? h(CandidateList, props) : box(l('暂无分身建议。可在「我的数字分身」中初始化或开启持续学习。','No suggestions. Set up learning under My Chief.'))),
         page === 'history' && (data.history.length ? data.history.map(r => h('article', { key: r.id, className: 'bt-library-row' },
           line(h('strong', null, titleFor(r.kind)), h('small', null, new Date(r.at).toLocaleString(), ' · ', r.source)),
           r.kind === 'KNOWLEDGE' && h('small', null, recipients(data, r.from), ' → ', recipients(data, r.to)),

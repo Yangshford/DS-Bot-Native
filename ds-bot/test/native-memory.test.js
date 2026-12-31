@@ -12,6 +12,7 @@ test('Native calendar uses inclusive dates and respects an earlier expiry', () =
 test('old source labels do not imply who initiated a write', () => {
   assert.equal(originOf('group "Example" #42'), 'chat')
   assert.equal(originOf('memory panel'), 'panel')
+  assert.equal(originOf('user confirmed'), 'confirmed')
   assert.equal(originOf(null), 'unknown')
   const text = '# Notes\nKeep all old formatting.\n'
   assert.equal(instructionsOf(...splitInstructions(text)), text)
